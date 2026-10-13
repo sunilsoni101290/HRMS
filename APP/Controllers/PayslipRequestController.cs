@@ -68,6 +68,58 @@ namespace APP.Controllers
 
         #endregion
 
+        #region My Payslips (Completed only)
+
+        // Dedicated, read-only view of the employee's own COMPLETED payslip
+        // requests only - i.e. the ones that actually have a downloadable
+        // document - with Year/Month filters. Deliberately reuses the same
+        // "paysliprequest/my" endpoint as MyRequests above (no new API/
+        // service method) and just filters/sorts on this side, since the
+        // full request list for one employee is never large enough to
+        // justify a server-side filtered query.
+        [HttpGet]
+        public async Task<IActionResult> MyPayslips(int? year, int? month)
+        {
+            if (string.IsNullOrEmpty(_employeeId))
+            {
+                ViewBag.NoEmployeeProfile = true;
+                ViewBag.Years = new List<int>();
+                ViewBag.Year = year;
+                ViewBag.Month = month;
+                return View(new List<PayslipRequestDto>());
+            }
+
+            var all = await _apiService.GetAsync<List<PayslipRequestDto>>("paysliprequest/my")
+                       ?? new List<PayslipRequestDto>();
+
+            var completed = all
+                .Where(r => r.Status == (int)APP.Helpers.EnumExtensions.PayslipRequestStatus.Completed)
+                .ToList();
+
+            ViewBag.Years = completed
+                .Select(r => r.PayrollYear)
+                .Distinct()
+                .OrderByDescending(y => y)
+                .ToList();
+
+            if (year.HasValue)
+                completed = completed.Where(r => r.PayrollYear == year.Value).ToList();
+            if (month.HasValue)
+                completed = completed.Where(r => r.PayrollMonth == month.Value).ToList();
+
+            completed = completed
+                .OrderByDescending(r => r.PayrollYear)
+                .ThenByDescending(r => r.PayrollMonth)
+                .ToList();
+
+            ViewBag.Year = year;
+            ViewBag.Month = month;
+
+            return View(completed);
+        }
+
+        #endregion
+
         #region Create
 
         [HttpGet]

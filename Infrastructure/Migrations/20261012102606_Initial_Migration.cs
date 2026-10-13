@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class InitalMigration : Migration
+    public partial class Initial_Migration : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -91,6 +91,7 @@ namespace Infrastructure.Migrations
                     ControllerName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     ActionName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     AreaName = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    Url = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
                     IsVisible = table.Column<bool>(type: "bit", nullable: false),
                     IsMenu = table.Column<bool>(type: "bit", nullable: false),
                     IsActive = table.Column<bool>(type: "bit", nullable: false),
@@ -222,6 +223,98 @@ namespace Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "DatabaseBackupHistories",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    ServerName = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
+                    DatabaseName = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    BackupFilePath = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    BackupSizeBytes = table.Column<long>(type: "bigint", nullable: true),
+                    Status = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false),
+                    StartedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    CompletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    InitiatedBy = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    TriggerType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: true),
+                    Message = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    ErrorDetails = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    RetentionDays = table.Column<int>(type: "int", nullable: true),
+                    TenantId = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
+                    CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ModifiedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DatabaseBackupHistories", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "DatabaseManagementSettings",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    AutoBackupBeforeUpdate = table.Column<bool>(type: "bit", nullable: false),
+                    MaxScriptFileSizeBytes = table.Column<long>(type: "bigint", nullable: false),
+                    AllowedEnvironments = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    SqlCommandTimeoutSeconds = table.Column<int>(type: "int", nullable: false),
+                    BackupDirectoryPath = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: false),
+                    BackupRetentionDays = table.Column<int>(type: "int", nullable: false),
+                    RiskyStatementValidationPolicy = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    RequireConfirmationBeforeExecution = table.Column<bool>(type: "bit", nullable: false),
+                    DatabaseSwapEnabled = table.Column<bool>(type: "bit", nullable: false),
+                    ExecutionLogRetentionDays = table.Column<int>(type: "int", nullable: false),
+                    TenantId = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
+                    CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ModifiedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DatabaseManagementSettings", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "DatabaseOperationHistories",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    OperationType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    ScriptFileName = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
+                    ScriptHash = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    TargetServer = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
+                    TargetDatabase = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    Environment = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    Action = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
+                    Status = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false),
+                    StartedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    CompletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ExecutedBy = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    BackupId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: true),
+                    Message = table.Column<string>(type: "nvarchar(1000)", maxLength: 1000, nullable: true),
+                    ErrorDetails = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    AffectedObjectsCount = table.Column<int>(type: "int", nullable: true),
+                    ExecutionDuration = table.Column<double>(type: "float", nullable: true),
+                    TenantId = table.Column<string>(type: "nvarchar(450)", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
+                    CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ModifiedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DatabaseOperationHistories", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "ErrorLogs",
                 columns: table => new
                 {
@@ -335,6 +428,42 @@ namespace Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_FaqItems", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "HistoricalAttendanceSyncJobs",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    TenantId = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    FromDate = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    ToDate = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    EmployeeId = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    BatchSize = table.Column<int>(type: "int", nullable: false),
+                    RequestedBy = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Status = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false),
+                    StartTime = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    EndTime = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    TotalRecords = table.Column<int>(type: "int", nullable: false),
+                    ProcessedCount = table.Column<int>(type: "int", nullable: false),
+                    FailedCount = table.Column<int>(type: "int", nullable: false),
+                    UnmappedCount = table.Column<int>(type: "int", nullable: false),
+                    DuplicateCount = table.Column<int>(type: "int", nullable: false),
+                    AttendanceLogsCreated = table.Column<int>(type: "int", nullable: false),
+                    AttendancesCreated = table.Column<int>(type: "int", nullable: false),
+                    AttendancesUpdated = table.Column<int>(type: "int", nullable: false),
+                    IsRunning = table.Column<bool>(type: "bit", nullable: false),
+                    ErrorSummary = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
+                    CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ModifiedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_HistoricalAttendanceSyncJobs", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -466,8 +595,8 @@ namespace Infrastructure.Migrations
                     Name = table.Column<string>(type: "nvarchar(150)", maxLength: 150, nullable: false),
                     Code = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     Module = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    FeatureId = table.Column<string>(type: "nvarchar(max)", nullable: false),
-                    Action = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    FeatureId = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    Action = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
                     Description = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     DisplayOrder = table.Column<int>(type: "int", nullable: false),
                     TenantId = table.Column<string>(type: "nvarchar(max)", nullable: true),
@@ -484,14 +613,40 @@ namespace Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "RbacAuditLogs",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    EntityType = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    EntityId = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Action = table.Column<string>(type: "nvarchar(50)", maxLength: 50, nullable: false),
+                    OldValue = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    NewValue = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    PerformedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IpAddress = table.Column<string>(type: "nvarchar(64)", maxLength: 64, nullable: true),
+                    UserAgent = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
+                    TenantId = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
+                    CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ModifiedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_RbacAuditLogs", x => x.Id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Roles",
                 columns: table => new
                 {
                     Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     Name = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    Code = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    Code = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
                     Description = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    TenantId = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    TenantId = table.Column<string>(type: "nvarchar(450)", maxLength: 450, nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
                     CreatedBy = table.Column<string>(type: "nvarchar(max)", nullable: false),
@@ -599,6 +754,7 @@ namespace Infrastructure.Migrations
                 {
                     Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     Day = table.Column<int>(type: "int", nullable: false),
+                    PatternType = table.Column<int>(type: "int", nullable: false),
                     TenantId = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
@@ -827,6 +983,32 @@ namespace Infrastructure.Migrations
                         name: "FK_SalaryTemplateDetails_SalaryTemplates_SalaryTemplateId",
                         column: x => x.SalaryTemplateId,
                         principalTable: "SalaryTemplates",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "WeekOffOccurrences",
+                columns: table => new
+                {
+                    Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    WeekOffId = table.Column<string>(type: "nvarchar(450)", nullable: false),
+                    OccurrenceNumber = table.Column<int>(type: "int", nullable: false),
+                    TenantId = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsDeleted = table.Column<bool>(type: "bit", nullable: false),
+                    CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
+                    CreatedBy = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    ModifiedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ModifiedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    IsActive = table.Column<bool>(type: "bit", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_WeekOffOccurrences", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_WeekOffOccurrences_WeekOffs_WeekOffId",
+                        column: x => x.WeekOffId,
+                        principalTable: "WeekOffs",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
@@ -2078,7 +2260,7 @@ namespace Infrastructure.Migrations
                 {
                     Id = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     EmployeeId = table.Column<string>(type: "nvarchar(450)", nullable: false),
-                    BiometricEmployeeCode = table.Column<string>(type: "nvarchar(max)", nullable: false),
+                    BiometricEmployeeCode = table.Column<string>(type: "nvarchar(450)", nullable: false),
                     CardNumber = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     FaceId = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     FingerTemplateId = table.Column<string>(type: "nvarchar(max)", nullable: true),
@@ -3317,6 +3499,7 @@ namespace Infrastructure.Migrations
                     GeneratedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
                     CompletedBy = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     CompletedOn = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: true),
                     TenantId = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false),
                     CreatedOn = table.Column<DateTime>(type: "datetime2", nullable: false),
@@ -4545,6 +4728,11 @@ namespace Infrastructure.Migrations
                 column: "CompanyId");
 
             migrationBuilder.CreateIndex(
+                name: "IX_Attendances_Employee_Shift_Date",
+                table: "Attendances",
+                columns: new[] { "EmployeeId", "ShiftId", "Date" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Attendances_EmployeeId_Date",
                 table: "Attendances",
                 columns: new[] { "EmployeeId", "Date" });
@@ -4587,7 +4775,7 @@ namespace Infrastructure.Migrations
             migrationBuilder.CreateIndex(
                 name: "IX_BiometricAttendanceLogs_Tenant_IsProcessed",
                 table: "BiometricAttendanceLogs",
-                columns: new[] { "TenantId", "IsProcessed" });
+                columns: new[] { "TenantId", "IsProcessed", "PunchTime" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_BiometricDevices_AgentId",
@@ -4717,6 +4905,28 @@ namespace Infrastructure.Migrations
                 columns: new[] { "TenantId", "Status" });
 
             migrationBuilder.CreateIndex(
+                name: "IX_DatabaseBackupHistories_Tenant_Status_CompletedAt",
+                table: "DatabaseBackupHistories",
+                columns: new[] { "TenantId", "Status", "CompletedAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DatabaseManagementSettings_Tenant",
+                table: "DatabaseManagementSettings",
+                column: "TenantId",
+                unique: true,
+                filter: "[TenantId] IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DatabaseOperationHistories_Tenant_StartedAt",
+                table: "DatabaseOperationHistories",
+                columns: new[] { "TenantId", "StartedAt" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_DatabaseOperationHistories_Tenant_Status",
+                table: "DatabaseOperationHistories",
+                columns: new[] { "TenantId", "Status" });
+
+            migrationBuilder.CreateIndex(
                 name: "IX_Departments_BranchId",
                 table: "Departments",
                 column: "BranchId");
@@ -4800,6 +5010,11 @@ namespace Infrastructure.Migrations
                 name: "IX_EmployeeBankDetails_EmployeeId",
                 table: "EmployeeBankDetails",
                 column: "EmployeeId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_EmployeeBiometricMappings_Code_IsActive",
+                table: "EmployeeBiometricMappings",
+                columns: new[] { "BiometricEmployeeCode", "IsActive" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_EmployeeBiometricMappings_EmployeeId",
@@ -4923,9 +5138,9 @@ namespace Infrastructure.Migrations
                 column: "TenantId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_EmployeeShiftMappings_EmployeeId",
+                name: "IX_EmployeeShiftMappings_Employee_EffectiveFrom",
                 table: "EmployeeShiftMappings",
-                column: "EmployeeId");
+                columns: new[] { "EmployeeId", "EffectiveFrom" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_EmployeeShiftMappings_ShiftId",
@@ -5359,6 +5574,13 @@ namespace Infrastructure.Migrations
                 column: "PayrollId");
 
             migrationBuilder.CreateIndex(
+                name: "UX_Permissions_Feature_Action",
+                table: "Permissions",
+                columns: new[] { "FeatureId", "Action" },
+                unique: true,
+                filter: "[IsDeleted] = 0");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_PipRecords_EmployeeId",
                 table: "PipRecords",
                 column: "EmployeeId");
@@ -5382,6 +5604,11 @@ namespace Infrastructure.Migrations
                 name: "IX_ProbationConfirmations_TenantId_Status",
                 table: "ProbationConfirmations",
                 columns: new[] { "TenantId", "Status" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_RbacAuditLogs_CreatedOn",
+                table: "RbacAuditLogs",
+                column: "CreatedOn");
 
             migrationBuilder.CreateIndex(
                 name: "IX_RefreshTokens_UserId",
@@ -5409,9 +5636,12 @@ namespace Infrastructure.Migrations
                 column: "PermissionId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_RolePermissions_RoleId",
+                name: "UX_RolePermissions_Role_Permission",
                 table: "RolePermissions",
-                column: "RoleId");
+                columns: new[] { "RoleId", "PermissionId" },
+                unique: true,
+                filter: "[IsDeleted] = 0")
+                .Annotation("SqlServer:Include", new[] { "IsAllowed" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_SalaryDetails_SalaryComponentId",
@@ -5552,9 +5782,11 @@ namespace Infrastructure.Migrations
                 column: "RoleId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_UserRoles_UserId",
+                name: "UX_UserRoles_User_Role",
                 table: "UserRoles",
-                column: "UserId");
+                columns: new[] { "UserId", "RoleId" },
+                unique: true,
+                filter: "[IsDeleted] = 0");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Users_BranchId",
@@ -5588,6 +5820,11 @@ namespace Infrastructure.Migrations
                 table: "Users",
                 column: "Username",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_WeekOffOccurrences_WeekOffId",
+                table: "WeekOffOccurrences",
+                column: "WeekOffId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_WfhRequests_EmployeeId",
@@ -5646,6 +5883,15 @@ namespace Infrastructure.Migrations
                 name: "CompOffCandidates");
 
             migrationBuilder.DropTable(
+                name: "DatabaseBackupHistories");
+
+            migrationBuilder.DropTable(
+                name: "DatabaseManagementSettings");
+
+            migrationBuilder.DropTable(
+                name: "DatabaseOperationHistories");
+
+            migrationBuilder.DropTable(
                 name: "EmployeeBankDetails");
 
             migrationBuilder.DropTable(
@@ -5692,6 +5938,9 @@ namespace Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "FaqItems");
+
+            migrationBuilder.DropTable(
+                name: "HistoricalAttendanceSyncJobs");
 
             migrationBuilder.DropTable(
                 name: "HolidayGroupDetails");
@@ -5763,6 +6012,9 @@ namespace Infrastructure.Migrations
                 name: "PipRecords");
 
             migrationBuilder.DropTable(
+                name: "RbacAuditLogs");
+
+            migrationBuilder.DropTable(
                 name: "RefreshTokens");
 
             migrationBuilder.DropTable(
@@ -5805,7 +6057,7 @@ namespace Infrastructure.Migrations
                 name: "UserRoles");
 
             migrationBuilder.DropTable(
-                name: "WeekOffs");
+                name: "WeekOffOccurrences");
 
             migrationBuilder.DropTable(
                 name: "WfhRequests");
@@ -5872,6 +6124,9 @@ namespace Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "AppFeatures");
+
+            migrationBuilder.DropTable(
+                name: "WeekOffs");
 
             migrationBuilder.DropTable(
                 name: "EmployeeAdvances");

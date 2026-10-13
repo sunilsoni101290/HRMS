@@ -1,7 +1,9 @@
-﻿using Application.DTOs.Attendances;
+using Application.DTOs.Attendances;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Application.Interfaces.Attendances
 {
@@ -19,6 +21,13 @@ namespace Application.Interfaces.Attendances
         // list with the exact reason for each. batchSize defaults to the
         // implementation's own default when 0/omitted.
         Task<AttendanceProcessingResultDto> ProcessAttendanceWithResultAsync(int batchSize = 0);
+
+        // Re-checks EXISTING Attendance rows in [fromDate, toDate] against the raw
+        // biometric punches (earliest = FirstIn, latest = LastOut, direction-
+        // agnostic) and fixes any whose FirstIn/LastOut are missing or stale,
+        // recalculating hours/status. Idempotent; never creates attendance rows
+        // and never touches manual entries or the raw punch logs.
+        Task<FirstInLastOutReconcileResultDto> ReconcileFirstInLastOutAsync(DateTime fromDate, DateTime toDate, string? employeeId = null, CancellationToken ct = default);
 
         Task<AttendanceProcessDto>CalculateAttendanceAsync(string employeeId,DateTime date);
     }

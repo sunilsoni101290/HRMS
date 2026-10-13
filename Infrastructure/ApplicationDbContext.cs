@@ -31,6 +31,7 @@ namespace Infrastructure
         public DbSet<UserRole> UserRoles { get; set; }
         public DbSet<Permission> Permissions { get; set; }
         public DbSet<RolePermission> RolePermissions { get; set; }
+        public DbSet<RbacAuditLog> RbacAuditLogs { get; set; }
         public DbSet<RoleFeature> RoleFeatures { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
         public DbSet<LoginHistory> LoginHistories { get; set; }
@@ -869,6 +870,34 @@ namespace Infrastructure
                 .WithMany(x => x.RolePermissions)
                 .HasForeignKey(x => x.PermissionId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // RBAC integrity + lookup indexes. Mirrors "RBAC_Integrity.sql"
+            // at the repo root (which dedupes existing rows first and only
+            // then creates these, so a database with legacy duplicates
+            // doesn't fail). Filtered on IsDeleted so a soft-deleted row
+            // never blocks re-creating the same mapping.
+            modelBuilder.Entity<UserRole>()
+                .HasIndex(x => new { x.UserId, x.RoleId })
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_UserRoles_User_Role");
+
+            modelBuilder.Entity<RolePermission>()
+                .HasIndex(x => new { x.RoleId, x.PermissionId })
+                .IncludeProperties(x => x.IsAllowed)
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_RolePermissions_Role_Permission");
+
+            modelBuilder.Entity<Permission>()
+                .HasIndex(x => new { x.FeatureId, x.Action })
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_Permissions_Feature_Action");
+
+            modelBuilder.Entity<RbacAuditLog>()
+                .HasIndex(x => x.CreatedOn)
+                .HasDatabaseName("IX_RbacAuditLogs_CreatedOn");
 
             // =====================================================
             // 🏢 TENANT / COMPANY / BRANCH (CRITICAL 🔥)

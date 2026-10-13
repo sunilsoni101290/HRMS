@@ -1,4 +1,4 @@
-﻿using Application.DTOs.Attendance;
+using Application.DTOs.Attendance;
 using Application.DTOs.Attendances;
 using Application.Interfaces.Attendances;
 using Domain.Entities;
@@ -22,6 +22,133 @@ namespace Application.Services.Attendances
         public AttendanceService(ApplicationDbContext db)
         {
             _db = db;
+        }
+
+        // =========================
+        // BIOMETRIC (direction-agnostic) PUNCH
+        // =========================
+        public async Task<BiometricPunchApplyResult> ApplyBiometricPunchAsync(PunchRequestDto dto, bool createIfMissing = true)
+        {
+            try
+            {
+                var now = dto.PunchTime;
+
+                var employee = await _db.Employees
+                    .Include(x => x.DefaultShift)
+                    .FirstOrDefaultAsync(x => x.Id == dto.EmployeeId);
+                if (employee == null)
+                    return new BiometricPunchApplyResult { Success = false, Reason = "Employee not found" };
+
+                // Same shift priority as PunchIn/PunchOut: mapping -> default shift.
+                var shiftMapping = await _db.EmployeeShiftMappings
+                    .Include(x => x.Shift)
+                    .FirstOrDefaultAsync(x =>
+                        x.EmployeeId == dto.EmployeeId &&
+                        x.EffectiveFrom.Date <= now.Date &&
+                        (x.EffectiveTo == null || x.EffectiveTo.Value.Date >= now.Date));
+                var shift = shiftMapping != null ? shiftMapping.Shift : employee.DefaultShift;
+                if (shift == null)
+                    return new BiometricPunchApplyResult { Success = false, Reason = "Shift not assigned" };
+
+                var attendanceDate = GetAttendanceDate(now, shift);
+
+                var attendance = await _db.Attendances
+                    .Include(x => x.Logs.OrderBy(l => l.PunchTime))
+                    .FirstOrDefaultAsync(x =>
+                        x.EmployeeId == dto.EmployeeId &&
+                        x.ShiftId == shift.Id &&
+                        x.Date >= attendanceDate.Date &&
+                        x.Date < attendanceDate.Date.AddDays(1));
+
+                // No record yet: the first punch creates it (FirstIn only).
+                if (attendance == null)
+                {
+                    if (!createIfMissing)
+                        return new BiometricPunchApplyResult { Success = true, Outcome = "Skipped", Reason = "No attendance record exists for this employee/date." };
+
+                    var (ok, reason, created) = await PunchInCoreAsync(dto);
+                    return ok
+                        ? new BiometricPunchApplyResult { Success = true, AttendanceCreated = created, Outcome = "FirstInSet", AppliedType = PunchType.In }
+                        : new BiometricPunchApplyResult { Success = false, Reason = reason };
+                }
+
+                // Manually entered / corrected attendance is never overwritten by device data.
+                if (attendance.IsManualEntry)
+                    return new BiometricPunchApplyResult { Success = true, Outcome = "NoChange", Reason = "Manual attendance entry preserved." };
+
+                // Record exists without a FirstIn: this punch becomes it.
+                // Earlier punch than the stored FirstIn (late-arriving data): it becomes the FirstIn.
+                if (attendance.FirstIn == null || now < attendance.FirstIn.Value)
+                {
+                    attendance.FirstIn = now;
+                    AddBiometricLog(attendance, employee, dto, PunchType.In);
+                    attendance.IsLate = now > ShiftAllowedIn(attendanceDate, shift, now);
+                    if (attendance.LastOut != null)
+                        RecalculateAfterClose(attendance, shift, attendanceDate, attendance.LastOut.Value);
+                    await _db.SaveChangesAsync();
+                    return new BiometricPunchApplyResult { Success = true, Outcome = "FirstInSet", AppliedType = PunchType.In };
+                }
+
+                // Later than the stored LastOut (or no LastOut yet): it becomes the LastOut.
+                if (attendance.LastOut == null ? now > attendance.FirstIn.Value : now > attendance.LastOut.Value)
+                {
+                    AddBiometricLog(attendance, employee, dto, PunchType.Out);
+                    attendance.LastOut = now;
+                    RecalculateAfterClose(attendance, shift, attendanceDate, now);
+                    await _db.SaveChangesAsync();
+                    return new BiometricPunchApplyResult { Success = true, Outcome = "LastOutSet", AppliedType = PunchType.Out };
+                }
+
+                // Duplicate of FirstIn/LastOut, or an intermediate tap inside the window.
+                return new BiometricPunchApplyResult { Success = true, Outcome = "NoChange", Reason = "Punch lies within the existing first-in/last-out window." };
+            }
+            catch (Exception ex)
+            {
+                return new BiometricPunchApplyResult { Success = false, Reason = ex.Message };
+            }
+        }
+
+        private static DateTime ShiftAllowedIn(DateTime attendanceDate, Shift shift, DateTime punch)
+        {
+            var start = attendanceDate.Date.Add(shift.StartTime);
+            if (shift.IsNightShift && shift.EndTime < shift.StartTime && punch.TimeOfDay < shift.EndTime)
+                start = start.AddDays(-1);
+            return start.AddMinutes(shift.GraceInMinutes);
+        }
+
+        private static void AddBiometricLog(Attendance attendance, Employee employee, PunchRequestDto dto, PunchType type)
+        {
+            attendance.Logs.Add(new AttendanceLog
+            {
+                Id = IDManager.GetNewId(new AttendanceLog()),
+                EmployeeId = employee.Id,
+                AttendanceId = attendance.Id,
+                PunchTime = dto.PunchTime,
+                PunchType = type,
+                IsManual = dto.IsManual,
+                DeviceType = dto.DeviceType,
+                CreatedBy = dto.CreatedBy,
+                TenantId = employee.TenantId
+            });
+        }
+
+        // Same calculations PunchOut performs after setting LastOut: working
+        // hours (net of breaks), early exit, overtime and status.
+        private void RecalculateAfterClose(Attendance attendance, Shift shift, DateTime attendanceDate, DateTime lastOut)
+        {
+            CalculateWorkingHours(attendance);
+
+            var shiftEnd = attendanceDate.Date.Add(shift.EndTime);
+            if (shift.IsNightShift && shift.EndTime < shift.StartTime)
+                shiftEnd = shiftEnd.AddDays(1);
+            attendance.IsEarlyExit = lastOut < shiftEnd.AddMinutes(-shift.GraceOutMinutes);
+
+            var totalMinutes = (decimal)(attendance.LastOut!.Value - attendance.FirstIn!.Value).TotalMinutes;
+            attendance.OvertimeHours = totalMinutes > shift.MinimumWorkingMinutes
+                ? Math.Round((totalMinutes - shift.MinimumWorkingMinutes) / 60, 2)
+                : 0;
+
+            attendance.Status = GetAttendanceStatus(attendance, shift);
         }
 
         // =========================

@@ -9,6 +9,13 @@ namespace APP.Controllers
 {
     #region Event Controller
 
+    /// <summary>Shape of the API's POST event response: { Message, Id }.</summary>
+    public class EventCreateResult
+    {
+        public string? Message { get; set; }
+        public string? Id { get; set; }
+    }
+
     [JwtAuthorize]
     public class EventController : Controller
     {
@@ -66,9 +73,9 @@ namespace APP.Controllers
                 dto.CreatedBy = _userId;
                 dto.CompanyId = _companyId;
 
-                var result = await _apiService.PostAsync<dynamic>("event", dto);
+                var result = await _apiService.PostAsync<EventCreateResult>("event", dto);
 
-                if (string.IsNullOrEmpty(result))
+                if (result == null || string.IsNullOrEmpty(result.Id))
                 {
                     TempData["Error"] = "Failed to create Event.";
                 }

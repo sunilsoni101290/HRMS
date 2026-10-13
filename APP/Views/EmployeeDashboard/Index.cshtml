@@ -1,4 +1,5 @@
 @model Application.DTOs.Dashboard.EmployeeDashboardDto
+@using static Domain.Enums.EnumExtensions
 
 @{
     Layout = "~/Views/Shared/EmployeeLayout/_EmployeeLayout.cshtml";
@@ -28,6 +29,24 @@
         if (n.Contains("comp")) return "bg-purple";
         if (n.Contains("mater") || n.Contains("pater")) return "bg-pink";
         return "bg-slate";
+    }
+
+    string PayslipRequestStatusBadge(int status) => status switch
+    {
+        (int)PayslipRequestStatus.PendingManagerApproval => "bg-warning",
+        (int)PayslipRequestStatus.RejectedByManager => "bg-danger",
+        (int)PayslipRequestStatus.ApprovedByManager => "bg-info",
+        (int)PayslipRequestStatus.PendingFinanceAction => "bg-warning",
+        (int)PayslipRequestStatus.PayslipGenerated => "bg-info",
+        (int)PayslipRequestStatus.Completed => "bg-success",
+        (int)PayslipRequestStatus.RejectedByFinance => "bg-danger",
+        _ => "bg-grey"
+    };
+
+    string PayslipRequestStatusText(int status)
+    {
+        var name = ((PayslipRequestStatus)status).ToString();
+        return System.Text.RegularExpressions.Regex.Replace(name, "(?<!^)([A-Z])", " $1");
     }
     var photoSrc = string.IsNullOrWhiteSpace(Model.PhotoUrl)
         ? Url.Content("~/global_assets/images/placeholders/placeholder.jpg")
@@ -163,7 +182,7 @@
 
 <div class="row">
     <!-- Leave Balance -->
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="panel panel-flat">
             <div class="panel-heading">
                 <h6 class="panel-title"><i class="icon-list position-left"></i> My Leave Balance</h6>
@@ -194,7 +213,7 @@
     </div>
 
     <!-- Recent Payslip -->
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="panel panel-flat">
             <div class="panel-heading"><h6 class="panel-title"><i class="icon-coins position-left"></i> Recent Payslip</h6></div>
             <div class="panel-body text-center">
@@ -210,8 +229,61 @@
         </div>
     </div>
 
+    <!-- My Payslip Request -->
+    <div class="col-md-3">
+        <div class="panel panel-flat">
+            <div class="panel-heading"><h6 class="panel-title"><i class="icon-file-text2 position-left"></i> My Payslip Request</h6></div>
+            <div class="panel-body text-center">
+                @{
+                    var lpr = Model.LatestPayslipRequest;
+                }
+                @if (lpr == null)
+                {
+                    <p class="text-muted" style="padding:12px 0;">No payslip requests yet.</p>
+                    <a asp-controller="PayslipRequest" asp-action="Create" class="btn btn-sm bg-primary">
+                        <i class="icon-plus22 position-left"></i> Request Payslip
+                    </a>
+                }
+                else
+                {
+                    <h6 class="text-muted no-margin">@lpr.MonthName @lpr.Year</h6>
+                    <div style="margin:8px 0;">
+                        <span class="label @PayslipRequestStatusBadge(lpr.Status)">@PayslipRequestStatusText(lpr.Status)</span>
+                    </div>
+
+                    @if (lpr.Status == (int)PayslipRequestStatus.Completed)
+                    {
+                        <div class="btn-group">
+                            <a asp-controller="PayslipRequest" asp-action="Details" asp-route-id="@lpr.Id"
+                               class="btn btn-sm btn-default" data-popup="tooltip" title="View"><i class="icon-eye"></i></a>
+                            <a asp-controller="PayslipRequest" asp-action="Download" asp-route-id="@lpr.Id"
+                               class="btn btn-sm btn-success" data-popup="tooltip" title="Download"><i class="icon-download7"></i></a>
+                        </div>
+                    }
+                    else if (lpr.Status == (int)PayslipRequestStatus.RejectedByManager || lpr.Status == (int)PayslipRequestStatus.RejectedByFinance)
+                    {
+                        <div class="text-muted text-size-small" style="margin-bottom:8px;" title="@lpr.RejectReason">
+                            @(string.IsNullOrEmpty(lpr.RejectReason) ? "No reason given." : (lpr.RejectReason.Length > 60 ? lpr.RejectReason.Substring(0, 60) + "…" : lpr.RejectReason))
+                        </div>
+                        <div class="btn-group">
+                            <a asp-controller="PayslipRequest" asp-action="Details" asp-route-id="@lpr.Id"
+                               class="btn btn-sm btn-default" data-popup="tooltip" title="View Reason"><i class="icon-eye"></i></a>
+                            <a asp-controller="PayslipRequest" asp-action="Create"
+                               class="btn btn-sm bg-primary" data-popup="tooltip" title="Request Again"><i class="icon-reload-alt"></i></a>
+                        </div>
+                    }
+                    else
+                    {
+                        <a asp-controller="PayslipRequest" asp-action="Details" asp-route-id="@lpr.Id"
+                           class="btn btn-sm btn-default"><i class="icon-eye position-left"></i> View Request</a>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+
     <!-- Week attendance -->
-    <div class="col-md-4">
+    <div class="col-md-3">
         <div class="panel panel-flat">
             <div class="panel-heading"><h6 class="panel-title"><i class="icon-calendar2 position-left"></i> My Attendance (This Week)</h6></div>
             <div class="panel-body">

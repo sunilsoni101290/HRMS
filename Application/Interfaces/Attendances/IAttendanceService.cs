@@ -1,4 +1,4 @@
-﻿using Application.DTOs.Attendance;
+using Application.DTOs.Attendance;
 using Application.DTOs.Attendances;
 using Domain.Entities;
 using System;
@@ -32,6 +32,13 @@ namespace Application.Interfaces.Attendances
         Task<(bool Success, string? Reason, bool AttendanceCreated)> PunchOutWithReasonAsync(PunchRequestDto dto);
         Task<(bool Success, string? Reason, bool AttendanceCreated)> BreakInWithReasonAsync(PunchRequestDto dto);
         Task<(bool Success, string? Reason, bool AttendanceCreated)> BreakOutWithReasonAsync(PunchRequestDto dto);
+        // Direction-agnostic biometric punch: the earliest punch of the shift
+        // day becomes FirstIn, the latest becomes LastOut (a lone punch never
+        // fabricates a LastOut); existing Attendance rows are UPDATED, never
+        // duplicated or skipped; shift / night-shift date rules, late, early
+        // exit, overtime, working hours and status reuse the same helpers as
+        // PunchIn/PunchOut. createIfMissing=false only updates existing rows.
+        Task<BiometricPunchApplyResult> ApplyBiometricPunchAsync(PunchRequestDto dto, bool createIfMissing = true);
         Task<AttendanceCurrentStatusDto>GetCurrentStatusAsync(string employeeId);
         Task ProcessMonthlyAttendance(int year, int month);
         Task<List<Attendance>> GetMonthlyAsync(string employeeId, int month, int year);

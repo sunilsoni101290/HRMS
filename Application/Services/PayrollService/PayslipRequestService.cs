@@ -307,7 +307,14 @@ namespace Application.Services.PayrollService
             request.Status = PayslipRequestStatus.PendingFinanceAction;
             await AddAuditAsync(request.Id, "ForwardedToFinance", actingUserId, null, tenantId);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new Exception("This payslip request has already been processed. Please refresh the page.");
+            }
 
             try
             {
@@ -363,7 +370,14 @@ namespace Application.Services.PayrollService
 
             await AddAuditAsync(request.Id, "RejectedByManager", actingUserId, reason, tenantId);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new Exception("This payslip request has already been processed. Please refresh the page.");
+            }
 
             await NotifyApplicantAsync(
                 request.EmployeeId,
@@ -407,7 +421,14 @@ namespace Application.Services.PayrollService
 
             await AddAuditAsync(request.Id, "PayslipGenerated", actingUserId, remarks, tenantId);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new Exception("This payslip request has already been processed. Please refresh the page.");
+            }
 
             return await GetByIdInternalAsync(request.Id, tenantId);
         }
@@ -439,7 +460,14 @@ namespace Application.Services.PayrollService
 
             await AddAuditAsync(request.Id, "Completed", actingUserId, remarks, tenantId);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new Exception("This payslip request has already been processed. Please refresh the page.");
+            }
 
             await NotifyApplicantAsync(
                 request.EmployeeId,
@@ -478,7 +506,14 @@ namespace Application.Services.PayrollService
 
             await AddAuditAsync(request.Id, "RejectedByFinance", actingUserId, reason, tenantId);
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new Exception("This payslip request has already been processed. Please refresh the page.");
+            }
 
             await NotifyApplicantAsync(
                 request.EmployeeId,

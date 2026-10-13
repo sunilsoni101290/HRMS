@@ -9,8 +9,10 @@ namespace Domain.Entities
     {
         [Required, MaxLength(100)]
         public string Name { get; set; }
+        [MaxLength(100)]
         public string Code { get; set; }
         public string? Description { get; set; }
+        [MaxLength(450)]
         public string TenantId { get; set; }
 
         // ✅ Correct
@@ -43,9 +45,11 @@ namespace Domain.Entities
         public string Module { get; set; }
         // HRMS / Billing / Inventory
 
+        [MaxLength(100)]
         public string FeatureId { get; set; }
         // Employee / Payroll / Leave
 
+        [MaxLength(50)]
         public string Action { get; set; }
         // Create / View / Edit / Delete / Approve
 

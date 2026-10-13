@@ -543,3 +543,65 @@
     .payroll-detail-period { border-left: none; padding-left: 0; text-align: left; }
     .payroll-info-item { border-right: none; flex: 1 1 45%; }
 }
+
+/* ==========================================================================
+   Index-page standard (v2) - the enterprise list-page look shared by every
+   module that uses ent-page-header / ent-filter-card / ent-list-card:
+   icon tile in the header, rounded filter card, tinted table head, square
+   action buttons, rounded DataTables search / page-size / pager.
+   Opt in per page by adding the markup (e.g. .ent-page-icon); the rest
+   applies automatically to existing ent-* pages.
+   ========================================================================== */
+.ent-page-title { display: flex; align-items: center; gap: 16px; }
+.ent-page-icon {
+    flex: 0 0 56px; width: 56px; height: 56px; border-radius: 14px; background: #e4eeff; color: #1d5fe0;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 28px;
+}
+.ent-page-header h4 { font-size: 28px; line-height: 1.15; }
+.ent-page-header p { margin-top: 4px; }
+
+.ent-filter-card { border-radius: 14px; }
+.ent-filter-card .form-control, .ent-list-card .dataTables_filter input, .ent-list-card .dataTables_length select {
+    height: 40px; border-radius: 8px; border: 1px solid var(--ent-border); box-shadow: none;
+}
+.ent-filter-card .form-control:focus, .ent-list-card .dataTables_filter input:focus { border-color: #1d5fe0; box-shadow: 0 0 0 3px rgba(29,95,224,.12); }
+
+.ent-list-card { border-radius: 14px; }
+.ent-list-card .dataTables_wrapper { padding: 16px 18px 14px; }
+.ent-list-card .dataTables_filter { float: left; margin: 0 0 14px; }
+.ent-list-card .dataTables_filter label { margin: 0; }
+.ent-list-card .dataTables_filter input { width: 300px; max-width: 100%; margin-left: 0; padding: 0 12px; }
+.ent-list-card .dataTables_length { float: right; margin: 0 0 14px; }
+.ent-list-card .dataTables_length label { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--ent-text-muted); }
+.ent-list-card .dataTables_length select { width: 72px; margin: 0; padding: 0 8px; }
+.ent-list-card .table-responsive { clear: both; border: 0; }
+.ent-list-table thead th { background: #eef3fb; color: #55627a; padding-top: 14px; padding-bottom: 14px; }
+.ent-list-table tbody td { padding-top: 14px; padding-bottom: 14px; border-top: 1px solid #edf0f5; }
+.ent-avatar-initials { background: #1d5fe0; }
+
+.ent-row-actions .btn-group { display: inline-flex; gap: 6px; }
+.ent-row-actions .btn {
+    width: 36px; height: 36px; padding: 0; border-radius: 8px !important; margin: 0 !important;
+    display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--ent-border);
+}
+.ent-row-actions .btn-default { background: #fff; color: #16233f; }
+.ent-row-actions .btn-primary { background: #1d5fe0; border-color: #1d5fe0; color: #fff; }
+.ent-row-actions .btn-danger { background: #e53935; border-color: #e53935; color: #fff; }
+
+.ent-list-card .dataTables_info { float: left; padding: 14px 0 0; color: var(--ent-text-muted); }
+.ent-list-card .dataTables_paginate { float: right; padding: 8px 0 0; }
+.ent-list-card .dataTables_paginate .paginate_button {
+    display: inline-block; min-width: 38px; height: 38px; line-height: 36px; padding: 0 12px; margin: 0 0 0 6px; text-align: center;
+    border: 1px solid var(--ent-border); border-radius: 8px; background: #fff; color: #16233f; cursor: pointer;
+}
+.ent-list-card .dataTables_paginate .paginate_button.current { background: #1d5fe0; border-color: #1d5fe0; color: #fff; }
+.ent-list-card .dataTables_paginate .paginate_button.disabled { opacity: .5; cursor: default; }
+.ent-list-card .dataTables_paginate .paginate_button:hover:not(.current):not(.disabled) { background: #eef3fb; }
+.ent-list-card .dataTables_paginate .ellipsis { margin: 0 6px; }
+
+@media (max-width: 767px) {
+    .ent-page-header h4 { font-size: 22px; }
+    .ent-page-icon { flex-basis: 44px; width: 44px; height: 44px; font-size: 22px; }
+    .ent-list-card .dataTables_filter, .ent-list-card .dataTables_length, .ent-list-card .dataTables_info, .ent-list-card .dataTables_paginate { float: none; text-align: left; }
+    .ent-list-card .dataTables_filter input { width: 100%; }
+}

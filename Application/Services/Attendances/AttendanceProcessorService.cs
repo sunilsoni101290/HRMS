@@ -9,6 +9,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using static Domain.Enums.EnumExtensions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -134,7 +136,7 @@ namespace Application.Services.Attendances
             var result = new AttendanceProcessingResultDto();
 
             int totalFound = 0, totalApplied = 0, totalSkippedUnmapped = 0, totalHealed = 0, totalFailed = 0, totalRejectedSequence = 0;
-            int mappedCount = 0, attendanceCreatedCount = 0, attendanceUpdatedCount = 0, attendanceLogsCreatedCount = 0;
+            int mappedCount = 0, attendanceCreatedCount = 0, attendanceUpdatedCount = 0, attendanceLogsCreatedCount = 0, firstInSetCount = 0, lastOutSetCount = 0;
 
             void AddDetail(BiometricAttendanceLog raw, string reason, DateTime? attendanceDate = null)
             {
@@ -292,8 +294,10 @@ namespace Application.Services.Attendances
                                 .FirstOrDefaultAsync(x =>
                                     x.EmployeeId == employee.Id &&
                                     x.PunchTime == raw.PunchTime &&
-                                    x.PunchType == raw.PunchType &&
-                                    x.BiometricAttendanceLogId == null);
+                                    x.BiometricAttendanceLogId == null &&
+                                    (x.PunchType == raw.PunchType ||
+                                     ((raw.PunchType == PunchType.In || raw.PunchType == PunchType.Out) &&
+                                      (x.PunchType == PunchType.In || x.PunchType == PunchType.Out))));
 
                             if (possiblyExisting != null)
                             {
@@ -311,6 +315,75 @@ namespace Application.Services.Attendances
                                 IsManual = false,
                                 CreatedBy = string.IsNullOrEmpty(raw.CreatedBy) ? "BiometricSync" : raw.CreatedBy
                             };
+
+                            // IN/OUT punches are applied DIRECTION-AGNOSTICALLY: eSSL
+                            // devices commonly store every punch as "in", so replaying
+                            // them as In/In/In made every 2nd punch fail with "Already
+                            // punched in" - the row stayed unprocessed and LastOut was
+                            // never set. Earliest punch of the shift day = FirstIn,
+                            // latest = LastOut (same rule as Month Wise Biometric Sync).
+                            if (raw.PunchType == PunchType.In || raw.PunchType == PunchType.Out)
+                            {
+                                var ap = await _attendanceService.ApplyBiometricPunchAsync(dto);
+                                if (!ap.Success)
+                                {
+                                    totalRejectedSequence++;
+                                    _logger.LogWarning(
+                                        "Biometric punch could not be applied to attendance - Employee {EmployeeId}, EmployeeCode/BiometricUserId={Code}, PunchTime {PunchTime:o} (raw log {RawId}, SourceTable={SourceTable}, DeviceTransactionId={DeviceTransactionId}). Reason: {Reason}. Left unprocessed for retry.",
+                                        employee.Id, raw.EmployeeCode, raw.PunchTime, raw.Id, raw.SourceTable, raw.DeviceTransactionId, ap.Reason);
+                                    AddDetail(raw, ap.Reason ?? "Rejected by AttendanceService (unknown reason).");
+                                    continue;
+                                }
+
+                                if (ap.AppliedType.HasValue)
+                                {
+                                    var appliedType = ap.AppliedType.Value;
+                                    var newLog = await _db.AttendanceLogs
+                                        .Where(x => x.EmployeeId == employee.Id && x.PunchTime == raw.PunchTime && x.PunchType == appliedType)
+                                        .OrderByDescending(x => x.CreatedOn)
+                                        .FirstOrDefaultAsync();
+                                    if (newLog == null)
+                                    {
+                                        totalFailed++;
+                                        AddDetail(raw, "AttendanceService reported success but no matching AttendanceLog was found afterward (unexpected).");
+                                        continue;
+                                    }
+
+                                    newLog.BiometricAttendanceLogId = raw.Id;
+                                    newLog.DeviceId = raw.DeviceId;
+                                    newLog.BiometricCode = raw.EmployeeCode;
+
+                                    var att = await _db.Attendances.FirstOrDefaultAsync(x => x.Id == newLog.AttendanceId);
+                                    if (att != null)
+                                    {
+                                        att.IsBiometricAttendance = true;
+                                        att.SourceDeviceId = raw.DeviceId;
+                                        att.ProcessedOn = DateTime.UtcNow;
+                                        att.ProcessedBy = "BiometricSync";
+                                    }
+                                }
+
+                                // Status is saved only together with the attendance change
+                                // (ApplyBiometricPunchAsync already committed it) so a failure
+                                // here leaves the row unprocessed and the retry heals it.
+                                raw.IsProcessed = true;
+                                raw.ProcessedOn = DateTime.UtcNow;
+                                await _db.SaveChangesAsync();
+
+                                if (ap.AppliedType.HasValue)
+                                {
+                                    totalApplied++;
+                                    attendanceLogsCreatedCount++;
+                                    if (ap.AttendanceCreated) attendanceCreatedCount++; else attendanceUpdatedCount++;
+                                    if (ap.Outcome == "FirstInSet") firstInSetCount++;
+                                    else if (ap.Outcome == "LastOutSet") lastOutSetCount++;
+                                }
+                                else
+                                {
+                                    totalHealed++;   // duplicate / inside window / manual entry preserved
+                                }
+                                continue;
+                            }
 
                             bool applied;
                             string? failureReason = null;
@@ -490,8 +563,8 @@ namespace Application.Services.Attendances
 
                 var reconciles = totalFound == (totalApplied + totalHealed + totalSkippedUnmapped + totalRejectedSequence + totalFailed);
                 _logger.LogInformation(
-                    "Biometric attendance processing completed. Found={Found}, Pending(BeforeRun)={Pending}, Mapped={Mapped}, Applied={Applied}, AttendanceCreated={AttendanceCreated}, AttendanceUpdated={AttendanceUpdated}, AttendanceLogsCreated={AttendanceLogsCreated}, Healed={Healed}, SkippedUnmapped={SkippedUnmapped}, RejectedOutOfSequence={RejectedSequence}, Failed={Failed}, reconciles={Reconciles} (Found should == Applied+Healed+SkippedUnmapped+RejectedOutOfSequence+Failed).",
-                    totalFound, result.PendingRecords, mappedCount, totalApplied, attendanceCreatedCount, attendanceUpdatedCount, attendanceLogsCreatedCount, totalHealed, totalSkippedUnmapped, totalRejectedSequence, totalFailed, reconciles);
+                    "Biometric attendance processing completed. Found={Found}, Pending(BeforeRun)={Pending}, Mapped={Mapped}, Applied={Applied}, AttendanceCreated={AttendanceCreated}, AttendanceUpdated={AttendanceUpdated}, AttendanceLogsCreated={AttendanceLogsCreated}, FirstInSet={FirstInSet}, LastOutSet={LastOutSet}, Healed={Healed}, SkippedUnmapped={SkippedUnmapped}, RejectedOutOfSequence={RejectedSequence}, Failed={Failed}, reconciles={Reconciles} (Found should == Applied+Healed+SkippedUnmapped+RejectedOutOfSequence+Failed).",
+                    totalFound, result.PendingRecords, mappedCount, totalApplied, attendanceCreatedCount, attendanceUpdatedCount, attendanceLogsCreatedCount, firstInSetCount, lastOutSetCount, totalHealed, totalSkippedUnmapped, totalRejectedSequence, totalFailed, reconciles);
 
                 result.Success = true;
                 result.TotalRawRecords = totalFound;
@@ -505,6 +578,8 @@ namespace Application.Services.Attendances
                 result.Skipped = totalRejectedSequence;
                 result.Failed = totalFailed;
                 result.SuccessfullyProcessed = totalApplied;
+                result.FirstInSet = firstInSetCount;
+                result.LastOutSet = lastOutSetCount;
 
                 return result;
             }
@@ -534,6 +609,100 @@ namespace Application.Services.Attendances
                 result.SuccessfullyProcessed = totalApplied;
 
                 return result;
+            }
+        }
+
+        public async Task<FirstInLastOutReconcileResultDto> ReconcileFirstInLastOutAsync(DateTime fromDate, DateTime toDate, string? employeeId = null, CancellationToken ct = default)
+        {
+            var res = new FirstInLastOutReconcileResultDto();
+            try
+            {
+                var mappings = await _db.EmployeeBiometricMappings.AsNoTracking()
+                    .Where(x => x.IsActive && !x.IsDeleted && (employeeId == null || x.EmployeeId == employeeId))
+                    .ToListAsync(ct);
+                var employeeByCode = mappings
+                    .GroupBy(x => BiometricEmployeeCodeNormalizer.Normalize(x.BiometricEmployeeCode))
+                    .ToDictionary(g => g.Key, g => g.First().EmployeeId);
+                if (employeeByCode.Count == 0) return res;
+
+                // Month-sized windows keep memory bounded for long ranges.
+                for (var winStart = fromDate.Date; winStart <= toDate.Date; winStart = winStart.AddDays(31))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var winEnd = winStart.AddDays(31) > toDate.Date.AddDays(1) ? toDate.Date.AddDays(1) : winStart.AddDays(31);
+
+                    var punches = (await _db.BiometricAttendanceLogs.AsNoTracking()
+                            .Where(x => !x.IsDeleted && x.PunchTime >= winStart && x.PunchTime < winEnd)
+                            .Select(x => new { x.Id, x.EmployeeCode, x.PunchTime, x.DeviceId })
+                            .ToListAsync(ct))
+                        .Where(p => employeeByCode.ContainsKey(BiometricEmployeeCodeNormalizer.Normalize(p.EmployeeCode)))
+                        .Select(p => new { p.Id, p.EmployeeCode, p.PunchTime, p.DeviceId, EmployeeId = employeeByCode[BiometricEmployeeCodeNormalizer.Normalize(p.EmployeeCode)] })
+                        .GroupBy(p => new { p.EmployeeId, Day = p.PunchTime.Date })
+                        .ToList();
+
+                    foreach (var g in punches)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        res.EmployeeDaysExamined++;
+                        var ordered = g.OrderBy(x => x.PunchTime).ThenBy(x => x.Id, StringComparer.Ordinal).ToList();
+                        var candidates = ordered.Count > 1 ? new[] { ordered.First(), ordered.Last() } : new[] { ordered.First() };
+
+                        foreach (var c in candidates)
+                        {
+                            var ap = await _attendanceService.ApplyBiometricPunchAsync(new PunchRequestDto
+                            {
+                                EmployeeId = g.Key.EmployeeId,
+                                PunchTime = c.PunchTime,
+                                DeviceType = "Biometric",
+                                IsManual = false,
+                                CreatedBy = "BiometricSync"
+                            }, createIfMissing: false);
+
+                            if (!ap.Success)
+                            {
+                                res.Failed++;
+                                _logger.LogWarning("FirstIn/LastOut reconcile failed - Employee {EmployeeId}, PunchTime {PunchTime:o}: {Reason}", g.Key.EmployeeId, c.PunchTime, ap.Reason);
+                                _db.ChangeTracker.Clear();
+                                continue;
+                            }
+
+                            if (ap.Outcome == "Skipped") res.SkippedNoAttendance++;
+                            else if (ap.Outcome == "FirstInSet") res.FirstInUpdated++;
+                            else if (ap.Outcome == "LastOutSet") res.LastOutUpdated++;
+                            else res.Unchanged++;
+
+                            if (ap.AppliedType.HasValue)
+                            {
+                                // Link the log it wrote to the raw punch (idempotency / audit trail).
+                                var type = ap.AppliedType.Value;
+                                var log = await _db.AttendanceLogs
+                                    .Where(x => x.EmployeeId == g.Key.EmployeeId && x.PunchTime == c.PunchTime && x.PunchType == type)
+                                    .OrderByDescending(x => x.CreatedOn).FirstOrDefaultAsync(ct);
+                                if (log != null && log.BiometricAttendanceLogId == null)
+                                {
+                                    log.BiometricAttendanceLogId = c.Id;
+                                    log.DeviceId = c.DeviceId;
+                                    log.BiometricCode = c.EmployeeCode;
+                                    await _db.SaveChangesAsync(ct);
+                                }
+                            }
+                        }
+                        _db.ChangeTracker.Clear();
+                    }
+                }
+
+                _logger.LogInformation(
+                    "FirstIn/LastOut reconcile {From:dd-MMM-yyyy}..{To:dd-MMM-yyyy}: examined={Examined}, FirstInUpdated={FirstIn}, LastOutUpdated={LastOut}, unchanged={Unchanged}, noAttendance={NoAtt}, failed={Failed}.",
+                    fromDate, toDate, res.EmployeeDaysExamined, res.FirstInUpdated, res.LastOutUpdated, res.Unchanged, res.SkippedNoAttendance, res.Failed);
+                return res;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "FirstIn/LastOut reconcile failed.");
+                await _errorLogService.LogAsync(ex, module: "Attendance", feature: "FirstIn/LastOut Reconcile", controller: "AttendanceProcessorService", action: "ReconcileFirstInLastOutAsync");
+                res.Success = false; res.ErrorMessage = ex.Message;
+                return res;
             }
         }
 

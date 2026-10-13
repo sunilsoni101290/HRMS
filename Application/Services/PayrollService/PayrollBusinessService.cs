@@ -1009,6 +1009,12 @@ namespace Application.Services.PayrollService
                     .OrderByDescending(x => x.IsPrimary)
                     .FirstOrDefaultAsync();
 
+                var esicDetail = await _context.EmployeeESICDetails
+                    .AsNoTracking()
+                    .Where(x => x.EmployeeId == entity.EmployeeId && !x.IsDeleted)
+                    .OrderByDescending(x => x.RegistrationDate)
+                    .FirstOrDefaultAsync();
+
                 // Financial Year for this payslip's Company - drives both
                 // the YTD panel and the Tax Regime lookup. Null when Master
                 // -> Financial Year hasn't been configured for this
@@ -1107,7 +1113,7 @@ namespace Application.Services.PayrollService
                     .Where(d => d.IsEarning)
                     .Select(d => new PayslipLineDto
                     {
-                        ComponentName = d.SalaryComponent?.Name ?? "-",
+                        ComponentName = PayslipComponentLabel(d.SalaryComponent),
                         RateOrUnitsDisplay = "-",
                         Amount = d.Amount
                     })
@@ -1117,7 +1123,7 @@ namespace Application.Services.PayrollService
                     .Where(d => !d.IsEarning)
                     .Select(d => new PayslipLineDto
                     {
-                        ComponentName = d.SalaryComponent?.Name ?? "-",
+                        ComponentName = PayslipComponentLabel(d.SalaryComponent),
                         RateOrUnitsDisplay = "-",
                         Amount = d.Amount
                     })
@@ -1156,6 +1162,8 @@ namespace Application.Services.PayrollService
                         PAN = employee?.PANNumber,
                         UAN = pfDetail?.UANNumber,
                         PFNumber = pfDetail?.PFNumber,
+                        ESICNumber = esicDetail?.ESICNumber,
+                        AadhaarNumber = employee?.AadharNumber,
                         DateOfJoining = employee?.JoiningDate,
                         EmploymentTypeName = employee?.EmploymentType.ToString()
                     },
@@ -1507,5 +1515,18 @@ namespace Application.Services.PayrollService
         }
 
         #endregion
-    }
+    
+        // Payslip line label: the component Name; if the master holds a blank or purely numeric
+        // name (e.g. an amount typed/imported into Name), fall back to the component Code.
+        private static string PayslipComponentLabel(SalaryComponent? c)
+        {
+            if (c == null) return "-";
+            bool Usable(string? s) => !string.IsNullOrWhiteSpace(s)
+                && !decimal.TryParse(s.Trim().Replace(",", ""), System.Globalization.NumberStyles.Any,
+                                     System.Globalization.CultureInfo.InvariantCulture, out _);
+            if (Usable(c.Name)) return c.Name!.Trim();
+            if (Usable(c.Code)) return c.Code!.Trim();
+            return string.IsNullOrWhiteSpace(c.Name) ? "-" : c.Name!.Trim();
+        }
+}
 }

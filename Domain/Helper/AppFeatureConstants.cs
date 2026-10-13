@@ -82,6 +82,13 @@ namespace Domain.Helper
         public const string ROLE_CONTROLLER = "Role";
         public const string ROLE_ACTION = ACTION_INDEX;
 
+        // Third-level sidebar entries under "Roles & Permissions" (ROLE is now
+        // the group). The pages stay gated by ROLE / RBAC; these codes only
+        // drive menu visibility.
+        public const string ROLE_LIST = "ROLE_LIST";
+        public const string ROLE_PERMISSION_ASSIGN = "ROLE_PERMISSION_ASSIGN";
+        public const string USER_ROLE_ASSIGN = "USER_ROLE_ASSIGN";
+
         public const string USER = "USER";
         public const string USER_CONTROLLER = "User";
         public const string USER_ACTION = ACTION_INDEX;
@@ -89,6 +96,14 @@ namespace Domain.Helper
         public const string PERMISSION = "PERMISSION";
         public const string PERMISSION_CONTROLLER = "Permission";
         public const string PERMISSION_ACTION = ACTION_INDEX;
+
+        // Role Based Access Control console (summary, Role Permissions
+        // matrix, User Roles assignment, RBAC audit trail). System
+        // Configurator ONLY - same carve-out as ROLE/PERMISSION/APP_FEATURE
+        // (see DbSeeder.ReconcilePermissionsAsync).
+        public const string RBAC = "RBAC";
+        public const string RBAC_CONTROLLER = "Rbac";
+        public const string RBAC_ACTION = ACTION_INDEX;
 
         public const string LOGIN_HISTORY = "LOGIN_HISTORY";
         public const string LOGIN_HISTORY_CONTROLLER = "LoginHistory";
@@ -213,6 +228,11 @@ namespace Domain.Helper
         public const string ESSL_INTEGRATION = "ESSL_INTEGRATION";
         public const string ESSL_INTEGRATION_CONTROLLER = "EsslAttendance";
         public const string ESSL_INTEGRATION_ACTION = ACTION_INDEX;
+
+        // Attendance -> eSSL Sync (auto-sync status page). Actions: View / Sync / Configure.
+        public const string ESSL_SYNC = "ESSL_SYNC";
+        public const string ESSL_SYNC_CONTROLLER = "EsslSync";
+        public const string ESSL_SYNC_ACTION = ACTION_INDEX;
 
         public const string ATTENDANCE_REGULARIZATION = "ATTENDANCE_REGULARIZATION";
         public const string ATTENDANCE_REGULARIZATION_CONTROLLER = "AttendanceRegularization";

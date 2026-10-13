@@ -150,7 +150,59 @@
 .pys-tax-strip .pys-tax-label { font-size: 9.5px; text-transform: uppercase; letter-spacing: .4px; color: var(--pys-slate); }
 .pys-tax-strip .pys-tax-value { font-size: 13px; font-weight: 700; color: var(--pys-navy); margin-top: 2px; }
 
-/* ---- Earnings / Deductions ---- */
+/* ---- Employee Details (unified 4-column payroll table) ----
+   Scoped additions only - .pys-panel/.pys-panel-head above are reused
+   unchanged for the surrounding box + header. */
+.pys-info-grid-2 { grid-template-columns: 2.05fr 1fr; }
+
+.pys-emp-table { width: 100%; border-collapse: collapse; }
+.pys-emp-table td {
+    border: 1px solid var(--pys-border);
+    padding: 4px 8px;
+    font-size: 11px;
+    vertical-align: middle;
+}
+.pys-emp-table .pys-emp-label {
+    background: var(--pys-bg-soft);
+    color: var(--pys-navy);
+    font-weight: 700;
+    width: 24%;
+    white-space: nowrap;
+}
+.pys-emp-table .pys-emp-value {
+    background: #fff;
+    color: var(--pys-text);
+    font-weight: 400;
+    width: 26%;
+}
+
+/* ---- Income + Deductions (unified table) ---- */
+.pys-incded-table {
+    width: 100%; border-collapse: collapse; border: 1px solid var(--pys-border);
+    margin-bottom: 12px; font-size: 11px;
+}
+.pys-incded-table th, .pys-incded-table td {
+    border: 1px solid var(--pys-border); padding: 5px 8px;
+}
+.pys-incded-table thead tr:first-child th.pys-incded-group-head {
+    text-align: center; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px;
+}
+.pys-incded-table thead tr:first-child th.income { background: var(--pys-earn-bg); color: var(--pys-earn-text); }
+.pys-incded-table thead tr:first-child th.deduct { background: var(--pys-ded-bg); color: var(--pys-ded-text); }
+.pys-incded-table thead tr:last-child th { text-align: left; font-weight: 700; background: var(--pys-bg-soft); }
+.pys-incded-table td.pys-num, .pys-incded-table th.pys-num { text-align: right; }
+.pys-incded-table tfoot td {
+    font-weight: 800; font-size: 12px;
+}
+.pys-incded-table tfoot td:nth-child(1),
+.pys-incded-table tfoot td:nth-child(2),
+.pys-incded-table tfoot td:nth-child(3) { background: var(--pys-earn-bg); color: var(--pys-earn-text); }
+.pys-incded-table tfoot td:nth-child(4),
+.pys-incded-table tfoot td:nth-child(5) { background: var(--pys-ded-bg); color: var(--pys-ded-text); }
+
+/* ---- Earnings / Deductions (legacy - no longer referenced by
+   Payslip.cshtml, kept only so nothing else that might reuse these
+   classes breaks) ---- */
 .pys-earn-ded-grid {
     display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;
 }
@@ -270,6 +322,8 @@
     }
 
     .pys-panel,
+    .pys-emp-table,
+    .pys-incded-table,
     .pys-earn-ded-grid,
     .pys-net-bar,
     .pys-summary-grid,
@@ -290,3 +344,68 @@
 }
 
 .pys-ytd-leave-grid.pys-single-col { grid-template-columns: 1fr; }
+
+/* ==========================================================================
+   Payslip v2 - modern corporate look (colour-coded sections, identity card,
+   gradient header/net bar). Display-only overrides: no data or calculation
+   markup changed. Everything stays scoped under .pys-sheet.
+   ========================================================================== */
+.pys-sheet { --pys-blue: #1d5fe0; }
+.pys-sheet .pys-header { background: linear-gradient(100deg, #fff 55%, #eaf1ff 100%); border-bottom: 0; border-radius: 10px; padding: 12px 14px; }
+.pys-sheet .pys-title-block { background: linear-gradient(135deg, #1d5fe0, #0f2a52); color: #fff; border-radius: 10px; padding: 10px 18px; min-width: 190px; }
+.pys-sheet .pys-title-block .pys-doc-title, .pys-sheet .pys-title-block .pys-doc-period, .pys-sheet .pys-title-block .pys-doc-sub { color: #fff; }
+.pys-sheet .pys-panel { border-radius: 8px; }
+.pys-sheet .pys-panel-head { background: linear-gradient(90deg, #1d5fe0, #0f2a52); color: #fff; }
+.pys-sheet .pys-panel-head i { color: #fff; }
+
+/* identity card above the employee table */
+.pys-emp-id { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--pys-border); }
+.pys-emp-avatar { width: 52px; height: 52px; border-radius: 50%; background: #dce9ff; color: #1d5fe0; font-weight: 800; font-size: 18px; display: flex; align-items: center; justify-content: center; flex: 0 0 52px; }
+.pys-emp-id-name { font-size: 16px; font-weight: 800; color: var(--pys-navy); margin: 0; line-height: 1.2; }
+.pys-emp-id-sub { font-size: 11px; color: var(--pys-slate); margin: 1px 0 0; }
+.pys-emp-chip { display: inline-block; margin-top: 3px; background: #e8f0ff; color: #1d5fe0; border-radius: 4px; padding: 1px 8px; font-size: 10.5px; }
+
+/* tax regime / LOP cards */
+.pys-sheet .pys-tax-strip { gap: 10px; }
+.pys-sheet .pys-tax-item { border-radius: 8px; border: 0; }
+.pys-sheet .pys-tax-item:nth-child(1) { background: #fde7ec; }
+.pys-sheet .pys-tax-item:nth-child(2) { background: #e0f6ea; }
+
+/* earnings / deductions */
+.pys-sheet .pys-incded-group-head.income { background: #d9f4e3; color: #166a43; }
+.pys-sheet .pys-incded-group-head.deduct { background: #fddde4; color: #a12b3d; }
+.pys-sheet .pys-ed-total td { font-weight: 800; }
+
+/* net salary bar */
+.pys-sheet .pys-net-bar { background: linear-gradient(100deg, #1d5fe0, #0f2a52); color: #fff; border-radius: 10px; }
+.pys-sheet .pys-net-bar .pys-net-label, .pys-sheet .pys-net-bar .pys-net-words, .pys-sheet .pys-net-bar .pys-net-amount { color: #fff; }
+
+/* summary cards + attendance colour coding */
+.pys-sheet .pys-summary-card { border-radius: 10px; border: 0; }
+.pys-sheet .pys-summary-card:nth-child(1) { background: #e2f6ee; }
+.pys-sheet .pys-summary-card:nth-child(2) { background: #fde8ee; }
+.pys-sheet .pys-summary-card:nth-child(3) { background: #e3efff; }
+.pys-sheet .pys-summary-card:nth-child(4) { background: #efe9fb; }
+.pys-sheet .pys-attendance-cell { border-radius: 8px; border: 0; background: #f3f6fb; }
+.pys-sheet .pys-attendance-cell:nth-child(1) .pys-att-value { color: #1d5fe0; }
+.pys-sheet .pys-attendance-cell:nth-child(2) .pys-att-value { color: #15803d; }
+.pys-sheet .pys-attendance-cell:nth-child(3) .pys-att-value { color: #d97706; }
+.pys-sheet .pys-attendance-cell:nth-child(4) .pys-att-value { color: #7c3aed; }
+.pys-sheet .pys-attendance-cell:nth-child(5) .pys-att-value { color: #dc2626; }
+.pys-sheet .pys-attendance-cell:nth-child(6) .pys-att-value { color: #1d5fe0; }
+
+.pys-generated { display: flex; justify-content: space-between; color: var(--pys-slate); font-size: 10.5px; margin-top: 8px; }
+
+/* Keep the payslip on ONE A4 page whenever the content allows it: tighter
+   spacing in print only (the on-screen layout is unchanged). */
+@media print {
+    .pys-sheet { padding: 0 !important; font-size: 11px; }
+    .pys-sheet .pys-header { padding: 8px 10px; margin-bottom: 8px; }
+    .pys-sheet .pys-panel, .pys-sheet .pys-incded-table, .pys-sheet .pys-net-bar,
+    .pys-sheet .pys-summary-grid, .pys-sheet .pys-tax-strip { margin-bottom: 6px; }
+    .pys-sheet .pys-footer-grid { margin-top: 6px; }
+    .pys-sheet, .pys-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Applied only while the PDF is being captured: flat sheet, no screen chrome. */
+.pys-sheet.pys-exporting { box-shadow: none; min-height: 0; margin: 0; width: 210mm; }

@@ -222,6 +222,7 @@ builder.Services.AddScoped<IEmployeeImportExportService, EmployeeImportExportSer
 builder.Services.AddScoped<IEmployeeDocumentService, EmployeeDocumentService>();
 builder.Services.AddScoped<IEmployeeBankDetailService, EmployeeBankDetailService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<Application.Interfaces.Dashboard.IDashboardInsightsService, Application.Services.Dashboard.DashboardInsightsService>();
 builder.Services.AddScoped<IAttendanceService, AttendanceService>();
 builder.Services.AddScoped<IBiometricDeviceService, BiometricDeviceService>();
 builder.Services.AddScoped<IBiometricSyncService,BiometricSyncService>();
@@ -241,6 +242,10 @@ builder.Services.AddScoped<IEsslAttendanceSyncService, EsslAttendanceSyncService
 // registered EsslAttendanceSyncBackgroundService below, instead of a
 // detached Task.Run per request. See IEsslSyncJobQueue's remarks.
 builder.Services.AddSingleton<IEsslSyncJobQueue, EsslSyncJobQueue>();
+// eSSL Sync status page: passive in-memory view of the background service
+// (singleton - the hosted service writes it, the status service reads it).
+builder.Services.AddSingleton<Application.Interfaces.Attendances.IEsslSyncRuntimeState, Application.Services.Attendances.EsslSyncRuntimeState>();
+builder.Services.AddScoped<Application.Interfaces.Attendances.IEsslSyncStatusService, Application.Services.Attendances.EsslSyncStatusService>();
 // Singleton in-process queue for "drain the biometric attendance backlog
 // now" requests from the LAN-agent path (BiometricSyncController), also
 // consumed by EsslAttendanceSyncBackgroundService. See
@@ -347,6 +352,9 @@ builder.Services.AddScoped<Application.Interfaces.Support.IFaqService, Applicati
 // ===================== Security (Role / Permission) =====================
 builder.Services.AddScoped<Application.Interfaces.Roles.IRoleService, Application.Services.Roles.RoleService>();
 builder.Services.AddScoped<Application.Interfaces.Permissions.IPermissionService, Application.Services.Permissions.PermissionService>();
+builder.Services.AddMemoryCache(); // per-user permission cache (PermissionService)
+builder.Services.AddScoped<Application.Interfaces.Rbac.IRbacAuditService, Application.Services.Rbac.RbacAuditService>();
+builder.Services.AddScoped<Application.Interfaces.Rbac.IRbacService, Application.Services.Rbac.RbacService>();
 builder.Services.AddScoped<Application.Interfaces.LoginHistory.ILoginHistoryService, Application.Services.LoginHistory.LoginHistoryService>();
 
 // ===================== Loan & Advance (Phase 6) =====================

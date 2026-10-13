@@ -293,29 +293,113 @@ namespace AttendanceProcessing.Tests.Integration
             }
         }
 
-        // An out-of-sequence punch (two INs back-to-back) is rejected by
-        // AttendanceService (Punch*/Break* return false rather than
-        // throwing) - the processor must leave it unprocessed for retry
-        // rather than marking it processed with nothing applied.
+        // ROOT-CAUSE regression: eSSL devices store EVERY punch as "in". The
+        // second punch used to be rejected ("Already punched in") and left
+        // unprocessed, so LastOut was never set. Direction is now ignored:
+        // earliest punch = FirstIn, latest = LastOut.
         [Fact]
-        public async Task OutOfSequencePunch_IsLeftUnprocessedForRetry()
+        public async Task AllPunchesStoredAsIn_SecondPunchBecomesLastOut_AndBothProcessed()
         {
             using var fixture = await AttendanceProcessingTestFixture.CreateAsync();
             var (processor, _) = BuildProcessor(fixture);
 
             var first = new DateTime(2026, 8, 24, 9, 0, 0);
-            var secondIn = new DateTime(2026, 8, 24, 9, 30, 0);
+            var second = new DateTime(2026, 8, 24, 18, 30, 0);
 
             fixture.Context.BiometricAttendanceLogs.AddRange(
                 fixture.MakePunch(AttendanceProcessingTestFixture.BiometricDeviceCode, first, PunchType.In),
-                fixture.MakePunch(AttendanceProcessingTestFixture.BiometricDeviceCode, secondIn, PunchType.In));
+                fixture.MakePunch(AttendanceProcessingTestFixture.BiometricDeviceCode, second, PunchType.In));
+            await fixture.Context.SaveChangesAsync();
+
+            var result = await processor.ProcessAttendanceWithResultAsync();
+
+            var att = await fixture.Context.Attendances.SingleAsync(x => x.EmployeeId == AttendanceProcessingTestFixture.EmployeeId);
+            att.FirstIn.Should().Be(first);
+            att.LastOut.Should().Be(second);
+            att.TotalWorkingHours.Should().BeGreaterThan(0);
+            (await fixture.Context.BiometricAttendanceLogs.CountAsync(x => x.IsProcessed)).Should().Be(2);
+            result.FirstInSet.Should().Be(1);
+            result.LastOutSet.Should().Be(1);
+        }
+
+        // Many punches, all "in": earliest = FirstIn, latest = LastOut; the
+        // intermediate taps are processed without changing either value.
+        [Fact]
+        public async Task ManyPunchesAllIn_UsesEarliestAndLatest_IntermediateTapsDoNotChangeThem()
+        {
+            using var fixture = await AttendanceProcessingTestFixture.CreateAsync();
+            var (processor, _) = BuildProcessor(fixture);
+
+            var day = new DateTime(2026, 8, 24);
+            foreach (var h in new[] { 9, 11, 13, 14, 18 })
+                fixture.Context.BiometricAttendanceLogs.Add(
+                    fixture.MakePunch(AttendanceProcessingTestFixture.BiometricDeviceCode, day.AddHours(h), PunchType.In));
             await fixture.Context.SaveChangesAsync();
 
             await processor.ProcessAttendanceAsync();
+            await processor.ProcessAttendanceAsync();   // re-run: no duplicates
 
-            var raws = await fixture.Context.BiometricAttendanceLogs.OrderBy(x => x.PunchTime).ToListAsync();
-            raws[0].IsProcessed.Should().BeTrue();
-            raws[1].IsProcessed.Should().BeFalse("a second consecutive IN has nowhere valid to apply and must be retried, not silently marked done");
+            var atts = await fixture.Context.Attendances.Where(x => x.EmployeeId == AttendanceProcessingTestFixture.EmployeeId).ToListAsync();
+            atts.Should().HaveCount(1);
+            atts[0].FirstIn.Should().Be(day.AddHours(9));
+            atts[0].LastOut.Should().Be(day.AddHours(18));
+            (await fixture.Context.BiometricAttendanceLogs.CountAsync(x => x.IsProcessed)).Should().Be(5);
+        }
+
+        // Existing attendance with FirstIn only -> a later sync fills LastOut
+        // on the SAME record (no new attendance id).
+        [Fact]
+        public async Task ExistingFirstInOnly_LaterSyncFillsLastOut_SameRecord()
+        {
+            using var fixture = await AttendanceProcessingTestFixture.CreateAsync();
+            var (processor, _) = BuildProcessor(fixture);
+
+            var day = new DateTime(2026, 8, 24);
+            fixture.Context.BiometricAttendanceLogs.Add(
+                fixture.MakePunch(AttendanceProcessingTestFixture.BiometricDeviceCode, day.AddHours(9), PunchType.In));
+            await fixture.Context.SaveChangesAsync();
+            await processor.ProcessAttendanceAsync();
+            var id = (await fixture.Context.Attendances.SingleAsync()).Id;
+
+            fixture.Context.BiometricAttendanceLogs.Add(
+                fixture.MakePunch(AttendanceProcessingTestFixture.BiometricDeviceCode, day.AddHours(18), PunchType.In));
+            await fixture.Context.SaveChangesAsync();
+            await processor.ProcessAttendanceAsync();
+
+            var att = await fixture.Context.Attendances.SingleAsync();
+            att.Id.Should().Be(id);
+            att.LastOut.Should().Be(day.AddHours(18));
+        }
+
+        // Reconcile (used after the Historical Sync stored procedure): fixes a
+        // stale/missing LastOut on an EXISTING attendance from the raw punches,
+        // never creates rows, and is idempotent.
+        [Fact]
+        public async Task Reconcile_FillsMissingLastOut_Idempotent_AndNeverCreatesAttendance()
+        {
+            using var fixture = await AttendanceProcessingTestFixture.CreateAsync();
+            var (processor, _) = BuildProcessor(fixture);
+
+            var day = new DateTime(2026, 8, 24);
+            var p1 = fixture.MakePunch(AttendanceProcessingTestFixture.BiometricDeviceCode, day.AddHours(9), PunchType.In);
+            var p2 = fixture.MakePunch(AttendanceProcessingTestFixture.BiometricDeviceCode, day.AddHours(18), PunchType.In);
+            fixture.Context.BiometricAttendanceLogs.Add(p1);
+            await fixture.Context.SaveChangesAsync();
+            await processor.ProcessAttendanceAsync();           // attendance exists with FirstIn only
+
+            // the later punch was imported and marked processed elsewhere (e.g. by the SP) without updating LastOut
+            p2.IsProcessed = true;
+            fixture.Context.BiometricAttendanceLogs.Add(p2);
+            await fixture.Context.SaveChangesAsync();
+
+            var r1 = await processor.ReconcileFirstInLastOutAsync(day, day);
+            var r2 = await processor.ReconcileFirstInLastOutAsync(day, day);
+
+            r1.LastOutUpdated.Should().Be(1);
+            r2.LastOutUpdated.Should().Be(0);
+            var att = await fixture.Context.Attendances.SingleAsync();
+            att.LastOut.Should().Be(day.AddHours(18));
+            (await fixture.Context.Attendances.CountAsync()).Should().Be(1);
         }
 
         // 8. Retry after failure -> correct Attendance/AttendanceLogs, no

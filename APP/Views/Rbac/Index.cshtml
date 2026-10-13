@@ -1,0 +1,393 @@
+@using Domain.Helper
+@inject APP.Services.Interfaces.IPermissionContext Perm
+
+@{
+    ViewData["Title"] = "Role Based Access Control (RBAC)";
+    bool canEdit = await Perm.CanAsync(AppFeatureConstants.RBAC, Actions.Edit);
+}
+
+<style>
+    .rbac-kpi .panel-body { padding: 16px 20px; }
+    .rbac-kpi h3 { margin: 0; font-weight: 600; }
+    .rbac-flow { display: flex; flex-direction: column; align-items: center; gap: 0; }
+    .rbac-flow .box { min-width: 220px; text-align: center; padding: 9px 16px; border: 1px solid #ddd; border-radius: 4px; background: #fafafa; font-weight: 600; }
+    .rbac-flow .arrow { font-size: 18px; line-height: 22px; color: #2196f3; }
+    .rbac-table-wrap { max-height: 520px; overflow-y: auto; }
+    .rbac-empty { padding: 30px; text-align: center; color: #999; }
+    .rbac-selected-row { background: #e3f2fd !important; }
+    .rbac-clickable { cursor: pointer; }
+</style>
+
+<div class="page-header-content" style="padding: 0 0 12px 0;">
+    <h4 style="margin:0;"><i class="icon-shield-check position-left"></i> Role Based Access Control (RBAC)</h4>
+    <ul class="breadcrumb" style="padding:6px 0 0 0;">
+        <li>System Configuration</li>
+        <li class="active">Roles</li>
+    </ul>
+</div>
+
+@Html.AntiForgeryToken()
+
+<ul class="nav nav-tabs nav-tabs-highlight" id="rbacTabs">
+    <li class="active"><a href="#tab-overview" data-toggle="tab"><i class="icon-stats-bars position-left"></i> Overview</a></li>
+    <li><a href="#tab-roleperms" data-toggle="tab"><i class="icon-key position-left"></i> Role Permissions</a></li>
+    <li><a href="#tab-userroles" data-toggle="tab"><i class="icon-users4 position-left"></i> User Roles</a></li>
+    <li><a href="#tab-audit" data-toggle="tab"><i class="icon-history position-left"></i> Audit Log</a></li>
+</ul>
+
+<div class="tab-content">
+
+    <!-- ===================== OVERVIEW ===================== -->
+    <div class="tab-pane active" id="tab-overview">
+
+        <div class="row rbac-kpi" id="kpiRow">
+            <div class="col-md-15 col-sm-6 col-xs-12" style="width:20%;min-width:180px;float:left;padding:0 10px;">
+                <div class="panel panel-body bg-blue-400"><h3 id="kpiUsers">-</h3><span class="text-uppercase text-size-mini">Total Users</span></div>
+            </div>
+            <div class="col-md-15 col-sm-6 col-xs-12" style="width:20%;min-width:180px;float:left;padding:0 10px;">
+                <div class="panel panel-body bg-success-400"><h3 id="kpiRoles">-</h3><span class="text-uppercase text-size-mini">Total Roles</span></div>
+            </div>
+            <div class="col-md-15 col-sm-6 col-xs-12" style="width:20%;min-width:180px;float:left;padding:0 10px;">
+                <div class="panel panel-body bg-indigo-400"><h3 id="kpiFeatures">-</h3><span class="text-uppercase text-size-mini">Features / Modules</span></div>
+            </div>
+            <div class="col-md-15 col-sm-6 col-xs-12" style="width:20%;min-width:180px;float:left;padding:0 10px;">
+                <div class="panel panel-body bg-orange-400"><h3 id="kpiPermissions">-</h3><span class="text-uppercase text-size-mini">Total Permissions</span></div>
+            </div>
+            <div class="col-md-15 col-sm-6 col-xs-12" style="width:20%;min-width:180px;float:left;padding:0 10px;">
+                <div class="panel panel-body bg-pink-400"><h3 id="kpiMappings">-</h3><span class="text-uppercase text-size-mini">Role Mappings</span></div>
+            </div>
+        </div>
+        <div style="clear:both;"></div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="panel panel-flat">
+                    <div class="panel-heading"><h6 class="panel-title"><i class="icon-tree7 position-left"></i> How access is decided</h6></div>
+                    <div class="panel-body">
+                        <div class="rbac-flow">
+                            <div class="box">User</div><div class="arrow">&#8595;</div>
+                            <div class="box">UserRoles</div><div class="arrow">&#8595;</div>
+                            <div class="box">Role</div><div class="arrow">&#8595;</div>
+                            <div class="box">RolePermissions <small class="text-muted">(IsAllowed)</small></div><div class="arrow">&#8595;</div>
+                            <div class="box">Permission</div><div class="arrow">&#8595;</div>
+                            <div class="box">Feature / Module + Action</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="panel panel-flat">
+                    <div class="panel-heading"><h6 class="panel-title"><i class="icon-cog3 position-left"></i> Manage</h6></div>
+                    <div class="list-group no-border">
+                        <a asp-controller="Role" asp-action="Index" class="list-group-item"><i class="icon-shield2 position-left"></i> Roles <span class="text-muted pull-right">create, edit, activate / deactivate</span></a>
+                        <a asp-controller="User" asp-action="Index" class="list-group-item"><i class="icon-users position-left"></i> Users <span class="text-muted pull-right">accounts and role assignment</span></a>
+                        <a asp-controller="AppFeatures" asp-action="Index" class="list-group-item"><i class="icon-menu7 position-left"></i> Features / Modules <span class="text-muted pull-right">hierarchy, menu visibility</span></a>
+                        <a asp-controller="Role" asp-action="Index" class="list-group-item"><i class="icon-key position-left"></i> Roles &amp; Permissions <span class="text-muted pull-right">menu access + actions</span></a>
+                        <a asp-controller="Permission" asp-action="Index" class="list-group-item"><i class="icon-key position-left"></i> Permission Management <span class="text-muted pull-right">permission master</span></a>
+                    </div>
+                    <div class="panel-body text-muted text-size-small">
+                        Permissions are checked on the server for every page and API call. Hiding a button or menu item is only a convenience.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== ROLE PERMISSIONS ===================== -->
+    <div class="tab-pane" id="tab-roleperms">
+        <div class="panel panel-flat">
+            <div class="panel-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <label class="control-label">Role</label>
+                        <select id="rpRole" class="form-control"><option value="">Select a role...</option></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="control-label">Search permissions</label>
+                        <input type="text" id="rpSearch" class="form-control" placeholder="Feature, action or description" />
+                    </div>
+                    <div class="col-md-4 text-right" style="padding-top:26px;">
+                        <span class="text-muted" id="rpCount"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="rbac-table-wrap">
+                <table class="table table-bordered table-striped table-hover" id="rpTable">
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>Action</th>
+                            <th>Code</th>
+                            <th>Description</th>
+                            <th style="width:90px;text-align:center;">
+                                <input type="checkbox" id="rpAll" title="Select / clear all visible" @(canEdit ? "" : "disabled") /> Allowed
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody><tr><td colspan="5" class="rbac-empty">Select a role to load its permissions.</td></tr></tbody>
+                </table>
+            </div>
+
+            <div class="panel-body text-right">
+                @if (canEdit)
+                {
+                    <button type="button" id="rpSave" class="btn bg-primary" disabled><i class="icon-checkmark4 position-left"></i> Save Permissions</button>
+                }
+                else
+                {
+                    <span class="text-muted">You have view-only access to RBAC.</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== USER ROLES ===================== -->
+    <div class="tab-pane" id="tab-userroles">
+        <div class="row">
+            <div class="col-md-7">
+                <div class="panel panel-flat">
+                    <div class="panel-body">
+                        <label class="control-label">Search users</label>
+                        <input type="text" id="urSearch" class="form-control" placeholder="User name or email" />
+                    </div>
+                    <div class="rbac-table-wrap">
+                        <table class="table table-bordered table-hover" id="urUsers">
+                            <thead><tr><th>User Name</th><th>Email</th><th>Roles</th><th>Status</th></tr></thead>
+                            <tbody><tr><td colspan="4" class="rbac-empty">Loading...</td></tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-5">
+                <div class="panel panel-flat">
+                    <div class="panel-heading"><h6 class="panel-title" id="urTitle">Assigned roles</h6></div>
+                    <div class="rbac-table-wrap" style="max-height:380px;">
+                        <table class="table table-bordered" id="urRoles">
+                            <thead><tr><th>Role</th><th style="width:90px;text-align:center;">Assigned</th></tr></thead>
+                            <tbody><tr><td colspan="2" class="rbac-empty">Select a user to see their roles.</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div class="panel-body text-right">
+                        @if (canEdit)
+                        {
+                            <button type="button" id="urSave" class="btn bg-primary" disabled><i class="icon-checkmark4 position-left"></i> Save Roles</button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== AUDIT ===================== -->
+    <div class="tab-pane" id="tab-audit">
+        <div class="panel panel-flat">
+            <div class="panel-heading">
+                <h6 class="panel-title">Recent RBAC changes</h6>
+                <div class="heading-elements"><button type="button" class="btn btn-default btn-xs" id="auRefresh"><i class="icon-reload-alt position-left"></i> Refresh</button></div>
+            </div>
+            <div class="rbac-table-wrap">
+                <table class="table table-bordered table-striped" id="auTable">
+                    <thead><tr><th>When</th><th>By</th><th>Entity</th><th>Action</th><th>Old</th><th>New</th><th>IP</th></tr></thead>
+                    <tbody><tr><td colspan="7" class="rbac-empty">Open this tab to load the audit log.</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="~/global_assets/js/plugins/notifications/sweet_alert.min.js"></script>
+
+@section Scripts {
+<script>
+(function () {
+    var urls = {
+        summary:  '@Url.Action("Summary", "Rbac")',
+        roles:    '@Url.Action("Roles", "Rbac")',
+        rolePerms:'@Url.Action("RolePermissions", "Rbac")',
+        saveRolePerms: '@Url.Action("SaveRolePermissions", "Rbac")',
+        users:    '@Url.Action("Users", "Rbac")',
+        userRoles:'@Url.Action("UserRoles", "Rbac")',
+        saveUserRoles: '@Url.Action("SaveUserRoles", "Rbac")',
+        audit:    '@Url.Action("Audit", "Rbac")'
+    };
+    var canEdit = @(canEdit ? "true" : "false");
+    var token = $('input[name="__RequestVerificationToken"]').first().val();
+    var rpRows = [];          // role-permission rows currently loaded
+    var rpDirty = false;
+    var urUserId = null;
+
+    function notify(type, title, text) { swal({ title: title, text: text, type: type, confirmButtonColor: type === 'success' ? '#66BB6A' : '#EF5350' }); }
+
+    // The app serializes JSON with PascalCase property names; the page code
+    // below uses camelCase, so normalise every response once, here.
+    function camel(o) {
+        if (Array.isArray(o)) return o.map(camel);
+        if (o && typeof o === 'object') {
+            var r = {};
+            Object.keys(o).forEach(function (k) { r[k.charAt(0).toLowerCase() + k.slice(1)] = camel(o[k]); });
+            return r;
+        }
+        return o;
+    }
+    function normalise(data) { try { return JSON.stringify(camel(JSON.parse(data))); } catch (e) { return data; } }
+
+    function get(url, data) {
+        return $.ajax({ url: url, type: 'GET', data: data, dataType: 'json', dataFilter: normalise,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    }
+    function post(url, body) {
+        return $.ajax({ url: url, type: 'POST', data: JSON.stringify(body), contentType: 'application/json', dataType: 'json', dataFilter: normalise,
+            headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest' } });
+    }
+    function errorText(xhr) {
+        if (xhr.status === 401) return 'Your session has expired. Please sign in again.';
+        if (xhr.status === 403) return 'You do not have permission to do that.';
+        return (xhr.responseJSON && xhr.responseJSON.message) || 'Something went wrong. Please try again.';
+    }
+    function emptyRow(cols, text) { return $('<tr>').append($('<td>').attr('colspan', cols).addClass('rbac-empty').text(text)); }
+
+    // ---------- summary ----------
+    function loadSummary() {
+        get(urls.summary).done(function (r) {
+            var d = r.data || {};
+            $('#kpiUsers').text(d.totalUsers); $('#kpiRoles').text(d.totalRoles); $('#kpiFeatures').text(d.totalFeatures);
+            $('#kpiPermissions').text(d.totalPermissions); $('#kpiMappings').text(d.roleMappings);
+        });
+    }
+
+    // ---------- role permissions ----------
+    function loadRoles() {
+        get(urls.roles).done(function (r) {
+            var $s = $('#rpRole');
+            (r.data || []).forEach(function (x) {
+                $s.append($('<option>').val(x.id).text(x.name + (x.isActive ? '' : ' (inactive)')));
+            });
+        });
+    }
+    function renderRolePerms() {
+        var q = ($('#rpSearch').val() || '').toLowerCase();
+        var $tb = $('#rpTable tbody').empty();
+        var shown = 0, allowed = 0;
+        rpRows.forEach(function (row, i) {
+            if (row.allowed) allowed++;
+            var hay = (row.featureName + ' ' + row.action + ' ' + row.code + ' ' + (row.description || '')).toLowerCase();
+            if (q && hay.indexOf(q) < 0) return;
+            shown++;
+            var $cb = $('<input type="checkbox">').prop('checked', row.allowed).prop('disabled', !canEdit).attr('data-i', i);
+            $tb.append($('<tr>')
+                .append($('<td>').text(row.featureName))
+                .append($('<td>').append($('<span class="label label-default">').text(row.action)))
+                .append($('<td>').append($('<code>').text(row.code)))
+                .append($('<td>').text(row.description || ''))
+                .append($('<td style="text-align:center;">').append($cb)));
+        });
+        if (!shown) $tb.append(emptyRow(5, rpRows.length ? 'No permissions match your search.' : 'No permissions found.'));
+        $('#rpCount').text(allowed + ' of ' + rpRows.length + ' allowed');
+    }
+    $('#rpRole').on('change', function () {
+        var id = $(this).val();
+        rpRows = []; rpDirty = false; $('#rpSave').prop('disabled', true);
+        if (!id) { $('#rpTable tbody').empty().append(emptyRow(5, 'Select a role to load its permissions.')); $('#rpCount').text(''); return; }
+        $('#rpTable tbody').empty().append(emptyRow(5, 'Loading...'));
+        get(urls.rolePerms, { roleId: id }).done(function (r) { rpRows = r.data || []; renderRolePerms(); })
+            .fail(function (x) { $('#rpTable tbody').empty().append(emptyRow(5, errorText(x))); });
+    });
+    $('#rpSearch').on('input', renderRolePerms);
+    $('#rpTable').on('change', 'tbody input[type=checkbox]', function () {
+        rpRows[parseInt($(this).attr('data-i'), 10)].allowed = this.checked;
+        rpDirty = true; $('#rpSave').prop('disabled', false);
+        $('#rpCount').text(rpRows.filter(function (x) { return x.allowed; }).length + ' of ' + rpRows.length + ' allowed');
+    });
+    $('#rpAll').on('change', function () {
+        var on = this.checked;
+        $('#rpTable tbody input[type=checkbox]').each(function () {
+            rpRows[parseInt($(this).attr('data-i'), 10)].allowed = on; this.checked = on;
+        });
+        rpDirty = true; $('#rpSave').prop('disabled', false);
+        $('#rpCount').text(rpRows.filter(function (x) { return x.allowed; }).length + ' of ' + rpRows.length + ' allowed');
+    });
+    $('#rpSave').on('click', function () {
+        var roleId = $('#rpRole').val(); if (!roleId) return;
+        var ids = rpRows.filter(function (x) { return x.allowed; }).map(function (x) { return x.permissionId; });
+        var $b = $(this).prop('disabled', true);
+        post(urls.saveRolePerms + '?roleId=' + encodeURIComponent(roleId), { permissionIds: ids })
+            .done(function (r) { rpDirty = false; notify('success', 'Saved', (r.data && r.data.message) || 'Permissions saved.'); loadSummary(); })
+            .fail(function (x) { $b.prop('disabled', false); notify('error', 'Could not save', errorText(x)); });
+    });
+
+    // ---------- user roles ----------
+    var searchTimer = null;
+    function loadUsers() {
+        var $tb = $('#urUsers tbody').empty().append(emptyRow(4, 'Loading...'));
+        get(urls.users, { search: $('#urSearch').val() }).done(function (r) {
+            $tb.empty();
+            (r.data || []).forEach(function (u) {
+                $tb.append($('<tr class="rbac-clickable">').attr('data-id', u.id).attr('data-name', u.username)
+                    .append($('<td>').text(u.username + (u.fullName ? ' (' + u.fullName.trim() + ')' : '')))
+                    .append($('<td>').text(u.email || ''))
+                    .append($('<td>').text(u.roles || '-'))
+                    .append($('<td>').append($('<span>').addClass(u.isActive ? 'label label-success' : 'label label-default').text(u.isActive ? 'Active' : 'Inactive'))));
+            });
+            if (!$tb.children().length) $tb.append(emptyRow(4, 'No users found.'));
+        }).fail(function (x) { $tb.empty().append(emptyRow(4, errorText(x))); });
+    }
+    $('#urSearch').on('input', function () { clearTimeout(searchTimer); searchTimer = setTimeout(loadUsers, 300); });
+    $('#urUsers').on('click', 'tbody tr[data-id]', function () {
+        $('#urUsers tbody tr').removeClass('rbac-selected-row'); $(this).addClass('rbac-selected-row');
+        urUserId = $(this).attr('data-id');
+        $('#urTitle').text('Roles for ' + $(this).attr('data-name'));
+        $('#urSave').prop('disabled', true);
+        var $tb = $('#urRoles tbody').empty().append(emptyRow(2, 'Loading...'));
+        get(urls.userRoles, { userId: urUserId }).done(function (r) {
+            $tb.empty();
+            (r.data || []).forEach(function (role) {
+                var $cb = $('<input type="checkbox">').prop('checked', role.assigned).prop('disabled', !canEdit).attr('data-role', role.roleId);
+                $tb.append($('<tr>').append($('<td>').text(role.name)).append($('<td style="text-align:center;">').append($cb)));
+            });
+            if (!$tb.children().length) $tb.append(emptyRow(2, 'No roles available.'));
+        }).fail(function (x) { $tb.empty().append(emptyRow(2, errorText(x))); });
+    });
+    $('#urRoles').on('change', 'input[type=checkbox]', function () { $('#urSave').prop('disabled', false); });
+    $('#urSave').on('click', function () {
+        if (!urUserId) return;
+        var ids = $('#urRoles tbody input:checked').map(function () { return $(this).attr('data-role'); }).get();
+        var $b = $(this).prop('disabled', true);
+        post(urls.saveUserRoles + '?userId=' + encodeURIComponent(urUserId), { roleIds: ids })
+            .done(function (r) { notify('success', 'Saved', (r.data && r.data.message) || 'Roles saved.'); loadUsers(); })
+            .fail(function (x) { $b.prop('disabled', false); notify('error', 'Could not save', errorText(x)); });
+    });
+
+    // ---------- audit ----------
+    function loadAudit() {
+        var $tb = $('#auTable tbody').empty().append(emptyRow(7, 'Loading...'));
+        get(urls.audit).done(function (r) {
+            $tb.empty();
+            (r.data || []).forEach(function (a) {
+                $tb.append($('<tr>')
+                    .append($('<td>').text(new Date(a.performedOn).toLocaleString()))
+                    .append($('<td>').text(a.performedByName || ''))
+                    .append($('<td>').text(a.entityType))
+                    .append($('<td>').text(a.action))
+                    .append($('<td>').text(a.oldValue || ''))
+                    .append($('<td>').text(a.newValue || ''))
+                    .append($('<td>').text(a.ipAddress || '')));
+            });
+            if (!$tb.children().length) $tb.append(emptyRow(7, 'No RBAC changes recorded yet.'));
+        }).fail(function (x) { $tb.empty().append(emptyRow(7, errorText(x))); });
+    }
+    $('#auRefresh').on('click', loadAudit);
+    // Deep link from the sidebar (e.g. /Rbac/Index#tab-userroles) opens that tab.
+    if (location.hash && /^#tab-[a-z]+$/.test(location.hash)) {
+        $('#rbacTabs a[href="' + location.hash + '"]').tab('show');
+    }
+
+    $('a[href="#tab-audit"]').on('shown.bs.tab', loadAudit);
+    $('a[href="#tab-userroles"]').on('shown.bs.tab', function () { if (!$('#urUsers tbody tr[data-id]').length) loadUsers(); });
+
+    $(window).on('beforeunload', function () { if (rpDirty) return 'You have unsaved permission changes.'; });
+
+    loadSummary(); loadRoles();
+})();
+</script>
+}

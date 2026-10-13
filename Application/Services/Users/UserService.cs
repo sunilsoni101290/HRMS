@@ -6,16 +6,20 @@ using Domain.Helper;
 using Infrastructure;
 using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Application.Services.Permissions;
+using Application.Interfaces.Rbac;
 
 namespace Application.Services.Users
 {
     public class UserService : IUserService
     {
         private readonly ApplicationDbContext _context;
+        private readonly IRbacAuditService _audit;
 
-        public UserService(ApplicationDbContext context)
+        public UserService(ApplicationDbContext context, IRbacAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         #region Get All
@@ -241,6 +245,7 @@ namespace Application.Services.Users
 
                 // Replace role assignment(s) wholesale with whatever was submitted.
                 var roleIds = (dto.RoleIds ?? new List<string>()).Where(r => !string.IsNullOrEmpty(r)).Distinct().ToList();
+                var previousRoleIds = user.UserRoles.Where(ur => !ur.IsDeleted).Select(ur => ur.RoleId).OrderBy(x => x).ToList();
 
                 if (roleIds.Count > 0)
                 {
@@ -261,6 +266,13 @@ namespace Application.Services.Users
 
                 _context.Users.Update(user);
                 await _context.SaveChangesAsync();
+
+                if (roleIds.Count > 0 && !previousRoleIds.SequenceEqual(roleIds.OrderBy(x => x)))
+                {
+                    PermissionCache.Reset();
+                    await _audit.LogAsync("UserRole", user.Id, "Updated",
+                        string.Join(",", previousRoleIds), string.Join(",", roleIds), dto.ModifiedBy, user.TenantId);
+                }
                 return user.Id;
             }
             catch (Exception ex)

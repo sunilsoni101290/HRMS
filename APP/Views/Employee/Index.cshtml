@@ -11,9 +11,12 @@
    changed. *@
 
 <div class="ent-page-header">
-    <div>
-        <h4>Employees <span class="ent-count-badge" id="employeeCount">@(Model?.Count() ?? 0)</span></h4>
-        <p>Manage employee records, personal information and employment details</p>
+    <div class="ent-page-title">
+        <span class="ent-page-icon"><i class="bi bi-people-fill"></i></span>
+        <div>
+            <h4>Employees <span class="ent-count-badge" id="employeeCount">@(Model?.Count() ?? 0)</span></h4>
+            <p>Manage employee records, personal information and employment details</p>
+        </div>
     </div>
 
     <div class="ent-page-header-actions">
@@ -96,14 +99,13 @@
         <table class="table ent-list-table datatable-basic" id="employeeDataTable">
             <thead>
                 <tr>
-                    <th>Employee</th>
+                    <th style="min-width:200px;">Employee</th>
                     <th>Department</th>
                     <th>Designation</th>
                     <th>Mobile</th>
-                    <th>Email</th>
                     <th>Joining Date</th>
                     <th>Status</th>
-                    <th width="140">Action</th>
+                    <th width="150">Actions</th>
                 </tr>
             </thead>
 
@@ -130,7 +132,7 @@
 
                                     @if (!string.IsNullOrEmpty(item.FilePath))
                                     {
-                                        <img src="@item.FilePath" class="ent-avatar" alt="@fullName" />
+                                        <img src="@item.FilePath" class="ent-avatar" alt="" onerror="this.outerHTML='<span class=&quot;ent-avatar-initials&quot;>@(string.IsNullOrWhiteSpace(initials) ? "?" : initials)</span>'" />
                                     }
                                     else
                                     {
@@ -148,17 +150,16 @@
                             <td>@(item.DepartmentName ?? "-")</td>
                             <td>@(item.DesignationName ?? "-")</td>
                             <td>@(item.Phone ?? "-")</td>
-                            <td>@(item.Email ?? "-")</td>
                             <td>@(item.JoiningDate?.ToString("dd-MMM-yyyy") ?? "-")</td>
 
                             <td>
                                 @if (isActive)
                                 {
-                                    <span class="ent-status-pill ent-badge-success"><i class="icon-checkmark3"></i> Active</span>
+                                    <span class="ent-status-pill ent-badge-success">Active</span>
                                 }
                                 else
                                 {
-                                    <span class="ent-status-pill ent-badge-danger"><i class="icon-cross2"></i> Relieved</span>
+                                    <span class="ent-status-pill ent-badge-danger">Relieved</span>
                                 }
                             </td>
 

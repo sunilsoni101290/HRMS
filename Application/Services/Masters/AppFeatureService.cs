@@ -1,4 +1,5 @@
-﻿using Application.Common.Exceptions;
+﻿using Application.Services.Permissions;
+using Application.Common.Exceptions;
 using Application.DTOs;
 using Domain.Entities;
 using Domain.Helper;
@@ -415,6 +416,10 @@ namespace Application.Services.Masters
 
             var allowedSet = allowedFeatureCodes.ToHashSet();
 
+            // Hierarchical gate: drop features under a module that is switched off.
+            var blockedCodes = await MenuGate.BlockedCodesAsync(_context, allowedSet);
+            allowedSet.ExceptWith(blockedCodes);
+
             // Visible leaves (features that point to a screen)
             var visibleLeaves = all
                 .Where(f => !string.IsNullOrEmpty(f.ControllerName)
@@ -551,6 +556,9 @@ namespace Application.Services.Masters
         {
             if (string.IsNullOrEmpty(actingUserId))
                 throw new UnauthorizedException("You are not authorized to manage Feature Maintenance.");
+
+            if (await Application.Services.Permissions.SecurityBootstrap.IsSystemConfiguratorAsync(_context, actingUserId))
+                return;
 
             var allowed = await (
                 from ur in _context.UserRoles.AsNoTracking()

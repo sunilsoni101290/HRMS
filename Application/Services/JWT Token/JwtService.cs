@@ -1,4 +1,4 @@
-﻿using Application.Interfaces.JWT_TOKEN;
+using Application.Interfaces.JWT_TOKEN;
 using Domain.Entities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
@@ -36,10 +36,13 @@ namespace Application.Services.JWT_Token
                 claims.Add(new Claim(ClaimTypes.Role, role));
             }
 
-            foreach (var perm in permissions)
-            {
-                claims.Add(new Claim("Permission", perm));
-            }
+            // Permissions are deliberately NOT embedded as claims. A role can hold
+            // hundreds of permissions (e.g. 336 for System Configurator); one claim
+            // each made the Bearer token tens of KB, so the API rejected the
+            // request with "HTTP 431 - Request Header Fields Too Large". Nothing
+            // reads these claims: authorization is resolved server-side by
+            // IPermissionService (cached per user), so the token stays small and
+            // permission changes apply without re-issuing tokens.
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]));
 

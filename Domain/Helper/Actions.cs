@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Linq;
 
 namespace Domain.Helper
 {
@@ -19,5 +20,21 @@ namespace Domain.Helper
 
         public const string Export = "Export";
         public const string Import = "Import";
+        public const string Print = "Print";
+        public const string Download = "Download";
+        public const string Process = "Process";
+        public const string Manage = "Manage";
+
+        // eSSL Sync page (Attendance -> eSSL Sync -> View / Sync / Configure)
+        public const string Sync = "Sync";
+        public const string Configure = "Configure";
+
+        // Central action catalog (reused by Permission Management's Action
+        // dropdown and its server-side validation - no separate Action table).
+        public static IReadOnlyList<string> All { get; } = typeof(Actions)
+            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly)
+            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .ToList();
     }
 }

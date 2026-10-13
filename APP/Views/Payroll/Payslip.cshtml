@@ -7,27 +7,78 @@
 
     var inr = new CultureInfo("en-IN");
     string Money(decimal v) => "₹ " + v.ToString("N2", inr);
+    string Amt(decimal v) => v.ToString("N2", inr);
     string Days(decimal? v) => v.HasValue ? v.Value.ToString("0.#", inr) : "-";
+    string Val(string? v) => string.IsNullOrWhiteSpace(v) ? "-" : v!;
 
-    var initials = string.IsNullOrWhiteSpace(Model.Employee.EmployeeName)
-        ? "?"
-        : string.Concat(Model.Employee.EmployeeName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Take(2).Select(p => p[0])).ToUpper();
+    // Download file name: Payslip_EmpCode_Month_Year (characters invalid in file names removed).
+    string SafeName(string? v) => string.Concat((v ?? "").Trim().Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_'));
+    var pdfFileName = $"Payslip_{SafeName(Model.Employee.EmployeeCode)}_{SafeName(Model.MonthName)}_{Model.SalaryYear}";
 
-    bool showYtd = Model.Ytd != null;
+    // Display-only sums of values already on the DTO (no new calculation / persistence).
     bool showLeave = Model.LeaveBalances != null && Model.LeaveBalances.Any();
-    bool showYtdLeaveRow = showYtd || showLeave;
+    decimal? leavesTakenThisPeriod =
+        (Model.AttendanceSummary.PaidLeaveDays ?? Model.AttendanceSummary.UnpaidLeaveDays) != null
+            ? (Model.AttendanceSummary.PaidLeaveDays ?? 0) + (Model.AttendanceSummary.UnpaidLeaveDays ?? 0)
+            : (decimal?)null;
+    decimal? totalLeavesTaken = showLeave ? Model.LeaveBalances.Sum(x => x.Used) : (decimal?)null;
+    decimal? balanceLeaves = showLeave ? Model.LeaveBalances.Sum(x => x.Balance) : (decimal?)null;
+
+    string companyName = string.IsNullOrWhiteSpace(Model.Company.Name) ? "Company Name" : Model.Company.Name!;
+    string signCompany = string.IsNullOrWhiteSpace(Model.SignatoryCompanyName) ? companyName : Model.SignatoryCompanyName!;
+
+    // Earnings / deductions are rendered side by side in ONE table so row heights stay aligned
+    // however many components exist; short sides are padded with blank rows (minimum 4 rows).
+    int edRows = Math.Max(Math.Max(Model.Earnings.Count, Model.Deductions.Count), 4);
+    bool dense = edRows > 9;
+
+    var remarks = (Model.Remarks != null && Model.Remarks.Any())
+        ? Model.Remarks
+        : new List<string> {
+            "This is a computer generated payslip and does not require a signature.",
+            "Salary has been processed as per company policies.",
+            "For any discrepancies, please contact the HR department." };
+
+    // Inline SVG icons (self-contained so they render identically in preview, print and PDF).
+    string Ico(string n, int s = 16, string c = "currentColor")
+    {
+        string fill(string d) => "<path fill='" + c + "' fill-rule='evenodd' d='" + d + "'/>";
+        string stroke(string d) => "<g fill='none' stroke='" + c + "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + d + "</g>";
+        string body = n switch
+        {
+            "pin" => fill("M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"),
+            "phone" => fill("M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11 11 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"),
+            "mail" => fill("M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"),
+            "globe" => stroke("<circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/>"),
+            "person" => fill("M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"),
+            "bank" => fill("M12 2 2 7v2h20V7L12 2zM4 11v7H2v3h20v-3h-2v-7h-3v7h-2v-7h-4v7H9v-7H4z"),
+            "briefcase" => fill("M10 3h4a2 2 0 0 1 2 2v1h4a2 2 0 0 1 2 2v3H2V8a2 2 0 0 1 2-2h4V5a2 2 0 0 1 2-2zm0 2v1h4V5h-4zM2 13h7v1.5h6V13h7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"),
+            "calendar" => fill("M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zM5 10h14v10H5V10zm2 2v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2zm-8 4v2h2v-2H7zm4 0v2h2v-2h-2z"),
+            "coins" => fill("M12 3C7.6 3 4 4.3 4 6s3.6 3 8 3 8-1.3 8-3-3.6-3-8-3zM4 8.5V12c0 1.7 3.6 3 8 3s8-1.3 8-3V8.5C18.6 9.7 15.5 10.5 12 10.5S5.4 9.7 4 8.5zm0 6V18c0 1.7 3.6 3 8 3s8-1.3 8-3v-3.5c-1.4 1.2-4.5 2-8 2s-6.600-.8-8-2z"),
+            "pie" => fill("M11 2.05V13h10.95A10 10 0 0 0 11 2.05zM9 4.1A10 10 0 1 0 19.9 15H9V4.1z"),
+            "bag" => fill("M9 2h6l-1.5 3h-3L9 2zm3 4c-4 0-7 4-7 8.5C5 18.5 7.7 22 12 22s7-3.5 7-7.5C19 10 16 6 12 6zm-.6 3h1.2v.9c.9.2 1.5.8 1.6 1.700h-1.200c0-.4-.4-.7-1-.7s-1 .3-1 .7c0 1 3.200.5 3.200 2.600 0 .9-.7 1.600-1.800 1.800V17h-1.200v-.9c-1-.2-1.700-.9-1.800-1.800h1.200c0 .5.5.8 1.100.8s1.100-.3 1.100-.7c0-1-3.200-.5-3.200-2.600 0-.9.7-1.600 1.700-1.800V9z"),
+            "percent" => stroke("<circle cx='7.5' cy='7.5' r='3'/><circle cx='16.5' cy='16.5' r='3'/><path d='M19 5 5 19'/>"),
+            "wallet" => fill("M3 6a2 2 0 0 1 2-2h13v3h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zm15 6a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z"),
+            "doc" => fill("M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.500V9h5.500L13 3.500zM8 13h8v1.500H8V13zm0 3.500h8V18H8v-1.500z"),
+            "shield" => fill("M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3zm-1.500 14.500-3.500-3.500 1.400-1.400 2.100 2.100 5.100-5.100 1.400 1.400-6.500 6.500z"),
+            "link" => stroke("<path d='M10 13a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1'/><path d='M14 11a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 19.700l1-1'/>"),
+            _ => ""
+        };
+        return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='" + s + "' height='" + s + "'>" + body + "</svg>";
+    }
 }
 
-<link rel="stylesheet" href="~/css/payslip.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/payslip-v3.css" asp-append-version="true" />
 
-<div class="pys-toolbar hidden-print">
+<div class="pv3-bg">
+<div class="pv3-toolbar hidden-print">
     <button onclick="window.print()" class="btn bg-primary">
         <i class="icon-printer position-left"></i> Print
     </button>
 
-    <button onclick="window.print()" class="btn btn-default" title="Choose &quot;Save as PDF&quot; in the print dialog to download">
-        <i class="icon-file-download position-left"></i> Download PDF
+    <button type="button" id="btnDownloadPdf" class="btn btn-default"
+            data-file-name="@pdfFileName" title="Download this payslip as a PDF">
+        <i class="icon-file-download position-left"></i> <span class="pys-dl-text">Download PDF</span>
     </button>
 
     <button type="button" class="btn btn-default" id="btnEmailPayslip" data-toggle="modal" data-target="#emailPayslipModal">
@@ -44,293 +95,208 @@
     }
 </div>
 
-<div class="pys-page-bg">
-    <div class="pys-sheet" id="payslip">
+<div class="pv3-stage" id="pv3Stage">
+<div class="pv3-doc" id="payslip">
 
-        <!-- Header -->
-        <div class="pys-header">
-            <div class="pys-brand">
-                <div class="pys-logo-box">
-                    @if (!string.IsNullOrWhiteSpace(Model.Company.LogoUrl))
-                    {
-                        <img src="@Model.Company.LogoUrl" alt="@Model.Company.Name" />
-                    }
-                    else
-                    {
-                        <span>LOGO</span>
-                    }
-                </div>
-                <div>
-                    <p class="pys-company-name">@(string.IsNullOrWhiteSpace(Model.Company.Name) ? "Company Name" : Model.Company.Name)</p>
-                    <p class="pys-company-contact">
-                        @if (!string.IsNullOrWhiteSpace(Model.Company.Address)) { <span class="pys-contact-item pys-contact-address"><i class="icon-pin"></i> @Model.Company.Address</span> }
-                        @if (!string.IsNullOrWhiteSpace(Model.Company.Phone)) { <span class="pys-contact-item"><i class="icon-phone2"></i> @Model.Company.Phone</span> }
-                        @if (!string.IsNullOrWhiteSpace(Model.Company.Email)) { <span class="pys-contact-item"><i class="icon-mail5"></i> @Model.Company.Email</span> }
-                        @if (!string.IsNullOrWhiteSpace(Model.Company.Website)) { <span class="pys-contact-item"><i class="icon-earth"></i> @Model.Company.Website</span> }
-                    </p>
+<!-- ======================= PAGE 1 ======================= -->
+<div class="pv3-page">
+
+    <div class="pv3-header">
+        <div class="pv3-brand">
+            <div class="pv3-logo">
+                @if (!string.IsNullOrWhiteSpace(Model.Company.LogoUrl)) { <img src="@Model.Company.LogoUrl" alt="@companyName" crossorigin="anonymous" /> }
+                else { <span>LOGO</span> }
+            </div>
+            <div style="min-width:0">
+                <p class="pv3-co-name">@companyName</p>
+                <div class="pv3-contact">
+                    @if (!string.IsNullOrWhiteSpace(Model.Company.Address)) { <span>@Html.Raw(Ico("pin", 14))@Model.Company.Address</span> }
+                    @if (!string.IsNullOrWhiteSpace(Model.Company.Phone)) { <span>@Html.Raw(Ico("phone", 14))@Model.Company.Phone</span> }
+                    @if (!string.IsNullOrWhiteSpace(Model.Company.Email)) { <span>@Html.Raw(Ico("mail", 14))@Model.Company.Email</span> }
+                    @if (!string.IsNullOrWhiteSpace(Model.Company.Website)) { <span>@Html.Raw(Ico("globe", 14))@Model.Company.Website</span> }
                 </div>
             </div>
-            <div class="pys-title-block">
-                <p class="pys-doc-title">PAYSLIP</p>
-                <p class="pys-doc-period">@Model.MonthName @Model.SalaryYear</p>
-                <p class="pys-doc-sub">Salary for the month of @Model.MonthName @Model.SalaryYear</p>
-            </div>
         </div>
-
-        @if (Model.RecalculatedCount > 0)
-        {
-            <p class="pys-recalc-note"><i class="icon-loop2"></i> This payroll has been recalculated @Model.RecalculatedCount time(s) since it was first generated.</p>
-        }
-
-        <!-- Employee / Employment / Bank -->
-        <div class="pys-info-grid">
-
-            <div class="pys-panel">
-                <div class="pys-panel-head"><i class="icon-profile"></i> Employee Information</div>
-                <div class="pys-panel-body">
-                    <div class="pys-employee-photo-row">
-                        @if (!string.IsNullOrWhiteSpace(Model.Employee.PhotoUrl))
-                        {
-                            <img src="@Model.Employee.PhotoUrl" class="pys-employee-photo" alt="@Model.Employee.EmployeeName" />
-                        }
-                        else
-                        {
-                            <span class="pys-employee-initials">@initials</span>
-                        }
-                        <div>
-                            <div class="pys-employee-name">@Model.Employee.EmployeeName</div>
-                            <div class="pys-employee-code">@Model.Employee.EmployeeCode</div>
-                        </div>
-                    </div>
-                    <div class="pys-field-row"><span class="pys-field-label">Designation</span><span class="pys-field-value">@(Model.Employee.DesignationName ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Department</span><span class="pys-field-value">@(Model.Employee.DepartmentName ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Company</span><span class="pys-field-value">@(Model.Company.Name ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Branch</span><span class="pys-field-value">@(Model.Employee.BranchName ?? "-")</span></div>
-                </div>
-            </div>
-
-            <div class="pys-panel">
-                <div class="pys-panel-head"><i class="icon-briefcase"></i> Employment Details</div>
-                <div class="pys-panel-body">
-                    <div class="pys-field-row"><span class="pys-field-label">PAN</span><span class="pys-field-value">@(Model.Employment.PAN ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">UAN</span><span class="pys-field-value">@(Model.Employment.UAN ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">PF Number</span><span class="pys-field-value">@(Model.Employment.PFNumber ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Date of Joining</span><span class="pys-field-value">@(Model.Employment.DateOfJoining?.ToString("dd MMM yyyy") ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Employment Type</span><span class="pys-field-value">@(Model.Employment.EmploymentTypeName ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Pay Period</span><span class="pys-field-value">@Model.PayPeriodStart.ToString("dd MMM yyyy") - @Model.PayPeriodEnd.ToString("dd MMM yyyy")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Days in Month</span><span class="pys-field-value">@Model.DaysInMonth</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Payable Days</span><span class="pys-field-value">@Days(Model.AttendanceSummary.PayableDays)</span></div>
-                </div>
-            </div>
-
-            <div class="pys-panel">
-                <div class="pys-panel-head"><i class="icon-office"></i> Bank Details</div>
-                <div class="pys-panel-body">
-                    <div class="pys-field-row"><span class="pys-field-label">Bank Name</span><span class="pys-field-value">@(Model.BankDetails?.BankName ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Account No.</span><span class="pys-field-value">@(Model.BankDetails?.AccountNumberMasked ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">IFSC Code</span><span class="pys-field-value">@(Model.BankDetails?.IFSCCode ?? "-")</span></div>
-                    <div class="pys-field-row"><span class="pys-field-label">Account Type</span><span class="pys-field-value">@(Model.BankDetails?.AccountTypeName ?? "-")</span></div>
-                </div>
-            </div>
-
+        <div class="pv3-banner">
+            <p class="pv3-doc-title">PAYSLIP</p>
+            <p class="pv3-doc-period">@Model.MonthName @Model.SalaryYear</p>
+            <p class="pv3-doc-sub">Salary for the month of @Model.MonthName @Model.SalaryYear</p>
         </div>
-
-        <!-- Tax Regime & Other Info -->
-        <div class="pys-tax-strip">
-            <div class="pys-tax-item">
-                <div class="pys-tax-label">Tax Regime</div>
-                <div class="pys-tax-value">@(Model.TaxInfo.TaxRegimeName ?? "-")</div>
-            </div>
-            <div class="pys-tax-item">
-                <div class="pys-tax-label">LOP Days</div>
-                <div class="pys-tax-value">@Days(Model.TaxInfo.LopDays)</div>
-            </div>
-        </div>
-
-        <!-- Earnings / Deductions -->
-        <div class="pys-earn-ded-grid">
-
-            <table class="pys-ed-table earn">
-                <thead>
-                    <tr><th class="pys-sr">#</th><th>Earnings (A)</th><th class="pys-num">Amount (&#8377;)</th></tr>
-                </thead>
-                <tbody>
-                    @{ int esr = 1; }
-                    @foreach (var e in Model.Earnings)
-                    {
-                        <tr>
-                            <td class="pys-sr">@esr</td>
-                            <td>@e.ComponentName</td>
-                            <td class="pys-num">@e.Amount.ToString("N2", inr)</td>
-                        </tr>
-                        esr++;
-                    }
-                    @if (!Model.Earnings.Any())
-                    {
-                        <tr><td class="pys-sr">-</td><td colspan="2" class="text-muted">No earning components.</td></tr>
-                    }
-                    <tr class="pys-ed-total"><td colspan="2">Total Earnings (A)</td><td class="pys-num">@Model.GrossEarnings.ToString("N2", inr)</td></tr>
-                </tbody>
-            </table>
-
-            <table class="pys-ed-table deduct">
-                <thead>
-                    <tr><th class="pys-sr">#</th><th>Deductions (B)</th><th class="pys-num">Amount (&#8377;)</th></tr>
-                </thead>
-                <tbody>
-                    @{ int dsr = 1; }
-                    @foreach (var d in Model.Deductions)
-                    {
-                        <tr>
-                            <td class="pys-sr">@dsr</td>
-                            <td>@d.ComponentName</td>
-                            <td class="pys-num">@d.Amount.ToString("N2", inr)</td>
-                        </tr>
-                        dsr++;
-                    }
-                    @if (!Model.Deductions.Any())
-                    {
-                        <tr><td class="pys-sr">-</td><td colspan="2" class="text-muted">No deduction components.</td></tr>
-                    }
-                    <tr class="pys-ed-total"><td colspan="2">Total Deductions (B)</td><td class="pys-num">@Model.TotalDeductions.ToString("N2", inr)</td></tr>
-                </tbody>
-            </table>
-
-        </div>
-
-        <!-- Net Salary -->
-        <div class="pys-net-bar">
-            <div>
-                <div class="pys-net-label">NET SALARY (A - B)</div>
-                <div class="pys-net-words">(@Model.NetSalaryInWords)</div>
-            </div>
-            <div class="pys-net-amount">@Money(Model.NetSalary)</div>
-        </div>
-
-        <!-- Summary cards -->
-        <div class="pys-summary-grid">
-            <div class="pys-summary-card">
-                <span class="pys-summary-icon"><i class="icon-coins"></i></span>
-                <div><div class="pys-summary-label">Gross Earnings</div><div class="pys-summary-value">@Money(Model.GrossEarnings)</div></div>
-            </div>
-            <div class="pys-summary-card">
-                <span class="pys-summary-icon"><i class="icon-percent"></i></span>
-                <div><div class="pys-summary-label">Total Deductions</div><div class="pys-summary-value">@Money(Model.TotalDeductions)</div></div>
-            </div>
-            <div class="pys-summary-card">
-                <span class="pys-summary-icon"><i class="icon-wallet"></i></span>
-                <div><div class="pys-summary-label">Net Payable</div><div class="pys-summary-value">@Money(Model.NetSalary)</div></div>
-            </div>
-            <div class="pys-summary-card pys-summary-words">
-                <span class="pys-summary-icon"><i class="icon-file-text2"></i></span>
-                <div><div class="pys-summary-label">Take Home (In Words)</div><div class="pys-summary-value">@Model.NetSalaryInWords</div></div>
-            </div>
-        </div>
-
-        <!-- Attendance Summary -->
-        <div class="pys-panel-head" style="border:1px solid var(--pys-border); border-bottom:none; border-radius:4px 4px 0 0;"><i class="icon-calendar3"></i> Attendance Summary</div>
-        <div class="pys-attendance-grid" style="border:1px solid var(--pys-border); border-top:none; border-radius:0 0 4px 4px; padding:8px; margin-top:0;">
-            <div class="pys-attendance-cell"><div class="pys-att-value">@Days(Model.AttendanceSummary.TotalDays)</div><div class="pys-att-label">Total Days</div></div>
-            <div class="pys-attendance-cell"><div class="pys-att-value">@Days(Model.AttendanceSummary.PresentDays)</div><div class="pys-att-label">Present Days</div></div>
-            <div class="pys-attendance-cell"><div class="pys-att-value">@Days(Model.AttendanceSummary.AbsentDays)</div><div class="pys-att-label">Absent Days</div></div>
-            <div class="pys-attendance-cell"><div class="pys-att-value">@Days(Model.AttendanceSummary.PayableDays)</div><div class="pys-att-label">Payable Days</div></div>
-            <div class="pys-attendance-cell"><div class="pys-att-value">@Days(Model.AttendanceSummary.PaidLeaveDays)</div><div class="pys-att-label">Paid Leave</div></div>
-            <div class="pys-attendance-cell"><div class="pys-att-value">@Days(Model.AttendanceSummary.UnpaidLeaveDays)</div><div class="pys-att-label">Unpaid Leave</div></div>
-            <div class="pys-attendance-cell"><div class="pys-att-value">@Days(Model.AttendanceSummary.WeekOffDays)</div><div class="pys-att-label">Week Off</div></div>
-            <div class="pys-attendance-cell"><div class="pys-att-value">@Days(Model.AttendanceSummary.HolidayDays)</div><div class="pys-att-label">Holiday</div></div>
-        </div>
-        <div style="margin-bottom:14px;"></div>
-
-        @if (showYtdLeaveRow)
-        {
-            <div class="pys-ytd-leave-grid @(showYtd && showLeave ? "" : "pys-single-col")">
-
-                @if (showYtd)
-                {
-                    <div class="pys-panel">
-                        <div class="pys-panel-head"><i class="icon-stats-growth"></i> Year To Date Summary (@Model.Ytd!.PeriodLabel)</div>
-                        <div class="pys-panel-body">
-                            <div class="pys-ytd-row"><span class="pys-ytd-label">Total Earnings</span><span class="pys-ytd-value">@Money(Model.Ytd!.TotalEarnings)</span></div>
-                            <div class="pys-ytd-row"><span class="pys-ytd-label">Total Deductions</span><span class="pys-ytd-value">@Money(Model.Ytd!.TotalDeductions)</span></div>
-                            <div class="pys-ytd-row"><span class="pys-ytd-label">Net Salary</span><span class="pys-ytd-value">@Money(Model.Ytd!.NetSalary)</span></div>
-                        </div>
-                    </div>
-                }
-
-                @if (showLeave)
-                {
-                    <div class="pys-panel">
-                        <div class="pys-panel-head"><i class="icon-umbrella"></i> Leave Balance (as on @Model.SalaryDate.ToString("dd MMM yyyy"))</div>
-                        <div class="pys-panel-body" style="padding:0;">
-                            <table class="pys-leave-table">
-                                <thead><tr><th>Leave Type</th><th class="pys-num">Entitled</th><th class="pys-num">Used</th><th class="pys-num">Balance</th></tr></thead>
-                                <tbody>
-                                    @foreach (var lb in Model.LeaveBalances)
-                                    {
-                                        <tr>
-                                            <td>@lb.LeaveTypeName</td>
-                                            <td class="pys-num">@lb.Entitled.ToString("0.#", inr)</td>
-                                            <td class="pys-num">@lb.Used.ToString("0.#", inr)</td>
-                                            <td class="pys-num">@lb.Balance.ToString("0.#", inr)</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                }
-
-            </div>
-        }
-
-        <!-- Remarks -->
-        @if (Model.Remarks != null && Model.Remarks.Any())
-        {
-            <div class="pys-remarks">
-                <strong style="color:var(--pys-navy);"><i class="icon-quill2"></i> Remarks</strong>
-                <ul>
-                    @foreach (var r in Model.Remarks)
-                    {
-                        <li>@r</li>
-                    }
-                </ul>
-            </div>
-        }
-
-        <!-- Verification + Signatory -->
-        <div class="pys-footer-grid">
-            <div class="pys-verify">
-                @if (!string.IsNullOrEmpty(Model.VerificationQrCodeDataUri))
-                {
-                    <img src="@Model.VerificationQrCodeDataUri" alt="Scan to verify" />
-                }
-                <div>
-                    <div class="pys-verify-title"><i class="icon-shield-check"></i> Scan to Verify Payslip</div>
-                    @if (!string.IsNullOrEmpty(Model.VerificationUrl))
-                    {
-                        <div class="pys-verify-sub">@Model.VerificationUrl</div>
-                    }
-                    else
-                    {
-                        <div class="pys-verify-sub">Verification link unavailable.</div>
-                    }
-                </div>
-            </div>
-            <div class="pys-signatory">
-                @if (!string.IsNullOrEmpty(Model.SignatoryImageUrl))
-                {
-                    <img src="@Model.SignatoryImageUrl" alt="Signature" />
-                }
-                <div class="pys-signatory-line"></div>
-                <div class="pys-signatory-label">Authorised Signatory</div>
-                @if (!string.IsNullOrEmpty(Model.SignatoryCompanyName))
-                {
-                    <div class="pys-signatory-company">@Model.SignatoryCompanyName</div>
-                }
-            </div>
-        </div>
-
     </div>
+
+    @if (Model.RecalculatedCount > 0)
+    {
+        <p class="pv3-recalc">This payroll has been recalculated @Model.RecalculatedCount time(s) since it was first generated.</p>
+    }
+
+    <div class="pv3-top">
+        <div class="pv3-card">
+            <div class="pv3-card-head navy">@Html.Raw(Ico("person", 16, "#fff")) Employee Information</div>
+            <div class="pv3-emp-id">
+                <span class="pv3-avatar">
+                    @if (!string.IsNullOrWhiteSpace(Model.Employee.PhotoUrl)) { <img src="@Model.Employee.PhotoUrl" alt="" crossorigin="anonymous" /> }
+                    else { <text>@Html.Raw(Ico("person", 44, "#2f80d1"))</text> }
+                </span>
+                <div>
+                    <p class="pv3-emp-name">@Val(Model.Employee.EmployeeName)</p>
+                    <p class="pv3-emp-code">Emp Code: @Val(Model.Employee.EmployeeCode)</p>
+                    @if (!string.IsNullOrWhiteSpace(Model.Employee.DesignationName)) { <span class="pv3-chip">@Model.Employee.DesignationName</span> }
+                </div>
+            </div>
+            <div class="pv3-emp-cols">
+                <div>
+                    <div class="pv3-kv"><span class="k">Date of Joining</span><span>:</span><span class="v">@(Model.Employment.DateOfJoining?.ToString("dd-MMM-yy") ?? "-")</span></div>
+                    <div class="pv3-kv"><span class="k">PAN</span><span>:</span><span class="v">@Val(Model.Employment.PAN)</span></div>
+                    <div class="pv3-kv"><span class="k">UAN No.</span><span>:</span><span class="v">@Val(Model.Employment.UAN)</span></div>
+                    <div class="pv3-kv"><span class="k">ESIC IP No.</span><span>:</span><span class="v">@Val(Model.Employment.ESICNumber)</span></div>
+                    <div class="pv3-kv"><span class="k">Bank Account No.</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountNumberMasked)</span></div>
+                    <div class="pv3-kv"><span class="k">Bank Name</span><span>:</span><span class="v">@Val(Model.BankDetails?.BankName)</span></div>
+                </div>
+                <div>
+                    <div class="pv3-kv"><span class="k">Total Working Days</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.TotalDays)</span></div>
+                    <div class="pv3-kv"><span class="k">Days Attended</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.PresentDays)</span></div>
+                    <div class="pv3-kv"><span class="k">Leave Taken</span><span>:</span><span class="v">@Days(leavesTakenThisPeriod)</span></div>
+                    <div class="pv3-kv"><span class="k">Total Leaves Taken</span><span>:</span><span class="v">@Days(totalLeavesTaken)</span></div>
+                    <div class="pv3-kv"><span class="k">Balance Leaves</span><span>:</span><span class="v">@Days(balanceLeaves)</span></div>
+                    <div class="pv3-kv"><span class="k">Aadhar No.</span><span>:</span><span class="v">@Val(Model.Employment.AadhaarNumber)</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pv3-right-col">
+            <div class="pv3-card">
+                <div class="pv3-bank-head">
+                    <span class="l">@Html.Raw(Ico("bank", 18, "#16233a")) Bank Details</span>
+                    <span class="bn">@Val(Model.BankDetails?.BankName)</span>
+                </div>
+                <div class="pv3-bank-body">
+                    <div class="pv3-kv"><span class="k">Account No.</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountNumberMasked)</span></div>
+                    <div class="pv3-kv"><span class="k">IFSC Code</span><span>:</span><span class="v">@Val(Model.BankDetails?.IFSCCode)</span></div>
+                    <div class="pv3-kv"><span class="k">Account Type</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountTypeName)</span></div>
+                </div>
+            </div>
+            <div class="pv3-mini-row">
+                <div class="pv3-mini pink">@Html.Raw(Ico("briefcase", 32, "#d11f46"))<div><div class="t">Tax Regime</div><div class="n">@Val(Model.TaxInfo.TaxRegimeName)</div></div></div>
+                <div class="pv3-mini green">@Html.Raw(Ico("calendar", 32, "#168a4a"))<div><div class="t">LOP Days</div><div class="n">@Days(Model.TaxInfo.LopDays)</div></div></div>
+            </div>
+        </div>
+    </div>
+
+    <table class="pv3-ed @(dense ? "dense" : "")">
+        <colgroup><col style="width:176px"><col style="width:108px"><col style="width:164px"><col style="width:16px"><col style="width:190px"><col style="width:110px"></colgroup>
+        <thead>
+            <tr class="band">
+                <th colspan="3" class="earn"><span style="display:inline-flex;align-items:center;gap:8px">@Html.Raw(Ico("coins", 22, "#1c9a5a")) Earnings (Income)</span></th>
+                <th class="gap"></th>
+                <th colspan="2" class="ded"><span style="display:inline-flex;align-items:center;gap:8px">@Html.Raw(Ico("pie", 22, "#d11f46")) Deductions</span></th>
+            </tr>
+            <tr class="cols">
+                <th class="c1">Particulars</th><th class="num">Amount (₹)</th><th class="num">Earning Amount (₹)</th>
+                <th class="gap"></th>
+                <th class="c1">Particulars</th><th class="num">Amount (₹)</th>
+            </tr>
+        </thead>
+        <tbody>
+            @for (int r = 0; r < edRows; r++)
+            {
+                <tr>
+                    @if (r < Model.Earnings.Count)
+                    {
+                        var e = Model.Earnings[r];
+                        <td class="c1">@e.ComponentName</td><td class="num">@Amt(e.Amount)</td><td class="num">@Amt(e.Amount)</td>
+                    }
+                    else { <td class="c1">&nbsp;</td><td class="num">&nbsp;</td><td class="num">&nbsp;</td> }
+                    <td class="gap"></td>
+                    @if (r < Model.Deductions.Count)
+                    {
+                        var d = Model.Deductions[r];
+                        <td class="c1">@d.ComponentName</td><td class="num">@Amt(d.Amount)</td>
+                    }
+                    else { <td class="c1">&nbsp;</td><td class="num">&nbsp;</td> }
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="tot">
+                <td class="earn c1 e1">Total Earnings (A)</td>
+                <td class="earn num">@Amt(Model.GrossEarnings)</td>
+                <td class="earn num e3">@Amt(Model.GrossEarnings)</td>
+                <td class="gap"></td>
+                <td class="ded c1">Total Deductions (B)</td>
+                <td class="ded num d2">@Amt(Model.TotalDeductions)</td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="pv3-net">
+        <div>
+            <div class="l">NET SALARY (A - B)</div>
+            <div class="w">(@Model.NetSalaryInWords)</div>
+        </div>
+        <div class="r">@Html.Raw(Ico("bag", 40, "#f5b301")) @Money(Model.NetSalary)</div>
+    </div>
+
+    <div class="pv3-sum">
+        <div class="pv3-sc g"><span class="ic">@Html.Raw(Ico("coins", 26, "#1c9a5a"))</span><div><div class="t">Gross Earnings</div><div class="n">@Money(Model.GrossEarnings)</div></div></div>
+        <div class="pv3-sc r"><span class="ic" style="background:#d11f46">@Html.Raw(Ico("percent", 26, "#fff"))</span><div><div class="t">Total Deductions</div><div class="n">@Money(Model.TotalDeductions)</div></div></div>
+        <div class="pv3-sc b"><span class="ic" style="background:#1c5bb8">@Html.Raw(Ico("wallet", 26, "#fff"))</span><div><div class="t">Net Payable</div><div class="n">@Money(Model.NetSalary)</div></div></div>
+        <div class="pv3-sc p"><span class="ic" style="background:#a98ae0">@Html.Raw(Ico("doc", 26, "#fff"))</span><div><div class="t">Take Home (In Words)</div><div class="words">@Model.NetSalaryInWords</div></div></div>
+    </div>
+
+    <div class="pv3-att">
+        <div class="pv3-att-head">@Html.Raw(Ico("calendar", 18, "#16233a")) Attendance Summary</div>
+        <div class="pv3-att-grid">
+            <div class="pv3-ac c1"><div class="n">@Days(Model.AttendanceSummary.TotalDays)</div><div class="t">Total Days</div></div>
+            <div class="pv3-ac c2"><div class="n">@Days(Model.AttendanceSummary.PresentDays)</div><div class="t">Present Days</div></div>
+            <div class="pv3-ac c3"><div class="n">@Days(Model.AttendanceSummary.AbsentDays)</div><div class="t">Absent Days</div></div>
+            <div class="pv3-ac c4"><div class="n">@Days(Model.AttendanceSummary.PayableDays)</div><div class="t">Payable Days</div></div>
+            <div class="pv3-ac c5"><div class="n">@Days(Model.AttendanceSummary.PaidLeaveDays)</div><div class="t">Paid Leave</div></div>
+            <div class="pv3-ac c6"><div class="n">@Days(Model.AttendanceSummary.UnpaidLeaveDays)</div><div class="t">Unpaid Leave</div></div>
+            <div class="pv3-ac c7"><div class="n">@Days(Model.AttendanceSummary.WeekOffDays)</div><div class="t">Week Off</div></div>
+            <div class="pv3-ac c8"><div class="n">@Days(Model.AttendanceSummary.HolidayDays)</div><div class="t">Holiday</div></div>
+        </div>
+    </div>
+
+    <div class="pv3-rem">
+        <div class="l">
+            <h4>@Html.Raw(Ico("doc", 18, "#16233a")) Remarks</h4>
+            <ul>@foreach (var rm in remarks) { <li>@rm</li> }</ul>
+        </div>
+        <div class="pv3-sign">
+            <div class="co">For @signCompany</div>
+            <div class="sg">@if (!string.IsNullOrEmpty(Model.SignatoryImageUrl)) { <img src="@Model.SignatoryImageUrl" alt="Signature" crossorigin="anonymous" /> }</div>
+            <div class="lb">Authorised Signatory</div>
+        </div>
+    </div>
+
+    <div class="pv3-foot"><span>Generated On : @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</span><span>Page 1 of 2</span></div>
+</div>
+
+<!-- ======================= PAGE 2 ======================= -->
+<div class="pv3-page">
+    <div class="pv3-verify">
+        <div class="pv3-v-left">
+            <div class="pv3-qr">
+                @if (!string.IsNullOrEmpty(Model.VerificationQrCodeDataUri)) { <img src="@Model.VerificationQrCodeDataUri" alt="Scan to verify" /> }
+                else { <span>QR unavailable</span> }
+            </div>
+            <div style="min-width:0">
+                <div class="pv3-v-title">@Html.Raw(Ico("shield", 20, "#0f2f66")) Scan to Verify Payslip</div>
+                <div class="pv3-v-sub">Use the QR code or visit the link below to verify the authenticity of this payslip.</div>
+                <div class="pv3-v-url">@Html.Raw(Ico("link", 14, "#55657d"))<span>@(string.IsNullOrEmpty(Model.VerificationUrl) ? "Verification link unavailable." : Model.VerificationUrl)</span></div>
+            </div>
+        </div>
+        <div class="pv3-v-right">
+            @if (!string.IsNullOrEmpty(Model.SignatoryImageUrl)) { <img src="@Model.SignatoryImageUrl" alt="Signature" crossorigin="anonymous" /> }
+            <div class="a">Authorised Signatory</div>
+            <div class="c">@signCompany</div>
+        </div>
+    </div>
+    <div class="pv3-foot"><b>@companyName</b><span>Page 2 of 2</span></div>
+</div>
+
+</div>
+</div>
 </div>
 
 <div class="modal fade hidden-print" id="emailPayslipModal" tabindex="-1" role="dialog">
@@ -356,6 +322,62 @@
 </div>
 
 @section Scripts {
+    <script src="~/lib/html2pdf/html2pdf.bundle.min.js"></script>
+    <script>
+        // Fit the fixed A4 document to the viewport (preview only; print/PDF are unscaled).
+        (function () {
+            var st = document.getElementById('pv3Stage'), doc = document.getElementById('payslip');
+            function fit() {
+                var avail = st.parentElement.clientWidth - 24;
+                var s = Math.min(1, avail / 794);
+                doc.style.transform = s < 1 ? 'scale(' + s + ')' : '';
+                st.style.width = (794 * s) + 'px';
+                st.style.height = (doc.offsetHeight * s) + 'px';
+            }
+            window.pv3Fit = fit;
+            window.addEventListener('resize', fit);
+            window.addEventListener('load', fit);
+            fit();
+        })();
+
+        // Direct PDF download (no print dialog): Payslip_EmpCode_Month_Year.pdf, 2 x A4 portrait.
+        $(function () {
+            var $btn = $('#btnDownloadPdf');
+            $btn.on('click', function () {
+                var el = document.getElementById('payslip');
+                var name = ($btn.attr('data-file-name') || 'Payslip') + '.pdf';
+                if (!window.html2pdf) {
+                    swal({ title: 'Download unavailable', text: 'The PDF component could not be loaded. Please refresh the page and try again.', type: 'error' });
+                    return;
+                }
+                var $t = $btn.find('.pys-dl-text'), old = $t.text();
+                $btn.prop('disabled', true); $t.text('Preparing...');
+                window.scrollTo(0, 0);
+                el.style.transform = '';               // capture unscaled
+                el.classList.add('pv3-exporting');
+
+                function restore() {
+                    el.classList.remove('pv3-exporting');
+                    if (window.pv3Fit) window.pv3Fit();
+                    $btn.prop('disabled', false); $t.text(old);
+                }
+
+                window.html2pdf().set({
+                    margin: 0,
+                    filename: name,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: [] }             // pages are already exactly A4 tall
+                }).from(el).toPdf().get('pdf').then(function (pdf) {
+                    var n = pdf.internal.getNumberOfPages();   // drop any rounding-induced extra blank page
+                    while (n > 2) { pdf.deletePage(n); n--; }
+                }).save().catch(function () {
+                    swal({ title: 'Download failed', text: 'The PDF could not be generated. Please try again.', type: 'error' });
+                }).then(restore);
+            });
+        });
+    </script>
     @if (TempData["Success"] != null)
     {
         <script>$(function(){ swal({ title:"Success", text:"@TempData["Success"]", type:"success" }); });</script>

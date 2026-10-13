@@ -144,6 +144,8 @@
 	     Loaded once here so any view can use the "ent-*" classes without
 	     re-declaring them in a page-local <style> block. -->
 	<link href="~/css/design-system.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<!-- Collapsed-sidebar tooltips + nested flyout menus (see wwwroot/js/sidebar-flyout.js). -->
+	<link href="~/css/sidebar-flyout.css" rel="stylesheet" type="text/css" asp-append-version="true">
 
 	<!-- Sidebar redesign -->
 	<style>
@@ -357,6 +359,7 @@
 	     previously missing here entirely (site.js was only referenced from
 	     the unused _Layout.cshtml, never from this, the actual admin layout). -->
 	<script src="~/js/site.js" asp-append-version="true"></script>
+	<script src="~/js/sidebar-flyout.js" asp-append-version="true" defer></script>
 
 	<style>
 		/* Fix: native dropdowns were rendering with
@@ -520,6 +523,7 @@
 				<div class="sidebar-content">
 					<!-- /user menu -->
 					<!-- Main navigation -->
+					<div class="sidebar-rail-logo"><img src="~/images/favicon_io/favicon-32x32.png" alt="PROSAEC Total" /></div>
 					<div class="sidebar-category sidebar-category-visible">
 						<div class="category-content no-padding">
 							<ul class="navigation navigation-main">
@@ -542,9 +546,9 @@
 										bool isFavActive = !string.IsNullOrEmpty(fav.Url) && currentPath.StartsWith(Url.Content(fav.Url).ToLower());
 
 										<li class="quick-access-section @(isFavActive ? "active" : "")">
-											<a href="@Url.Content(fav.Url ?? "#")" data-feature-id="@fav.Id" title="@fav.Name" data-popup="tooltip">
+											<a href="@Url.Content(fav.Url ?? "#")" data-feature-id="@fav.Id" data-label="@fav.Name">
 												<i class="@(string.IsNullOrEmpty(fav.Icon) ? "bi bi-star" : fav.Icon)"></i>
-												@fav.Name
+												<span class="nav-label">@fav.Name</span>
 												<i class="bi bi-star-fill favorite-star is-favorite" data-feature-id="@fav.Id" title="Remove from Quick Access" data-popup="tooltip"></i>
 											</a>
 										</li>
@@ -559,90 +563,15 @@
 
 								@foreach (var parent in parentMenus.OrderBy(x => x.DisplayOrder))
 								{
-									var childs = menus
-										.Where(x => x.ParentFeatureId == parent.Id)
-										.OrderBy(x => x.DisplayOrder)
-										.ToList();
-
-									bool hasChild = childs.Any();
-
-									bool isParentActive = childs.Any(x =>
-										!string.IsNullOrEmpty(x.Url) &&
-										currentPath.StartsWith(Url.Content(x.Url).ToLower()));
-
-									bool isMenuActive =
-										!hasChild &&
-										!string.IsNullOrEmpty(parent.Url) &&
-										currentPath.StartsWith(Url.Content(parent.Url).ToLower());
-
-									if (hasChild)
+									@await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
 									{
-										<li class="has-children @(isParentActive ? "active" : "")">
-											<a href="#">
-												<i class="@(string.IsNullOrEmpty(parent.Icon) ? "bi bi-grid" : parent.Icon)"></i>
-												<span>@parent.Name</span>
-											</a>
-
-											<ul style="@(isParentActive ? "display:block;" : "")">
-
-												@foreach (var child in childs)
-												{
-													bool isChildActive =
-														!string.IsNullOrEmpty(child.Url) &&
-														currentPath.StartsWith(Url.Content(child.Url).ToLower());
-
-													bool isChildFavorite = favoriteIds.Contains(child.Id);
-
-													<li class="@(isChildActive ? "active" : "")">
-
-														<a href="@Url.Content(child.Url ?? "#")" data-feature-id="@child.Id" title="@child.Name" data-popup="tooltip">
-
-															<i class="@(string.IsNullOrEmpty(child.Icon)
-																								   ? "bi bi-dot"
-																								   : child.Icon)"></i>
-
-															@child.Name
-
-															@if (!string.IsNullOrEmpty(child.Url))
-															{
-																<i class="bi @(isChildFavorite ? "bi-star-fill" : "bi-star") favorite-star @(isChildFavorite ? "is-favorite" : "")"
-																   data-feature-id="@child.Id"
-																   title="@(isChildFavorite ? "Remove from Quick Access" : "Pin to Quick Access")"></i>
-															}
-
-														</a>
-
-													</li>
-												}
-
-												</ul>
-
-											</li>
-										}
-										else
-										{
-											bool isLeafFavorite = favoriteIds.Contains(parent.Id);
-
-											<li class="@(isMenuActive ? "active" : "")">
-
-												<a href="@Url.Content(parent.Url ?? "#")" data-feature-id="@parent.Id" title="@parent.Name" data-popup="tooltip">
-
-													<i class="@(string.IsNullOrEmpty(parent.Icon) ? "bi bi-circle" : parent.Icon)"></i>
-
-													<span>@parent.Name</span>
-
-													@if (!string.IsNullOrEmpty(parent.Url))
-													{
-														<i class="bi @(isLeafFavorite ? "bi-star-fill" : "bi-star") favorite-star @(isLeafFavorite ? "is-favorite" : "")"
-														   data-feature-id="@parent.Id"
-														   title="@(isLeafFavorite ? "Remove from Quick Access" : "Pin to Quick Access")"></i>
-													}
-
-												</a>
-
-											</li>
-										}
-									}
+										Item = parent,
+										Menus = menus,
+										CurrentPath = currentPath,
+										FavoriteIds = favoriteIds,
+										Level = 0
+									})
+								}
 
 								</ul>
 							</div>

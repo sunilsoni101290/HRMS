@@ -1,0 +1,118 @@
+/* ==========================================================================
+   Sidebar: nested levels (expanded) + compact icon rail with hover tooltips
+   and flyout menus (collapsed). Companion of js/sidebar-flyout.js.
+   Collapsed rules apply to desktop/tablet widths only (>= 769px); below that
+   the existing off-canvas drawer is used untouched.
+   ========================================================================== */
+
+/* ---------- Expanded: deeper nesting + chevrons at every level ---------- */
+.navigation-main li.has-children > a:after {
+    content: "\f282"; font-family: "bootstrap-icons"; font-size: 11px;
+    float: right; margin-top: 3px; opacity: .6; transition: transform .2s ease;
+}
+.navigation-main li.has-children.active > a:after { transform: rotate(90deg); }
+.navigation-main li ul li ul > li > a { padding-left: 70px; }
+.navigation-main li ul li ul li ul > li > a { padding-left: 90px; }
+.navigation-main li ul > li.has-children > a { padding-right: 20px; }
+.navigation-main li.active > ul { display: block; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .sidebar-main { transition: width .22s ease; }
+}
+
+/* ---------- Collapsed rail (desktop / tablet) ---------- */
+@media (min-width: 769px) {
+    body.sidebar-xs .sidebar-main { width: 84px; }
+
+    body.sidebar-xs .sidebar-main .navigation-main > li > a {
+        display: flex; align-items: center; justify-content: center;
+        margin: 4px 14px; padding: 12px 0; border-left: 0; border-radius: 10px;
+    }
+    body.sidebar-xs .sidebar-main .navigation-main > li > a > i:not(.favorite-star) {
+        margin: 0; font-size: 20px; min-width: 0; float: none; display: block;
+    }
+    /* Labels are shown by the tooltip / flyout instead - beat the theme's
+       "reveal label on hover" panel. */
+    body.sidebar-xs .sidebar-main .navigation-main > li > a > span,
+    body.sidebar-xs .sidebar-main .navigation-main > li:hover > a > span { display: none !important; }
+    body.sidebar-xs .sidebar-main .navigation-main > li.has-children > a:after { content: none; }
+    body.sidebar-xs .sidebar-main .navigation-main .favorite-star { display: none; }
+
+    /* The theme's own hover submenu is replaced by the JS flyout. */
+    body.sidebar-xs .sidebar-main .navigation-main li > ul,
+    body.sidebar-xs .sidebar-main .navigation-main > li:hover > ul,
+    body.sidebar-xs .sidebar-main .navigation-main > li.active > ul { display: none !important; }
+
+    /* Section headings collapse to a thin divider. */
+    body.sidebar-xs .sidebar-main .navigation-main > .navigation-header {
+        padding: 0; margin: 8px 18px; height: 1px; background: rgba(255,255,255,.1);
+    }
+    body.sidebar-xs .sidebar-main .navigation-main > .navigation-header > * { display: none; }
+
+    body.sidebar-xs .sidebar-main .navigation-main > li > a:hover,
+    body.sidebar-xs .sidebar-main .navigation-main > li:hover:not(.active) > a { background: rgba(255,255,255,.08); }
+    body.sidebar-xs .sidebar-main .navigation-main > li.active > a,
+    body.sidebar-xs .sidebar-main .navigation-main > li.active > a:hover {
+        background: #1f6feb; color: #fff;
+    }
+    body.sidebar-xs .sidebar-main .navigation-main > li > a:focus-visible {
+        outline: 2px solid #8ab8ff; outline-offset: 2px;
+    }
+}
+
+/* ---------- Floating tooltip (collapsed rail) ---------- */
+.hx-tooltip {
+    position: fixed; z-index: 1100; pointer-events: none; white-space: nowrap;
+    background: #0f1b33; color: #fff; font-size: 13px; font-weight: 500;
+    padding: 8px 14px; border-radius: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    opacity: 0; visibility: hidden; transition: opacity .12s ease;
+}
+.hx-tooltip.show { opacity: 1; visibility: visible; }
+.hx-tooltip:before {
+    content: ""; position: absolute; left: -5px; top: 50%; margin-top: -5px;
+    border-style: solid; border-width: 5px 5px 5px 0; border-color: transparent #0f1b33 transparent transparent;
+}
+
+/* ---------- Flyout panels (any depth) ---------- */
+.hx-flyout {
+    position: fixed; z-index: 1101; min-width: 230px; max-width: 320px;
+    max-height: calc(100vh - 16px); overflow-y: auto; padding: 6px;
+    background: #0f1b33; border: 1px solid rgba(255,255,255,.08); border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.4);
+}
+/* Invisible bridge so the pointer can cross the gap from the icon/parent
+   item into the panel without it closing. */
+.hx-flyout:before { content: ""; position: absolute; top: 0; bottom: 0; left: -14px; width: 14px; }
+.hx-flyout .hx-title {
+    display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin-bottom: 6px;
+    color: #fff; font-weight: 600; font-size: 14px; border-bottom: 1px solid rgba(255,255,255,.1);
+}
+.hx-flyout .hx-title-icon {
+    width: 30px; height: 30px; border-radius: 8px; background: rgba(78,156,255,.18);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 16px; color: #8ab8ff;
+}
+.hx-flyout .hx-title-text { flex: 1 1 auto; }
+.hx-flyout .hx-title .hx-arrow { font-size: 12px; opacity: .8; }
+.hx-flyout a {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 6px;
+    color: #cfd8e6; font-size: 13px; text-decoration: none; cursor: pointer;
+}
+.hx-flyout a > i { width: 18px; text-align: center; font-size: 15px; opacity: .85; }
+.hx-flyout a .hx-text { flex: 1 1 auto; min-width: 0; }
+.hx-flyout a .hx-arrow { margin-left: auto; font-size: 11px; opacity: .7; }
+.hx-flyout a:hover, .hx-flyout a:focus, .hx-flyout a.hx-open { background: rgba(78,156,255,.2); color: #fff; outline: none; }
+.hx-flyout a.hx-active { background: #1f6feb; color: #fff; }
+.hx-flyout a.hx-trail { box-shadow: inset 3px 0 0 #4e9cff; color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+    .hx-tooltip, .sidebar-main { transition: none !important; }
+}
+
+/* ---------- Logo mark at the top of the collapsed rail ---------- */
+.sidebar-rail-logo { display: none; }
+@media (min-width: 769px) {
+    body.sidebar-xs .sidebar-main .sidebar-rail-logo {
+        display: flex; align-items: center; justify-content: center; padding: 14px 0 6px;
+    }
+    .sidebar-rail-logo img { width: 34px; height: 34px; object-fit: contain; border-radius: 8px; }
+}

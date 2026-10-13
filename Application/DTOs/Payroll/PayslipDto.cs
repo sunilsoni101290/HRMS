@@ -101,6 +101,12 @@ namespace Application.DTOs.Payroll
         public string? PAN { get; set; }
         public string? UAN { get; set; }
         public string? PFNumber { get; set; }
+        // From EmployeeESICDetail.ESICNumber (most recent record) - null
+        // when the employee has no ESIC enrollment on file, never invented.
+        public string? ESICNumber { get; set; }
+        // From Employee.AadharNumber directly - null when not captured on
+        // the employee record.
+        public string? AadhaarNumber { get; set; }
         public DateTime? DateOfJoining { get; set; }
         public string? EmploymentTypeName { get; set; }
     }

@@ -6,16 +6,20 @@ using Domain.Helper;
 using Infrastructure;
 using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
+using Application.Interfaces.Rbac;
+using Application.Services.Permissions;
 
 namespace Application.Services.Roles
 {
     public class RoleService : IRoleService
     {
         private readonly ApplicationDbContext _context;
+        private readonly IRbacAuditService _audit;
 
-        public RoleService(ApplicationDbContext context)
+        public RoleService(ApplicationDbContext context, IRbacAuditService audit)
         {
             _context = context;
+            _audit = audit;
         }
 
         public async Task<List<RoleListDto>> GetAllAsync(string actingUserId)
@@ -199,6 +203,8 @@ namespace Application.Services.Roles
                 await _context.Roles.AddAsync(entity);
                 await _context.SaveChangesAsync();
 
+                await _audit.LogAsync("Role", entity.Id, "Created", null, $"{entity.Name} ({entity.Code})", actingUserId, entity.TenantId);
+
                 return entity.Id;
             }
             catch (Exception)
@@ -216,6 +222,8 @@ namespace Application.Services.Roles
                 var entity = await _context.Roles.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
                 if (entity == null) return null;
 
+                var oldValue = $"{entity.Name}; active={entity.IsActive}";
+
                 entity.Name = dto.Name;
                 entity.Description = dto.Description;
                 entity.IsActive = dto.IsActive;
@@ -226,6 +234,10 @@ namespace Application.Services.Roles
                 // key off the Code, not the Id.
 
                 await _context.SaveChangesAsync();
+
+                PermissionCache.Reset();
+                await _audit.LogAsync("Role", entity.Id, "Updated", oldValue, $"{entity.Name}; active={entity.IsActive}", actingUserId, entity.TenantId);
+
                 return entity.Id;
             }
             catch (Exception)
@@ -247,6 +259,11 @@ namespace Application.Services.Roles
                 entity.ModifiedOn = DateTime.UtcNow;
 
                 await _context.SaveChangesAsync();
+
+                PermissionCache.Reset();
+                await _audit.LogAsync("Role", entity.Id, entity.IsActive ? "Activated" : "Deactivated",
+                    (!entity.IsActive).ToString(), entity.IsActive.ToString(), actingUserId, entity.TenantId);
+
                 return true;
             }
             catch (Exception)
@@ -277,6 +294,10 @@ namespace Application.Services.Roles
                 entity.ModifiedOn = DateTime.UtcNow;
 
                 await _context.SaveChangesAsync();
+
+                PermissionCache.Reset();
+                await _audit.LogAsync("Role", entity.Id, "Deleted", $"{entity.Name} ({entity.Code})", null, actingUserId, entity.TenantId);
+
                 return true;
             }
             catch (Exception)
@@ -299,6 +320,7 @@ namespace Application.Services.Roles
                 if (role == null) return false;
 
                 var existing = _context.RolePermissions.Where(x => x.RoleId == request.RoleId);
+                var previousCount = await existing.CountAsync(x => x.IsAllowed);
                 _context.RolePermissions.RemoveRange(existing);
 
                 var requestedIds = (request.PermissionIds ?? new List<string>()).Distinct().ToList();
@@ -323,6 +345,12 @@ namespace Application.Services.Roles
                 }
 
                 await _context.SaveChangesAsync();
+
+                PermissionCache.Reset();
+                await _audit.LogAsync("RolePermission", request.RoleId, "Updated",
+                    $"{previousCount} permissions", $"{requestedIds.Count} permissions (bulk replace from Role Details)",
+                    request.ModifiedBy, role.TenantId);
+
                 return true;
             }
             catch (Exception)
@@ -346,6 +374,9 @@ namespace Application.Services.Roles
         {
             if (string.IsNullOrEmpty(actingUserId))
                 throw new UnauthorizedException("You are not authorized to manage Roles.");
+
+            if (await Application.Services.Permissions.SecurityBootstrap.IsSystemConfiguratorAsync(_context, actingUserId))
+                return;
 
             var allowed = await (
                 from ur in _context.UserRoles.AsNoTracking()

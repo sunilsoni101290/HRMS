@@ -35,6 +35,7 @@ namespace Application.Services.Attendances
         private readonly ApplicationDbContext _db;
         private readonly IErrorLogService _errorLogService;
         private readonly ILogger<HistoricalAttendanceSyncService> _logger;
+        private readonly IAttendanceProcessorService _processor;
 
         // Batch-level failures inside the SP already keep the whole job
         // moving (see the SP's per-batch TRY/CATCH); a per-job maximum
@@ -46,8 +47,10 @@ namespace Application.Services.Attendances
         public HistoricalAttendanceSyncService(
             ApplicationDbContext db,
             IErrorLogService errorLogService,
-            ILogger<HistoricalAttendanceSyncService> logger)
+            ILogger<HistoricalAttendanceSyncService> logger,
+            IAttendanceProcessorService processor)
         {
+            _processor = processor;
             _db = db;
             _errorLogService = errorLogService;
             _logger = logger;
@@ -282,6 +285,24 @@ namespace Application.Services.Attendances
                 // if the connection dropped between the SP finishing and this
                 // call returning.
                 _db.ChangeTracker.Clear();
+
+                // The stored procedure's FirstIn/LastOut result is verified against the
+                // raw punches (direction-agnostic: earliest = FirstIn, latest = LastOut)
+                // and any missing/stale LastOut on EXISTING attendance rows is fixed with
+                // the same engine as the automatic sync. Idempotent and failure-isolated:
+                // the job's own result above is never changed by this step.
+                try
+                {
+                    var fix = await _processor.ReconcileFirstInLastOutAsync(job.FromDate, job.ToDate, job.EmployeeId, ct);
+                    _logger.LogInformation(
+                        "Historical Attendance Sync: job {JobId} FirstIn/LastOut verification - examined={Examined}, FirstInUpdated={FirstIn}, LastOutUpdated={LastOut}, failed={Failed}.",
+                        jobId, fix.EmployeeDaysExamined, fix.FirstInUpdated, fix.LastOutUpdated, fix.Failed);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception fixEx)
+                {
+                    _logger.LogError(fixEx, "Historical Attendance Sync: job {JobId} FirstIn/LastOut verification step failed (job result unaffected).", jobId);
+                }
             }
             catch (Exception ex)
             {

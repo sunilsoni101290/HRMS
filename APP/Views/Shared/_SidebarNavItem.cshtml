@@ -1,0 +1,55 @@
+@model APP.Models.SidebarNavItemModel
+@{
+    // One sidebar entry; calls itself for children, so any nesting depth
+    // renders (Security > Roles & Permissions > Role List ...). Markup
+    // keeps the classes the theme (assets/js/app.js) and the layout's
+    // favorites/search scripts already rely on: li.has-children, li.active,
+    // a[data-feature-id], .favorite-star.
+    var item = Model.Item;
+    var level = Model.Level;
+    var children = level < 6 ? Model.ChildrenOf(item) : new List<APP.Models.DTOs.AppFeatureDto>();
+    bool hasChild = children.Any();
+    bool isActive = Model.IsActive(item, p => Url.Content(p));
+    bool hasUrl = !string.IsNullOrEmpty(item.Url);
+    bool isFavorite = !string.IsNullOrEmpty(item.Id) && Model.FavoriteIds.Contains(item.Id);
+
+    var defaultIcon = level == 0 ? (hasChild ? "bi bi-grid" : "bi bi-circle") : "bi bi-dot";
+    var icon = string.IsNullOrEmpty(item.Icon) ? defaultIcon : item.Icon;
+    var liClass = string.Join(" ", new[] { hasChild ? "has-children" : "", isActive ? "active" : "", "nav-level-" + level }.Where(x => x != ""));
+}
+<li class="@liClass">
+    @if (hasChild)
+    {
+        <a href="#" data-label="@item.Name" aria-haspopup="true" aria-expanded="@(isActive ? "true" : "false")">
+            <i class="@icon"></i>
+            <span class="nav-label">@item.Name</span>
+        </a>
+        <ul style="@(isActive ? "display:block;" : "")">
+            @foreach (var child in children)
+            {
+                @await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
+                {
+                    Item = child,
+                    Menus = Model.Menus,
+                    CurrentPath = Model.CurrentPath,
+                    FavoriteIds = Model.FavoriteIds,
+                    Level = level + 1
+                })
+            }
+        </ul>
+    }
+    else
+    {
+        <a href="@Url.Content(item.Url ?? "#")" data-feature-id="@item.Id" data-label="@item.Name"
+           title="@(level > 0 ? item.Name : null)" data-popup="@(level > 0 ? "tooltip" : null)">
+            <i class="@icon"></i>
+            <span class="nav-label">@item.Name</span>
+            @if (hasUrl)
+            {
+                <i class="bi @(isFavorite ? "bi-star-fill" : "bi-star") favorite-star @(isFavorite ? "is-favorite" : "")"
+                   data-feature-id="@item.Id"
+                   title="@(isFavorite ? "Remove from Quick Access" : "Pin to Quick Access")"></i>
+            }
+        </a>
+    }
+</li>

@@ -32,6 +32,7 @@
                         IsActive("LeaveApplication", "EmployeeLeaves") ||
                         IsActive("LeaveApplication", "MyApprovals");
     bool payslipRequestActive = IsActive("PayslipRequest", "MyRequests") ||
+                                 IsActive("PayslipRequest", "MyPayslips") ||
                                  IsActive("PayslipRequest", "Create") ||
                                  IsActive("PayslipRequest", "Details") ||
                                  IsActive("PayslipRequest", "PendingApprovals") ||
@@ -288,6 +289,17 @@
                                    asp-action="MyRequests">
 
                                     My Payslip Requests
+
+                                </a>
+
+                            </li>
+
+                            <li class="@(IsActive("PayslipRequest", "MyPayslips") ? "active" : "")">
+
+                                <a asp-controller="PayslipRequest"
+                                   asp-action="MyPayslips">
+
+                                    My Payslips
 
                                 </a>
 
