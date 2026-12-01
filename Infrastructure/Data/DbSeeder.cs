@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 using Domain.Helper;
 using Infrastructure.Services;
 using Microsoft.AspNetCore.Http;
@@ -16,40 +16,37 @@ namespace Infrastructure.Data
     {
         public static async Task SeedAsync(ApplicationDbContext context)
         {
-            if (context == null) return;
-
-            //context.Database.EnsureCreated();
-
-
             if (context == null)
                 return;
 
-            // Database accessible? CanConnectAsync() swallows the real
-            // SqlException and just returns false, so the exception this
-            // throws used to give zero diagnostic detail (every possible
-            // cause - server unreachable, named instance not found, login
-            // failed, database missing - produced the exact same generic
-            // message). Now attempts an explicit OpenAsync() first so a
-            // genuine connection failure surfaces its real SqlException
-            // (error number, "Login failed for user...", "cannot open
-            // database...", "network-related...instance-specific error",
-            // etc.) as the InnerException instead of being discarded.
-            if (!await context.Database.CanConnectAsync())
-            {
-                Exception? inner = null;
-                try
-                {
-                    await context.Database.GetDbConnection().OpenAsync();
-                }
-                catch (Exception connEx)
-                {
-                    inner = connEx;
-                }
+            // =====================================================
+            // DATABASE CONNECTION VALIDATION
+            // =====================================================
 
-                throw new Exception(
-                    "Cannot connect to SQL Server. Please verify the connection string and ensure the database already exists." +
-                    (inner != null ? $" Underlying error: {inner.Message}" : " (No further detail available - a direct OpenAsync() attempt unexpectedly succeeded right after CanConnectAsync() reported failure; this may be a transient connection-pool issue.)"),
-                    inner);
+            try
+            {
+                // Direct SQL Server connection test
+                await context.Database.OpenConnectionAsync();
+
+                // Connection successful
+                Console.WriteLine(
+                    "PROSAEC HRMS: SQL Server connection successful.");
+
+                await context.Database.CloseConnectionAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(
+                    "PROSAEC HRMS: SQL Server connection failed.");
+
+                Console.WriteLine(ex.ToString());
+
+                throw new InvalidOperationException(
+                    "PROSAEC HRMS API startup failed. " +
+                    "Unable to connect to SQL Server. " +
+                    "Please verify SQL Server address, database name, " +
+                    "credentials, firewall and SSL certificate configuration.",
+                    ex);
             }
 
             // Apply pending migrations only.
@@ -1449,6 +1446,38 @@ namespace Infrastructure.Data
                 AppFeatureConstants.ATTENDANCE_MANAGEMENT, "bi bi-calendar-plus", AppFeatureType.Transaction, 67,
                 canApprove: true);
 
+            // ---------------- OVERTIME (OT) ----------------
+            // Top-level module between Attendance/Leave and Payroll. OT Apply
+            // Request and OT Approval are dual-audience (Employee submits and
+            // views own; Reporting Manager / HR approve) - grant them to the
+            // Employee/HR roles from Roles & Permissions. Policy is HR-only.
+            Def("Overtime (OT)", AppFeatureConstants.OVERTIME_MANAGEMENT, "", "",
+                null, "bi bi-clock-history", AppFeatureType.Transaction, 68);
+
+            Def("OT Apply Request", AppFeatureConstants.OVERTIME_REQUEST,
+                AppFeatureConstants.OVERTIME_REQUEST_CONTROLLER, AppFeatureConstants.OVERTIME_REQUEST_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-send-plus", AppFeatureType.Transaction, 681,
+                canAdd: true, canExport: true);
+
+            Def("OT Approval", AppFeatureConstants.OVERTIME_APPROVAL,
+                AppFeatureConstants.OVERTIME_REQUEST_CONTROLLER, AppFeatureConstants.OVERTIME_APPROVAL_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-check2-square", AppFeatureType.Transaction, 682,
+                canApprove: true);
+
+            Def("Weekly Working Hours", AppFeatureConstants.WEEKLY_WORKING_HOURS,
+                AppFeatureConstants.WEEKLY_WORKING_HOURS_CONTROLLER, AppFeatureConstants.WEEKLY_WORKING_HOURS_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-calendar-week", AppFeatureType.Dashboard, 683);
+
+            Def("OT Reports", AppFeatureConstants.OVERTIME_REPORT,
+                AppFeatureConstants.OVERTIME_REPORT_CONTROLLER, AppFeatureConstants.OVERTIME_REPORT_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-file-earmark-bar-graph", AppFeatureType.Report, 684,
+                canExport: true, canPrint: true);
+
+            Def("OT Policy", AppFeatureConstants.OVERTIME_POLICY,
+                AppFeatureConstants.OVERTIME_POLICY_CONTROLLER, AppFeatureConstants.OVERTIME_POLICY_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-gear", AppFeatureType.Setting, 685,
+                canEdit: true);
+
             // ---------------- PAYROLL (ensure parent + children + fixes) ----------------
             Def("Payroll", AppFeatureConstants.PAYROLL, "", "",
                 null, "bi bi-cash-stack", AppFeatureType.Transaction, 70);
@@ -1457,6 +1486,41 @@ namespace Infrastructure.Data
                 AppFeatureConstants.SALARY_COMPONENT_CONTROLLER, AppFeatureConstants.SALARY_COMPONENT_ACTION,
                 AppFeatureConstants.PAYROLL, "bi bi-cash-coin", AppFeatureType.Master, 70,
                 canAdd: true, canEdit: true, canDelete: true);
+
+            // CTC Salary Policies - versioned rules behind the CTC -> salary
+            // breakup. Approve = HR approval of a policy version. Role access
+            // is granted from Roles & Permissions like every other feature.
+            Def("CTC Salary Policies", AppFeatureConstants.CTC_POLICY,
+                AppFeatureConstants.CTC_POLICY_CONTROLLER, AppFeatureConstants.CTC_POLICY_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-file-earmark-ruled", AppFeatureType.Master, 71,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // Stipend Salary Management (interns / trainees / apprentices) - separate from regular payroll.
+            // Phase 1: Stipend Salary Structure. Approve = HR/payroll approval of a structure version.
+            Def("Stipend Salary Structure", AppFeatureConstants.STIPEND_STRUCTURE,
+                AppFeatureConstants.STIPEND_STRUCTURE_CONTROLLER, AppFeatureConstants.STIPEND_STRUCTURE_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-mortarboard", AppFeatureType.Master, 72,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // Stipend Assignment (Phase 2): assigns an approved stipend structure to an intern / trainee / apprentice.
+            // Approve = authorise a rule override (overlap / eligibility) and cancel an assignment.
+            Def("Stipend Assignment", AppFeatureConstants.STIPEND_ASSIGNMENT,
+                AppFeatureConstants.STIPEND_ASSIGNMENT_CONTROLLER, AppFeatureConstants.STIPEND_ASSIGNMENT_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-person-badge", AppFeatureType.Transaction, 73,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // Stipend Processing (Phase 3): monthly stipend runs, separate from regular payroll.
+            // Approve = approve / reject / process / pay / reverse a run.
+            Def("Stipend Processing", AppFeatureConstants.STIPEND_PROCESSING,
+                AppFeatureConstants.STIPEND_PROCESSING_CONTROLLER, AppFeatureConstants.STIPEND_PROCESSING_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-calendar-check", AppFeatureType.Transaction, 74,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // Stipend Payslip (Phase 4): View = view / print / PDF; Edit = email the payslip.
+            Def("Stipend Payslip", AppFeatureConstants.STIPEND_PAYSLIP,
+                AppFeatureConstants.STIPEND_PAYSLIP_CONTROLLER, AppFeatureConstants.STIPEND_PAYSLIP_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-file-earmark-text", AppFeatureType.Transaction, 75,
+                canAdd: false, canEdit: true, canDelete: false, canApprove: false, canExport: true);
 
             // Relabeled from "Salary Structure" to "Salary Assignments" -
             // this is the per-employee assignment screen (Employee +

@@ -1,0 +1,108 @@
+@using APP.Models.DTOs
+@model StipendPayslipPageVm
+@{
+    ViewData["Title"] = "Stipend Payslip";
+    var p = Model.Payslip;
+    bool canEmail = (bool)(ViewBag.CanEmail ?? false);
+    var inr = new System.Globalization.CultureInfo("en-IN");
+    string Amt(decimal v) => v.ToString("N2", inr);
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "-";
+    string V(string? s) => string.IsNullOrWhiteSpace(s) ? "-" : s!;
+    string Safe(string? v) => string.Concat((v ?? "").Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_'));
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+<div class="cp-page">
+    <div class="cp-head"><div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span> <span>Payslip</span> <span>/</span> <b>Stipend Payslip</b></div>
+        <div class="cp-head-main"><h4 class="cp-title"><i class="bi bi-mortarboard"></i> Stipend Payslip</h4></div></div></div>
+
+    <form method="get" asp-action="Index" class="cp-card"><div class="cp-card-b"><div class="spp-pick">
+        <div><label>Employee <span class="req">*</span></label>
+            <select name="employeeId" id="sppEmp" class="form-control js-searchable" data-search-type="employees" data-placeholder="Search by employee code or name">
+                @if (!string.IsNullOrEmpty(Model.EmployeeId)) { <option value="@Model.EmployeeId" selected>@(Model.EmployeeLabel ?? Model.EmployeeId)</option> }
+            </select><input type="hidden" name="employeeLabel" id="sppLabel" value="@Model.EmployeeLabel" /></div>
+        <div><label>Pay Period <span class="req">*</span></label><input type="month" name="period" class="form-control" value="@Model.Period" /></div>
+        <div class="btn-col"><button type="submit" class="btn btn-primary">View Payslip</button></div>
+    </div></div></form>
+
+    @if (ViewBag.NotFound != null) { <div class="cp-note info"><i class="bi bi-info-circle-fill"></i><div>@ViewBag.NotFound</div></div> }
+
+    @if (p != null)
+    {
+        <div class="spp-toolbar">
+            <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8"></i> Back</a>
+            <button type="button" class="btn btn-default" onclick="window.print()"><i class="icon-printer"></i> Print</button>
+            <button type="button" class="btn btn-primary" id="sppPdf" data-file="Stipend-Payslip_@(Safe(p.EmployeeCode))_@(p.PeriodYear)-@(p.PeriodMonth.ToString("00"))"><i class="icon-download"></i> <span>Download PDF</span></button>
+            @if (canEmail) { <button type="button" class="btn btn-default" data-toggle="modal" data-target="#sppMail"><i class="icon-envelop"></i> Email Payslip</button> }
+        </div>
+        <div class="spp-stage"><div class="spp-doc" id="sppDoc">
+            <div class="spp-head">
+                <div class="spp-logo">@if (!string.IsNullOrWhiteSpace(p.CompanyLogoUrl)) { <img src="@p.CompanyLogoUrl" alt="@p.CompanyName" crossorigin="anonymous" /> } else { <b>@p.CompanyName</b> }</div>
+                <div class="spp-co"><h3>@p.CompanyName</h3>
+                    @if (!string.IsNullOrWhiteSpace(p.CompanyAddress)) { <div>@p.CompanyAddress</div> }
+                    <div>@if (!string.IsNullOrWhiteSpace(p.CompanyEmail)) { <span>Email: @p.CompanyEmail</span> }@if (!string.IsNullOrWhiteSpace(p.CompanyWebsite)) { <span> &nbsp;|&nbsp; @p.CompanyWebsite</span> }</div></div>
+            </div>
+            <div class="spp-title">
+                <div><h2><i class="bi bi-mortarboard"></i> Stipend Payslip</h2><small>Internship / Trainee / Apprentice</small></div>
+                <table><tr><td>Pay Period</td><td>:</td><td>@p.PeriodText</td></tr><tr><td>Pay Date</td><td>:</td><td>@Dt(p.PayDate)</td></tr></table>
+            </div>
+            <div class="spp-emp">
+                <div class="spp-photo">@if (!string.IsNullOrWhiteSpace(p.PhotoUrl)) { <img src="@p.PhotoUrl" alt="" crossorigin="anonymous" onerror="this.style.display='none'" /> } else { <i class="bi bi-person"></i> }</div>
+                <div class="spp-kv"><table>
+                    <tr><td>Employee Name</td><td>:</td><td>@p.EmployeeName</td></tr><tr><td>Employee Code</td><td>:</td><td>@p.EmployeeCode</td></tr>
+                    <tr><td>Program / Type</td><td>:</td><td>@V(p.Program)</td></tr><tr><td>Department</td><td>:</td><td>@V(p.Department)</td></tr>
+                    <tr><td>Location</td><td>:</td><td>@V(p.Location)</td></tr></table></div>
+                <div class="spp-kv right"><table>
+                    <tr><td>Start Date</td><td>:</td><td>@Dt(p.StartDate)</td></tr><tr><td>End Date</td><td>:</td><td>@(p.EndDate.HasValue ? Dt(p.EndDate) : "Open ended")</td></tr>
+                    <tr><td>Stipend Structure</td><td>:</td><td>@V(p.StructureName)</td></tr><tr><td>Structure Code</td><td>:</td><td>@p.StructureCode</td></tr>
+                    <tr><td>Status</td><td>:</td><td><partial name="~/Views/StipendStructure/_StipendBadge.cshtml" model="p.AssignmentStatus" /></td></tr></table></div>
+            </div>
+            <div class="spp-ed">
+                <div class="spp-box e"><h4><i class="bi bi-mortarboard"></i> Earnings (Stipend Components)</h4><table>
+                    <thead><tr><th>Component</th><th class="n">Amount (₹)</th></tr></thead><tbody>
+                    @foreach (var l in p.Earnings) { <tr><td>@l.Component</td><td class="n">@Amt(l.Amount)</td></tr> }
+                    <tr class="t"><td>Total Earnings (A)</td><td class="n">@Amt(p.TotalEarnings)</td></tr></tbody></table></div>
+                <div class="spp-box d"><h4><i class="bi bi-box-arrow-down"></i> Deductions</h4><table>
+                    <thead><tr><th>Component</th><th class="n">Amount (₹)</th></tr></thead><tbody>
+                    @foreach (var l in p.Deductions) { <tr><td>@l.Component</td><td class="n">@Amt(l.Amount)</td></tr> }
+                    @if (!p.Deductions.Any()) { <tr><td colspan="2" class="text-muted">No deductions applicable</td></tr> }
+                    <tr class="t"><td>Total Deductions (B)</td><td class="n">@Amt(p.TotalDeductions)</td></tr></tbody></table></div>
+            </div>
+            <div class="spp-net"><div><h3>Net Stipend Payable (A - B)</h3><div><b>In Words :</b> @p.NetInWords</div></div><div class="amt">₹ @Amt(p.NetAmount)</div></div>
+            <div class="spp-calc">Calculation: @p.CalculationText &nbsp;|&nbsp; Payable days @p.PayableDays.ToString("0.##") of @p.PeriodDays.ToString("0.##") &nbsp;|&nbsp; Payslip No. @p.PayslipNumber</div>
+            <div class="spp-foot">
+                <div><b><i class="bi bi-info-circle-fill"></i> Notes:</b><ul>@foreach (var n in p.Notes) { <li>@n</li> }</ul></div>
+                <div class="spp-sign"><div style="height:46px"></div><b>Authorized Signatory</b>@p.CompanyName</div>
+            </div>
+        </div></div>
+
+        @if (canEmail)
+        {
+            <div class="modal fade" id="sppMail" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+                <form asp-action="Email" method="post"><input type="hidden" name="id" value="@p.DetailId" />
+                    <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Email Payslip</h5></div>
+                    <div class="modal-body"><p>A summary of this stipend payslip (net amount and amount in words) will be emailed to <strong>@p.EmployeeName</strong>'s email address on file.</p></div>
+                    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary"><i class="icon-envelop"></i> Send</button></div>
+                    @Html.AntiForgeryToken()
+                </form></div></div></div>
+        }
+    }
+</div>
+@section Scripts {
+    <script src="~/lib/html2pdf/html2pdf.bundle.min.js"></script>
+    <script>
+    $(function () {
+        $('#sppEmp').on('change', function () { var t = $(this).find('option:selected').text(); $('#sppLabel').val(t); });
+        $('#sppPdf').on('click', function () {
+            var $b = $(this), el = document.getElementById('sppDoc'), name = ($b.attr('data-file') || 'Stipend-Payslip') + '.pdf';
+            if (!window.html2pdf) { swal({ title: 'Download unavailable', text: 'The PDF component could not be loaded. Please refresh and try again.', type: 'error' }); return; }
+            var $t = $b.find('span'), old = $t.text(); $b.prop('disabled', true); $t.text('Preparing...'); window.scrollTo(0, 0);
+            window.html2pdf().set({ margin: 8, filename: name, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: ['avoid-all'] } })
+                .from(el).save().catch(function () { swal({ title: 'Download failed', text: 'The PDF could not be generated.', type: 'error' }); })
+                .then(function () { $b.prop('disabled', false); $t.text(old); });
+        });
+    });
+    </script>
+}

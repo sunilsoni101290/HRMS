@@ -1,0 +1,123 @@
+@using Application.DTOs.Payroll
+@model StipendDetailDto
+@{
+    var s = Model.Structure; var pv = Model.Preview;
+    ViewData["Title"] = "Stipend Structure - " + s.StructureCode;
+    bool canEdit = (bool)(ViewBag.CanEdit ?? false), canApprove = (bool)(ViewBag.CanApprove ?? false), canDelete = (bool)(ViewBag.CanDelete ?? false), canAdd = (bool)(ViewBag.CanAdd ?? false);
+    var inr = new System.Globalization.CultureInfo("en-IN");
+    string M(decimal? v) => v.HasValue ? "₹ " + v.Value.ToString("#,##0.00", inr) : "-";
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "-";
+    string Dtm(DateTime? d) => d.HasValue ? d.Value.ToLocalTime().ToString("dd-MMM-yyyy HH:mm") : "-";
+    string Yn(bool b) => b ? "Yes" : "No";
+    bool draftLike = s.Status == 1 || s.Status == 4;
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+
+<div class="cp-page">
+    <form id="cpToken" method="post" data-base="@Url.Content("~/StipendStructure/")" style="display:none">@Html.AntiForgeryToken()</form>
+    <div class="cp-head">
+        <div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span>
+                <a asp-action="Index">Stipend Salary Structure</a> <span>/</span> <b>@s.StructureCode</b></div>
+            <div class="cp-head-main"><h4 class="cp-title"><i class="bi bi-mortarboard"></i> @s.Name</h4>
+                <partial name="_StipendBadge" model="s.DisplayStatus" /><span class="cp-chip">Code: <b>@s.StructureCode</b></span><span class="cp-chip">Version: <b>v@(s.Version)</b></span></div>
+        </div>
+        <div class="cp-head-actions">
+            <a asp-action="Index" class="cp-btn">Back</a>
+            @if (canEdit && s.Status != 2) { <a asp-action="Edit" asp-route-id="@s.Id" class="cp-btn"><i class="bi bi-pencil-square"></i> @(s.IsLocked ? "Edit (new version)" : "Edit")</a> }
+            @if (canAdd) { <a href="javascript:void(0)" class="cp-btn" onclick="CtcPolicy.act('DuplicateStructure','@s.Id',{ title:'Duplicate this structure?', text:'A new draft copy with a new code is created.', confirm:'Duplicate' })"><i class="bi bi-files"></i> Duplicate</a> }
+            @if (canEdit && draftLike) { <a href="javascript:void(0)" class="cp-btn primary" onclick="CtcPolicy.act('SubmitForApproval','@s.Id',{ title:'Submit for approval?', text:'It is locked until approved or rejected.', confirm:'Submit', ret:'details' })"><i class="bi bi-send"></i> Submit for Approval</a> }
+            @if (canApprove && s.Status == 2)
+            {
+                <a href="javascript:void(0)" class="cp-btn primary" onclick="CtcPolicy.act('ApproveStructure','@s.Id',{ title:'Approve this structure?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Approve', ret:'details' })"><i class="bi bi-check2-circle"></i> Approve</a>
+                <a href="javascript:void(0)" class="cp-btn danger" onclick="CtcPolicy.act('RejectStructure','@s.Id',{ title:'Reject this structure?', text:'Remarks are required:', remarks:true, confirm:'Reject', ret:'details' })"><i class="bi bi-x-circle"></i> Reject</a>
+            }
+            @if (canApprove && s.Status == 5) { <a href="javascript:void(0)" class="cp-btn" onclick="CtcPolicy.act('ActivateStructure','@s.Id',{ title:'Activate this structure?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Activate', ret:'details' })"><i class="bi bi-play-circle"></i> Activate</a> }
+            @if (canDelete && s.Status == 3) { <a href="javascript:void(0)" class="cp-btn danger" onclick="CtcPolicy.act('DeactivateStructure','@s.Id',{ title:'Deactivate this structure?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Deactivate', ret:'details' })"><i class="bi bi-slash-circle"></i> Deactivate</a> }
+        </div>
+    </div>
+
+    @if (s.Status == 4 && !string.IsNullOrEmpty(s.ApprovalRemarks)) { <div class="cp-note warn"><i class="bi bi-x-octagon-fill"></i><div><b>Rejected:</b> @s.ApprovalRemarks</div></div> }
+
+    <div class="cp-two">
+        <div class="l">
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-info-square"></i> Basic Information</h5></div><div class="cp-card-b">
+                <table class="cp-kv">
+                    <tr><td>Structure Code</td><td>@s.StructureCode (v@(s.Version))</td></tr>
+                    <tr><td>Stipend Category</td><td>@s.StipendType</td></tr>
+                    <tr><td>Description</td><td>@(string.IsNullOrEmpty(s.Description) ? "-" : s.Description)</td></tr>
+                    <tr><td>Effective From</td><td>@Dt(s.EffectiveFrom)</td></tr>
+                    <tr><td>Effective To</td><td>@Dt(s.EffectiveTo)</td></tr>
+                    <tr><td>Created</td><td>@Dtm(s.CreatedOn) by @(s.CreatedByName ?? "-")</td></tr>
+                </table></div></div>
+
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-cash-coin"></i> Stipend Configuration</h5></div><div class="cp-card-b">
+                <table class="cp-kv">
+                    <tr><td>Calculation Method</td><td>@s.MethodText</td></tr>
+                    <tr><td>Stipend</td><td>@s.RateText</td></tr>
+                    <tr><td>Payment Frequency</td><td>@s.PaymentFrequency</td></tr>
+                    <tr><td>Currency</td><td>@s.Currency</td></tr>
+                    <tr><td>Minimum / Maximum</td><td>@M(s.MinAmount) / @M(s.MaxAmount)</td></tr>
+                    <tr><td>Rounding</td><td>@s.RoundingRule (to @s.RoundingPrecision)</td></tr>
+                </table></div></div>
+
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-calendar-check"></i> Payment Configuration</h5></div><div class="cp-card-b">
+                <table class="cp-kv">
+                    <tr><td>Payment Cycle / Day</td><td>@s.PaymentCycle / @(s.PaymentDay == 0 ? "Month end" : s.PaymentDay.ToString())</td></tr>
+                    <tr><td>Proration</td><td>@Yn(s.ProrationApplicable) @(s.ProrationApplicable ? "(" + s.ProrationBasis + ")" : "")</td></tr>
+                    <tr><td>Attendance-based</td><td>@Yn(s.AttendanceBased)</td></tr>
+                    <tr><td>Unpaid absence deduction</td><td>@Yn(s.UnpaidAbsenceDeduction)</td></tr>
+                    <tr><td>Joining / Exit date proration</td><td>@Yn(s.JoiningDateProration) / @Yn(s.ExitDateProration)</td></tr>
+                    <tr><td>Holidays &amp; weekly off</td><td>@(s.HolidayTreatment == "PaidHolidaysAndWeeklyOff" ? "Paid" : "Excluded from payable days")</td></tr>
+                </table></div></div>
+
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-dash-circle"></i> Deductions &amp; Approval</h5></div><div class="cp-card-b">
+                <table class="cp-kv">
+                    <tr><td>Professional Tax</td><td>@Yn(s.PtApplicable)</td></tr>
+                    <tr><td>TDS</td><td>@Yn(s.TdsApplicable)</td></tr>
+                    <tr><td>Other deductions</td><td>@Yn(s.OtherDeductionsApplicable)</td></tr>
+                    <tr><td>Recovery / Advance adjustment</td><td>@Yn(s.RecoveryApplicable) / @Yn(s.AdvanceAdjustmentApplicable)</td></tr>
+                    <tr><td>PF / ESI / Gratuity</td><td>Not applicable to stipends</td></tr>
+                    <tr><td>Approval</td><td>@(s.ApprovalRequired ? $"Required - {s.ApprovalAuthority} (Level {s.ApprovalLevel})" : "Not required")</td></tr>
+                    <tr><td>Submitted</td><td>@Dtm(s.SubmittedOn) @(s.SubmittedBy != null ? "by " + s.SubmittedBy : "")</td></tr>
+                    <tr><td>Approved</td><td>@Dtm(s.ApprovedOn) @(s.ApprovedBy != null ? "by " + s.ApprovedBy : "")</td></tr>
+                </table></div></div>
+        </div>
+
+        <div class="r">
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-calculator"></i> Calculation Preview</h5></div><div class="cp-card-b">
+                <table class="cp-kv">
+                    <tr><td>Basis</td><td>@pv.Basis</td></tr>
+                    <tr><td>Full month (gross)</td><td><b>@M(pv.GrossFullMonth)</b></td></tr>
+                    @if (!string.IsNullOrEmpty(pv.ProratedNote)) { <tr><td>Example: @pv.ProratedNote</td><td><b>@M(pv.ProratedExample)</b></td></tr> }
+                </table>
+                <div class="stp-sub">Illustration of this structure's own rules only. No employee, attendance or deductions are applied.</div></div></div>
+
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-layers"></i> Versions</h5></div><div class="cp-card-b">
+                <table class="cp-kv">
+                    @foreach (var v in Model.Versions)
+                    {
+                        <tr><td><a asp-action="Details" asp-route-id="@v.Id">v@(v.Version)</a></td><td>@Dt(v.EffectiveFrom) - @Dt(v.EffectiveTo) &nbsp;<partial name="_StipendBadge" model="v.DisplayStatus" /></td></tr>
+                    }
+                </table></div></div>
+
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-clock-history"></i> Approval History</h5></div><div class="cp-card-b">
+                @if (!Model.History.Any()) { <div class="stp-sub">No history yet.</div> }
+                <div class="cp-tl">
+                    @foreach (var h in Model.History)
+                    {
+                        <div class="cp-tl-i"><div class="cp-tl-dot"><i class="bi bi-circle-fill"></i></div>
+                            <div><b>@h.Action</b> <small class="text-muted">v@(h.Version)</small><br />
+                                <small>@(h.PreviousStatus != null ? h.PreviousStatus + " → " : "")@h.NewStatus</small><br />
+                                <small class="text-muted">@Dtm(h.ActionOn) by @(h.ActionBy ?? "-")</small>
+                                @if (!string.IsNullOrEmpty(h.Remarks)) { <br /><small>@h.Remarks</small> }</div></div>
+                    }
+                </div></div></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/ctc-policy.js" asp-append-version="true"></script>
+}

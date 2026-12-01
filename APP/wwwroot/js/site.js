@@ -31,12 +31,19 @@
 //   </form>
 // ============================================================================
 
+// Soft delete: every Delete in the ERP moves the record to the Recycle Bin (never a physical delete),
+// so the dialog says so and an administrator can restore it (Recycle Bin screen).
+function softDeleteText(message) {
+    var base = message || "This record will be deleted.";
+    return base + "\n\nIt will be moved to the Recycle Bin and can be restored by an administrator.";
+}
+
 function confirmSweetDelete(event, linkEl, message) {
     if (event && event.preventDefault) event.preventDefault();
 
     var href = linkEl.getAttribute("href") || linkEl.href;
-    var confirmText = "Are you sure?";
-    var text = message || "You will not be able to recover this record!";
+    var confirmText = "Delete this record?";
+    var text = softDeleteText(message);
 
     if (typeof swal !== "function") {
         // sweet_alert.min.js not loaded on this page for some reason - fail
@@ -54,7 +61,7 @@ function confirmSweetDelete(event, linkEl, message) {
         type: "warning",
         showCancelButton: true,
         confirmButtonColor: "#DD6B55",
-        confirmButtonText: "Yes, delete it!",
+        confirmButtonText: "Yes, delete",
         cancelButtonText: "Cancel",
         closeOnConfirm: true
     }, function (isConfirm) {
@@ -74,7 +81,7 @@ function confirmSweetDeleteForm(event, formEl, message) {
 
     if (event && event.preventDefault) event.preventDefault();
 
-    var text = message || "You will not be able to recover this record!";
+    var text = softDeleteText(message);
 
     if (typeof swal !== "function") {
         if (window.confirm(text)) {
@@ -85,12 +92,12 @@ function confirmSweetDeleteForm(event, formEl, message) {
     }
 
     swal({
-        title: "Are you sure?",
+        title: "Delete this record?",
         text: text,
         type: "warning",
         showCancelButton: true,
         confirmButtonColor: "#DD6B55",
-        confirmButtonText: "Yes, delete it!",
+        confirmButtonText: "Yes, delete",
         cancelButtonText: "Cancel",
         closeOnConfirm: true
     }, function (isConfirm) {

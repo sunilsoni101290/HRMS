@@ -98,29 +98,33 @@
 <div class="pv3-stage" id="pv3Stage">
 <div class="pv3-doc" id="payslip">
 
-<!-- ======================= PAGE 1 ======================= -->
+<!-- ======================= SINGLE PAGE ======================= -->
 <div class="pv3-page">
 
     <div class="pv3-header">
-        <div class="pv3-brand">
-            <div class="pv3-logo">
-                @if (!string.IsNullOrWhiteSpace(Model.Company.LogoUrl)) { <img src="@Model.Company.LogoUrl" alt="@companyName" crossorigin="anonymous" /> }
-                else { <span>LOGO</span> }
-            </div>
-            <div style="min-width:0">
-                <p class="pv3-co-name">@companyName</p>
-                <div class="pv3-contact">
-                    @if (!string.IsNullOrWhiteSpace(Model.Company.Address)) { <span>@Html.Raw(Ico("pin", 14))@Model.Company.Address</span> }
-                    @if (!string.IsNullOrWhiteSpace(Model.Company.Phone)) { <span>@Html.Raw(Ico("phone", 14))@Model.Company.Phone</span> }
-                    @if (!string.IsNullOrWhiteSpace(Model.Company.Email)) { <span>@Html.Raw(Ico("mail", 14))@Model.Company.Email</span> }
-                    @if (!string.IsNullOrWhiteSpace(Model.Company.Website)) { <span>@Html.Raw(Ico("globe", 14))@Model.Company.Website</span> }
-                </div>
+        <div class="pv3-logo">
+            @if (!string.IsNullOrWhiteSpace(Model.Company.LogoUrl)) { <img src="@Model.Company.LogoUrl" alt="@companyName" crossorigin="anonymous" /> }
+            else { <span>LOGO</span> }
+        </div>
+        <div class="pv3-co">
+            <p class="pv3-co-name">@companyName</p>
+            <div class="pv3-contact">
+                @if (!string.IsNullOrWhiteSpace(Model.Company.Address)) { <span>@Html.Raw(Ico("pin", 14))@Model.Company.Address</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.Company.Phone)) { <span>@Html.Raw(Ico("phone", 14))@Model.Company.Phone</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.Company.Email)) { <span>@Html.Raw(Ico("mail", 14))@Model.Company.Email</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.Company.Website)) { <span>@Html.Raw(Ico("globe", 14))@Model.Company.Website</span> }
             </div>
         </div>
-        <div class="pv3-banner">
-            <p class="pv3-doc-title">PAYSLIP</p>
-            <p class="pv3-doc-period">@Model.MonthName @Model.SalaryYear</p>
+    </div>
+
+    <div class="pv3-titlebar">
+        <div>
+            <p class="pv3-doc-title">Payslip</p>
             <p class="pv3-doc-sub">Salary for the month of @Model.MonthName @Model.SalaryYear</p>
+        </div>
+        <div class="pv3-period">
+            <div><span class="k">Pay Period</span><span>:</span><span>@Model.PayPeriodStart.ToString("dd-MMM-yyyy") to @Model.PayPeriodEnd.ToString("dd-MMM-yyyy")</span></div>
+            <div><span class="k">Payment Date</span><span>:</span><span>@Model.SalaryDate.ToString("dd-MMM-yyyy")</span></div>
         </div>
     </div>
 
@@ -129,137 +133,93 @@
         <p class="pv3-recalc">This payroll has been recalculated @Model.RecalculatedCount time(s) since it was first generated.</p>
     }
 
-    <div class="pv3-top">
-        <div class="pv3-card">
-            <div class="pv3-card-head navy">@Html.Raw(Ico("person", 16, "#fff")) Employee Information</div>
-            <div class="pv3-emp-id">
-                <span class="pv3-avatar">
-                    @if (!string.IsNullOrWhiteSpace(Model.Employee.PhotoUrl)) { <img src="@Model.Employee.PhotoUrl" alt="" crossorigin="anonymous" /> }
-                    else { <text>@Html.Raw(Ico("person", 44, "#2f80d1"))</text> }
-                </span>
-                <div>
-                    <p class="pv3-emp-name">@Val(Model.Employee.EmployeeName)</p>
-                    <p class="pv3-emp-code">Emp Code: @Val(Model.Employee.EmployeeCode)</p>
-                    @if (!string.IsNullOrWhiteSpace(Model.Employee.DesignationName)) { <span class="pv3-chip">@Model.Employee.DesignationName</span> }
-                </div>
-            </div>
-            <div class="pv3-emp-cols">
-                <div>
-                    <div class="pv3-kv"><span class="k">Date of Joining</span><span>:</span><span class="v">@(Model.Employment.DateOfJoining?.ToString("dd-MMM-yy") ?? "-")</span></div>
-                    <div class="pv3-kv"><span class="k">PAN</span><span>:</span><span class="v">@Val(Model.Employment.PAN)</span></div>
-                    <div class="pv3-kv"><span class="k">UAN No.</span><span>:</span><span class="v">@Val(Model.Employment.UAN)</span></div>
-                    <div class="pv3-kv"><span class="k">ESIC IP No.</span><span>:</span><span class="v">@Val(Model.Employment.ESICNumber)</span></div>
-                    <div class="pv3-kv"><span class="k">Bank Account No.</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountNumberMasked)</span></div>
-                    <div class="pv3-kv"><span class="k">Bank Name</span><span>:</span><span class="v">@Val(Model.BankDetails?.BankName)</span></div>
-                </div>
-                <div>
-                    <div class="pv3-kv"><span class="k">Total Working Days</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.TotalDays)</span></div>
-                    <div class="pv3-kv"><span class="k">Days Attended</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.PresentDays)</span></div>
-                    <div class="pv3-kv"><span class="k">Leave Taken</span><span>:</span><span class="v">@Days(leavesTakenThisPeriod)</span></div>
-                    <div class="pv3-kv"><span class="k">Total Leaves Taken</span><span>:</span><span class="v">@Days(totalLeavesTaken)</span></div>
-                    <div class="pv3-kv"><span class="k">Balance Leaves</span><span>:</span><span class="v">@Days(balanceLeaves)</span></div>
-                    <div class="pv3-kv"><span class="k">Aadhar No.</span><span>:</span><span class="v">@Val(Model.Employment.AadhaarNumber)</span></div>
-                </div>
-            </div>
+    <div class="pv3-card pv3-emp">
+        <div class="pv3-card-head">Employee Information</div>
+        <div class="pv3-emp-grid">
+                <div class="pv3-kv"><span class="k">Employee Name</span><span>:</span><span class="v">@Val(Model.Employee.EmployeeName)</span></div>
+                <div class="pv3-kv"><span class="k">Employee Code</span><span>:</span><span class="v">@Val(Model.Employee.EmployeeCode)</span></div>
+                <div class="pv3-kv"><span class="k">Designation</span><span>:</span><span class="v">@Val(Model.Employee.DesignationName)</span></div>
+                <div class="pv3-kv"><span class="k">Department</span><span>:</span><span class="v">@Val(Model.Employee.DepartmentName)</span></div>
+                <div class="pv3-kv"><span class="k">Date of Joining</span><span>:</span><span class="v">@(Model.Employment.DateOfJoining?.ToString("dd-MMM-yyyy") ?? "-")</span></div>
+                <div class="pv3-kv"><span class="k">PAN</span><span>:</span><span class="v">@Val(Model.Employment.PAN)</span></div>
+                <div class="pv3-kv"><span class="k">UAN No.</span><span>:</span><span class="v">@Val(Model.Employment.UAN)</span></div>
+                <div class="pv3-kv"><span class="k">ESIC IP No.</span><span>:</span><span class="v">@Val(Model.Employment.ESICNumber)</span></div>
+                <div class="pv3-kv"><span class="k">Aadhar No.</span><span>:</span><span class="v">@Val(Model.Employment.AadhaarNumber)</span></div>
+                <div class="pv3-kv"><span class="k">Total Working Days</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.TotalDays)</span></div>
+                <div class="pv3-kv"><span class="k">Days Attended</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.PresentDays)</span></div>
+                <div class="pv3-kv"><span class="k">Leave Taken</span><span>:</span><span class="v">@Days(leavesTakenThisPeriod)</span></div>
+                <div class="pv3-kv"><span class="k">Total Leaves Taken</span><span>:</span><span class="v">@Days(totalLeavesTaken)</span></div>
+                <div class="pv3-kv"><span class="k">Balance Leaves</span><span>:</span><span class="v">@Days(balanceLeaves)</span></div>
+                <div class="pv3-kv"><span class="k">LOP Days</span><span>:</span><span class="v">@Days(Model.TaxInfo.LopDays)</span></div>
         </div>
+    </div>
 
-        <div class="pv3-right-col">
-            <div class="pv3-card">
-                <div class="pv3-bank-head">
-                    <span class="l">@Html.Raw(Ico("bank", 18, "#16233a")) Bank Details</span>
-                    <span class="bn">@Val(Model.BankDetails?.BankName)</span>
-                </div>
-                <div class="pv3-bank-body">
-                    <div class="pv3-kv"><span class="k">Account No.</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountNumberMasked)</span></div>
-                    <div class="pv3-kv"><span class="k">IFSC Code</span><span>:</span><span class="v">@Val(Model.BankDetails?.IFSCCode)</span></div>
-                    <div class="pv3-kv"><span class="k">Account Type</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountTypeName)</span></div>
-                </div>
-            </div>
-            <div class="pv3-mini-row">
-                <div class="pv3-mini pink">@Html.Raw(Ico("briefcase", 32, "#d11f46"))<div><div class="t">Tax Regime</div><div class="n">@Val(Model.TaxInfo.TaxRegimeName)</div></div></div>
-                <div class="pv3-mini green">@Html.Raw(Ico("calendar", 32, "#168a4a"))<div><div class="t">LOP Days</div><div class="n">@Days(Model.TaxInfo.LopDays)</div></div></div>
+    <div class="pv3-pair pv3-pair-one">
+        <div class="pv3-card">
+            <div class="pv3-card-head">Bank Details</div>
+            <div class="pv3-pair-grid">
+                <div class="pv3-kv"><span class="k">Bank Name</span><span>:</span><span class="v">@Val(Model.BankDetails?.BankName)</span></div>
+                <div class="pv3-kv"><span class="k">Account No.</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountNumberMasked)</span></div>
+                <div class="pv3-kv"><span class="k">IFSC Code</span><span>:</span><span class="v">@Val(Model.BankDetails?.IFSCCode)</span></div>
+                <div class="pv3-kv"><span class="k">Account Type</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountTypeName)</span></div>
             </div>
         </div>
     </div>
 
-    <table class="pv3-ed @(dense ? "dense" : "")">
-        <colgroup><col style="width:176px"><col style="width:108px"><col style="width:164px"><col style="width:16px"><col style="width:190px"><col style="width:110px"></colgroup>
-        <thead>
-            <tr class="band">
-                <th colspan="3" class="earn"><span style="display:inline-flex;align-items:center;gap:8px">@Html.Raw(Ico("coins", 22, "#1c9a5a")) Earnings (Income)</span></th>
-                <th class="gap"></th>
-                <th colspan="2" class="ded"><span style="display:inline-flex;align-items:center;gap:8px">@Html.Raw(Ico("pie", 22, "#d11f46")) Deductions</span></th>
-            </tr>
-            <tr class="cols">
-                <th class="c1">Particulars</th><th class="num">Amount (₹)</th><th class="num">Earning Amount (₹)</th>
-                <th class="gap"></th>
-                <th class="c1">Particulars</th><th class="num">Amount (₹)</th>
-            </tr>
-        </thead>
-        <tbody>
-            @for (int r = 0; r < edRows; r++)
-            {
-                <tr>
-                    @if (r < Model.Earnings.Count)
+    <div class="pv3-ed @(dense ? "dense" : "")">
+        <div class="pv3-tbl-wrap">
+            <table class="pv3-tbl">
+                <thead>
+                    <tr class="band"><th colspan="2">Earnings (Income)</th></tr>
+                    <tr class="cols"><th>Particulars</th><th class="num">Amount (₹)</th></tr>
+                </thead>
+                <tbody>
+                    @for (int r = 0; r < edRows; r++)
                     {
-                        var e = Model.Earnings[r];
-                        <td class="c1">@e.ComponentName</td><td class="num">@Amt(e.Amount)</td><td class="num">@Amt(e.Amount)</td>
+                        if (r < Model.Earnings.Count)
+                        {
+                            var e = Model.Earnings[r];
+                            <tr><td>@e.ComponentName</td><td class="num">@Amt(e.Amount)</td></tr>
+                        }
+                        else { <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr> }
                     }
-                    else { <td class="c1">&nbsp;</td><td class="num">&nbsp;</td><td class="num">&nbsp;</td> }
-                    <td class="gap"></td>
-                    @if (r < Model.Deductions.Count)
+                </tbody>
+                <tfoot><tr><td>Total Earnings (A)</td><td class="num">@Amt(Model.GrossEarnings)</td></tr></tfoot>
+            </table>
+        </div>
+        <div class="pv3-tbl-wrap">
+            <table class="pv3-tbl">
+                <thead>
+                    <tr class="band"><th colspan="2">Deductions</th></tr>
+                    <tr class="cols"><th>Particulars</th><th class="num">Amount (₹)</th></tr>
+                </thead>
+                <tbody>
+                    @for (int r = 0; r < edRows; r++)
                     {
-                        var d = Model.Deductions[r];
-                        <td class="c1">@d.ComponentName</td><td class="num">@Amt(d.Amount)</td>
+                        if (r < Model.Deductions.Count)
+                        {
+                            var d = Model.Deductions[r];
+                            <tr><td>@d.ComponentName</td><td class="num">@Amt(d.Amount)</td></tr>
+                        }
+                        else { <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr> }
                     }
-                    else { <td class="c1">&nbsp;</td><td class="num">&nbsp;</td> }
-                </tr>
-            }
-        </tbody>
-        <tfoot>
-            <tr class="tot">
-                <td class="earn c1 e1">Total Earnings (A)</td>
-                <td class="earn num">@Amt(Model.GrossEarnings)</td>
-                <td class="earn num e3">@Amt(Model.GrossEarnings)</td>
-                <td class="gap"></td>
-                <td class="ded c1">Total Deductions (B)</td>
-                <td class="ded num d2">@Amt(Model.TotalDeductions)</td>
-            </tr>
-        </tfoot>
-    </table>
+                </tbody>
+                <tfoot><tr><td>Total Deductions (B)</td><td class="num">@Amt(Model.TotalDeductions)</td></tr></tfoot>
+            </table>
+        </div>
+    </div>
 
     <div class="pv3-net">
         <div>
-            <div class="l">NET SALARY (A - B)</div>
+            <div class="l">Net Salary (A - B)</div>
             <div class="w">(@Model.NetSalaryInWords)</div>
         </div>
-        <div class="r">@Html.Raw(Ico("bag", 40, "#f5b301")) @Money(Model.NetSalary)</div>
-    </div>
-
-    <div class="pv3-sum">
-        <div class="pv3-sc g"><span class="ic">@Html.Raw(Ico("coins", 26, "#1c9a5a"))</span><div><div class="t">Gross Earnings</div><div class="n">@Money(Model.GrossEarnings)</div></div></div>
-        <div class="pv3-sc r"><span class="ic" style="background:#d11f46">@Html.Raw(Ico("percent", 26, "#fff"))</span><div><div class="t">Total Deductions</div><div class="n">@Money(Model.TotalDeductions)</div></div></div>
-        <div class="pv3-sc b"><span class="ic" style="background:#1c5bb8">@Html.Raw(Ico("wallet", 26, "#fff"))</span><div><div class="t">Net Payable</div><div class="n">@Money(Model.NetSalary)</div></div></div>
-        <div class="pv3-sc p"><span class="ic" style="background:#a98ae0">@Html.Raw(Ico("doc", 26, "#fff"))</span><div><div class="t">Take Home (In Words)</div><div class="words">@Model.NetSalaryInWords</div></div></div>
-    </div>
-
-    <div class="pv3-att">
-        <div class="pv3-att-head">@Html.Raw(Ico("calendar", 18, "#16233a")) Attendance Summary</div>
-        <div class="pv3-att-grid">
-            <div class="pv3-ac c1"><div class="n">@Days(Model.AttendanceSummary.TotalDays)</div><div class="t">Total Days</div></div>
-            <div class="pv3-ac c2"><div class="n">@Days(Model.AttendanceSummary.PresentDays)</div><div class="t">Present Days</div></div>
-            <div class="pv3-ac c3"><div class="n">@Days(Model.AttendanceSummary.AbsentDays)</div><div class="t">Absent Days</div></div>
-            <div class="pv3-ac c4"><div class="n">@Days(Model.AttendanceSummary.PayableDays)</div><div class="t">Payable Days</div></div>
-            <div class="pv3-ac c5"><div class="n">@Days(Model.AttendanceSummary.PaidLeaveDays)</div><div class="t">Paid Leave</div></div>
-            <div class="pv3-ac c6"><div class="n">@Days(Model.AttendanceSummary.UnpaidLeaveDays)</div><div class="t">Unpaid Leave</div></div>
-            <div class="pv3-ac c7"><div class="n">@Days(Model.AttendanceSummary.WeekOffDays)</div><div class="t">Week Off</div></div>
-            <div class="pv3-ac c8"><div class="n">@Days(Model.AttendanceSummary.HolidayDays)</div><div class="t">Holiday</div></div>
-        </div>
+        <div class="r">@Money(Model.NetSalary)</div>
     </div>
 
     <div class="pv3-rem">
         <div class="l">
-            <h4>@Html.Raw(Ico("doc", 18, "#16233a")) Remarks</h4>
+            <h4>Remarks:</h4>
             <ul>@foreach (var rm in remarks) { <li>@rm</li> }</ul>
         </div>
         <div class="pv3-sign">
@@ -269,30 +229,21 @@
         </div>
     </div>
 
-    <div class="pv3-foot"><span>Generated On : @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</span><span>Page 1 of 2</span></div>
-</div>
-
-<!-- ======================= PAGE 2 ======================= -->
-<div class="pv3-page">
-    <div class="pv3-verify">
+    <div class="pv3-verify pv3-verify-sm">
         <div class="pv3-v-left">
             <div class="pv3-qr">
                 @if (!string.IsNullOrEmpty(Model.VerificationQrCodeDataUri)) { <img src="@Model.VerificationQrCodeDataUri" alt="Scan to verify" /> }
                 else { <span>QR unavailable</span> }
             </div>
             <div style="min-width:0">
-                <div class="pv3-v-title">@Html.Raw(Ico("shield", 20, "#0f2f66")) Scan to Verify Payslip</div>
+                <div class="pv3-v-title">Scan to Verify Payslip</div>
                 <div class="pv3-v-sub">Use the QR code or visit the link below to verify the authenticity of this payslip.</div>
-                <div class="pv3-v-url">@Html.Raw(Ico("link", 14, "#55657d"))<span>@(string.IsNullOrEmpty(Model.VerificationUrl) ? "Verification link unavailable." : Model.VerificationUrl)</span></div>
+                <div class="pv3-v-url">@Html.Raw(Ico("link", 14, "#5b6676"))<span>@(string.IsNullOrEmpty(Model.VerificationUrl) ? "Verification link unavailable." : Model.VerificationUrl)</span></div>
             </div>
         </div>
-        <div class="pv3-v-right">
-            @if (!string.IsNullOrEmpty(Model.SignatoryImageUrl)) { <img src="@Model.SignatoryImageUrl" alt="Signature" crossorigin="anonymous" /> }
-            <div class="a">Authorised Signatory</div>
-            <div class="c">@signCompany</div>
-        </div>
     </div>
-    <div class="pv3-foot"><b>@companyName</b><span>Page 2 of 2</span></div>
+
+    <div class="pv3-foot"><span>Generated On : @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</span><span>@companyName</span></div>
 </div>
 
 </div>
@@ -340,7 +291,7 @@
             fit();
         })();
 
-        // Direct PDF download (no print dialog): Payslip_EmpCode_Month_Year.pdf, 2 x A4 portrait.
+        // Direct PDF download (no print dialog): Payslip_EmpCode_Month_Year.pdf, 1 x A4 portrait.
         $(function () {
             var $btn = $('#btnDownloadPdf');
             $btn.on('click', function () {
@@ -371,7 +322,7 @@
                     pagebreak: { mode: [] }             // pages are already exactly A4 tall
                 }).from(el).toPdf().get('pdf').then(function (pdf) {
                     var n = pdf.internal.getNumberOfPages();   // drop any rounding-induced extra blank page
-                    while (n > 2) { pdf.deletePage(n); n--; }
+                    while (n > 1) { pdf.deletePage(n); n--; }
                 }).save().catch(function () {
                     swal({ title: 'Download failed', text: 'The PDF could not be generated. Please try again.', type: 'error' });
                 }).then(restore);

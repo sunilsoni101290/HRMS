@@ -1,0 +1,27 @@
+/* PROSAEC Total HRMS - global Searchable Dropdown skin (Select2 4.x, Limitless/Bootstrap theme). Consistent in every module. */
+.select2-container { width: 100% !important; }
+.select2-container .select2-selection--single { height: 38px; border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; outline: 0; }
+.select2-container .select2-selection--single .select2-selection__rendered { line-height: 36px; padding-left: 12px; padding-right: 44px; color: #344054; }
+.select2-container .select2-selection--single .select2-selection__placeholder { color: #98a2b3; }
+.select2-container .select2-selection--single .select2-selection__arrow { height: 36px; right: 6px; }
+.select2-container .select2-selection--single .select2-selection__clear { margin-right: 22px; font-size: 18px; color: #98a2b3; line-height: 36px; }
+.select2-container .select2-selection--single .select2-selection__clear:hover { color: #d92d20; }
+.select2-container--focus .select2-selection--single, .select2-container--open .select2-selection--single { border-color: #2b6fd9; box-shadow: 0 0 0 3px rgba(43,111,217,.15); }
+.select2-container--disabled .select2-selection--single { background: #f2f4f7; cursor: not-allowed; }
+.select2-dropdown { border: 1px solid #d0d5dd; border-radius: 6px; box-shadow: 0 8px 24px rgba(16,24,40,.14); z-index: 20000; }
+.select2-search--dropdown { padding: 8px; position: relative; }
+.select2-search--dropdown .select2-search__field { height: 34px; border: 1px solid #d0d5dd; border-radius: 6px; padding: 0 10px 0 30px; outline: 0;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2398a2b3' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") no-repeat 9px center; }
+.select2-search--dropdown .select2-search__field:focus { border-color: #2b6fd9; }
+.select2-results__options { max-height: 280px; }
+.select2-results__option { padding: 7px 12px; }
+.select2-results__option--highlighted[aria-selected], .select2-results__option--highlighted { background: #eaf2ff !important; color: #101828 !important; }
+.select2-results__option[aria-selected=true] { background: #f2f4f7; }
+.select2-results__message { color: #667085; padding: 10px 12px; }
+.sd-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.sd-code { font-weight: 700; color: #1d4fb8; min-width: 56px; }
+.sd-name { color: #101828; }
+.sd-desc { flex-basis: 100%; font-size: 11.5px; color: #667085; padding-left: 66px; margin-top: -2px; }
+.has-error .select2-selection--single, .select2-container.sd-invalid .select2-selection--single { border-color: #d92d20; }
+.input-group .select2-container { flex: 1 1 auto; }
+@media (max-width: 576px) { .sd-desc { padding-left: 0; } .select2-dropdown { max-width: 92vw; } }

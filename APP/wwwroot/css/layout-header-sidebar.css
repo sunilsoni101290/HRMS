@@ -1,0 +1,134 @@
+/* =====================================================================
+   PROSAEC Total HRMS - compact header + modern sidebar (shared layout)
+   Loaded last in _LayoutMain.cshtml so it refines (never replaces) the
+   existing navbar / sidebar markup, menu data, search, notification bell,
+   favourites and flyout logic. Bootstrap 3 / Limitless theme is kept.
+   ===================================================================== */
+:root{
+  --hx-navy:#0f2150;--hx-navy-2:#132a63;--hx-sidebar:#10224f;--hx-blue:#1f62d6;--hx-blue-soft:rgba(31,98,214,.28);
+  --hx-text:#cfd8e6;--hx-muted:#8fa0c2;--hx-header-h:68px;--hx-sidebar-w:260px;
+}
+
+/* ---------------- HEADER: one compact sticky bar ---------------- */
+body .navbar.navbar-inverse.navbar-enterprise{
+  position:sticky;top:0;z-index:1040;margin:0;border:0;border-radius:0;
+  min-height:var(--hx-header-h);background:linear-gradient(90deg,var(--hx-navy),var(--hx-navy-2));
+  box-shadow:0 2px 8px rgba(5,12,32,.35);
+}
+body .navbar-enterprise .navbar-header{display:flex;align-items:center;float:none;margin:0!important;min-height:var(--hx-header-h)}
+body .navbar-enterprise .navbar-brand{display:flex;align-items:center;height:var(--hx-header-h);padding:0 6px 0 16px;float:none;margin:0!important}
+body .navbar-enterprise .brand-logo-panel{padding:5px 12px}
+body .navbar-enterprise .brand-logo-panel img{height:34px!important}
+body .navbar-enterprise .brand-divider{margin:0 4px 0 16px}
+.hx-hamburger{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:10px;border-radius:8px;
+  color:var(--hx-text)!important;cursor:pointer;transition:background .15s}
+.hx-hamburger:hover{background:rgba(255,255,255,.1);color:#fff!important}
+.hx-hamburger i{font-size:20px;line-height:1}
+
+@media (min-width:768px){
+  body .navbar-enterprise{display:flex;align-items:center;flex-wrap:nowrap;height:var(--hx-header-h)}
+  body .navbar-enterprise .navbar-collapse{display:flex!important;flex:1 1 auto;align-items:center;height:var(--hx-header-h)!important;
+    padding:0 12px 0 8px;border:0;box-shadow:none;width:auto;overflow:visible!important}
+  body .navbar-enterprise .navbar-menu-search{flex:1 1 auto;max-width:560px;margin:0 auto 0 8px;padding:0}
+  body .navbar-enterprise .navbar-menu-search .search-input-wrap{width:100%}
+  body .navbar-enterprise .navbar-menu-search input.menu-search-input{width:100%;max-width:none;height:42px;border-radius:10px;font-size:13.5px}
+  body .navbar-enterprise .navbar-menu-search input.menu-search-input:focus{width:100%}
+  body .navbar-enterprise .menu-search-results{top:50px;width:100%;min-width:320px}
+  body .navbar-enterprise .navbar-right{float:none!important;margin:0 0 0 auto}
+  body .navbar-enterprise .navbar-nav{display:flex;align-items:center;float:none;margin:0}
+  body .navbar-enterprise .navbar-nav>li{float:none}
+  body .navbar-enterprise .navbar-nav>li>a{display:flex;align-items:center;height:var(--hx-header-h);padding:0 12px;line-height:1}
+}
+body .navbar-enterprise .dropdown-user>.dropdown-toggle{padding:0 12px!important;gap:10px}
+body .navbar-enterprise .dropdown-user .user-avatar-circle{width:38px;height:38px;margin-right:0;font-size:15px}
+body .navbar-enterprise .dropdown-user .user-meta{font-size:13.5px;font-weight:600;max-width:190px}
+body .navbar-enterprise .dropdown-user .user-meta small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+body .navbar-enterprise .dropdown-menu{z-index:1060}
+body .navbar-enterprise .dropdown-notification>a>i{font-size:20px}
+body .navbar-enterprise .dropdown-notification .badge{top:-12px!important;left:-8px!important;font-size:10px}
+
+/* ---------------- PAGE HEADER: remove the blank strip under the navbar ---------------- */
+body .page-header-default{margin:0;padding:0;min-height:0}
+body .page-header-default .page-header-content{display:flex;align-items:center;padding:14px 24px 2px;min-height:0}
+body .page-header-default .page-header-content .page-title{padding:0;margin:0}
+body .page-header-default .page-header-content .page-title h4{margin:0;font-size:20px;font-weight:700;color:#0f2150}
+body .page-header-default .page-header-content .page-title h4 i{margin-right:8px;color:var(--hx-blue);font-size:18px}
+body .page-header-default .page-header-content .heading-elements{display:none!important}  /* held only the SweetAlert script - no visible markup */
+body .page-header-default .breadcrumb-line{padding:2px 24px 6px;min-height:0;margin:0}
+body .page-header-default .breadcrumb-line .breadcrumb{padding:0;margin:0;font-size:12.5px}
+body .content{padding-top:8px}
+
+/* ---------------- SIDEBAR ---------------- */
+@media (min-width:769px){
+  body:not(.sidebar-xs) .sidebar-main{width:var(--hx-sidebar-w)}
+  /* independent vertical scrolling: the rail sticks under the header and scrolls on its own */
+  body .sidebar-main .sidebar-content{position:sticky;top:var(--hx-header-h);max-height:calc(100vh - var(--hx-header-h));
+    overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+  body .sidebar-main .sidebar-content::-webkit-scrollbar{width:6px}
+  body .sidebar-main .sidebar-content::-webkit-scrollbar-thumb{background:rgba(255,255,255,.2);border-radius:6px}
+}
+body .sidebar-main .sidebar-content{background:var(--hx-sidebar)}
+body .sidebar-main .navigation-main{padding:10px 0 24px}
+
+/* expanded mode */
+body:not(.sidebar-xs) .navigation-main>li{margin:2px 10px}
+body:not(.sidebar-xs) .navigation-main>li>a{height:46px;display:flex;align-items:center;padding:0 12px;border-left:0;border-radius:10px;
+  color:var(--hx-text);font-size:13.5px;font-weight:500;transition:background .15s,color .15s}
+body:not(.sidebar-xs) .navigation-main>li>a>i:first-child{margin-right:14px;font-size:18px;min-width:20px;opacity:.95}
+body:not(.sidebar-xs) .navigation-main>li>a .nav-label{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body .navigation-main>li>a:hover{background:rgba(255,255,255,.08);color:#fff;border-left-color:transparent}
+/* active: leaf = solid blue pill, group = soft highlight (its child carries the strong state) */
+body .navigation-main>li.active:not(.has-children)>a,
+body .navigation-main>li.active:not(.has-children)>a:hover{background:var(--hx-blue);color:#fff;box-shadow:0 4px 12px rgba(31,98,214,.35)}
+body .navigation-main>li.has-children.active>a,
+body .navigation-main>li.has-children.active>a:hover{background:rgba(255,255,255,.1);color:#fff}
+/* expand / collapse indicator */
+body:not(.sidebar-xs) .navigation-main>li.has-children>a:after{content:"\f282";font-family:"bootstrap-icons";float:none;margin:0 0 0 auto;
+  font-size:12px;opacity:.7;transition:transform .2s ease}
+body:not(.sidebar-xs) .navigation-main>li.has-children.active>a:after{transform:rotate(180deg)}
+body .navigation-header{padding:16px 22px 6px}
+
+/* nested items */
+body:not(.sidebar-xs) .navigation-main li>ul{margin:4px 0 6px;padding:6px;border-radius:10px;background:rgba(0,0,0,.2)}
+body:not(.sidebar-xs) .navigation-main li>ul>li>a{display:flex;align-items:center;height:40px;padding:0 12px 0 14px;border-left:0;border-radius:8px;
+  color:#b4c0d4;font-size:13px}
+body:not(.sidebar-xs) .navigation-main li>ul>li>a>i:first-child{margin-right:10px;font-size:15px;min-width:16px;opacity:.85}
+body:not(.sidebar-xs) .navigation-main li>ul>li>a .nav-label{flex:1 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body .navigation-main li>ul>li>a:hover{background:rgba(255,255,255,.07);color:#fff}
+body .navigation-main li>ul>li.active>a,
+body .navigation-main li>ul>li.active>a:hover{background:var(--hx-blue-soft);color:#fff;font-weight:600;border-left-color:transparent}
+body:not(.sidebar-xs) .navigation-main li>ul ul{margin-left:12px}
+
+/* collapsed mode keeps the existing rail + tooltip/flyout behaviour (sidebar-flyout.css); just keep the active state visible */
+body.sidebar-xs .navigation-main>li.active>a{box-shadow:inset 3px 0 0 var(--hx-blue)}
+
+/* ---------------- MOBILE: off-canvas drawer ---------------- */
+@media (max-width:768px){
+  body .navbar-enterprise{height:auto;min-height:56px}
+  body .navbar-enterprise .navbar-header{min-height:56px}
+  body .navbar-enterprise .navbar-brand{height:56px}
+  body .navbar-enterprise .brand-title{display:none}
+  body .navbar-enterprise .navbar-collapse{background:var(--hx-navy)}
+  body .navbar-enterprise .navbar-menu-search{padding:10px 14px}
+  body .navbar-enterprise .navbar-menu-search input.menu-search-input{width:100%;max-width:none;height:40px}
+  body .navbar-enterprise .navbar-menu-search .search-input-wrap{width:100%}
+  body .navbar-enterprise .menu-search-results{width:100%;left:0;top:48px}
+  body .navbar-enterprise .dropdown-menu{position:absolute;right:0;left:auto;max-width:calc(100vw - 16px)}
+  body .page-header-default .page-header-content{padding:10px 14px 2px}
+  body .page-header-default .breadcrumb-line{padding:2px 14px 6px}
+  body .navbar-enterprise .navbar-header .navbar-nav{display:flex;align-items:center;margin:0 4px 0 auto;float:none}
+  body .navbar-enterprise .navbar-header .navbar-nav>li>a{padding:0 12px;display:flex;align-items:center;height:56px}
+  body .navbar-enterprise,body .page-container{max-width:100%}
+}
+
+/* header avatar: employee photo, or the default user icon when there is none */
+body .navbar-enterprise .dropdown-user .user-avatar-circle{overflow:hidden;background:linear-gradient(135deg,#4e9cff,#2b6fd9)}
+body .navbar-enterprise .dropdown-user .user-avatar-circle .user-avatar-img{width:100%;height:100%;object-fit:cover;display:block}
+body .navbar-enterprise .dropdown-user .user-avatar-circle>i{font-size:20px;line-height:1;color:#fff}
+
+/* avatar photo must fill the whole circle - no ring / gap (overrides theme img rules such as max-height / margin / padding) */
+body .navbar-enterprise .dropdown-user .user-avatar-circle{position:relative;padding:0!important;border:0!important;line-height:0;
+  width:40px;height:40px;border-radius:50%;flex:0 0 40px}
+body .navbar-enterprise .dropdown-user .user-avatar-circle img.user-avatar-img{position:absolute;top:0;left:0;right:0;bottom:0;
+  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:50%!important;object-fit:cover;object-position:center top;display:block}

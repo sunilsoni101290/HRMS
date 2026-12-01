@@ -55,6 +55,7 @@ namespace Application.Services.Attendances
     {
         private readonly ApplicationDbContext _db;
         private readonly IEsslAttendanceDataSource _esslDataSource;
+        private readonly IAttenInfoDataSource _attenInfoDataSource;   // the ONLY punch source (dbo.AttenInfo)
         private readonly IAttendanceProcessorService _attendanceProcessor;
         private readonly IErrorLogService _errorLogService;
         private readonly IConfiguration _configuration;
@@ -88,6 +89,7 @@ namespace Application.Services.Attendances
         public EsslAttendanceSyncService(
             ApplicationDbContext db,
             IEsslAttendanceDataSource esslDataSource,
+            IAttenInfoDataSource attenInfoDataSource,
             IAttendanceProcessorService attendanceProcessor,
             IErrorLogService errorLogService,
             IConfiguration configuration,
@@ -97,6 +99,7 @@ namespace Application.Services.Attendances
         {
             _db = db;
             _esslDataSource = esslDataSource;
+            _attenInfoDataSource = attenInfoDataSource;
             _attendanceProcessor = attendanceProcessor;
             _errorLogService = errorLogService;
             _configuration = configuration;
@@ -188,26 +191,38 @@ namespace Application.Services.Attendances
                 DateTime fromDateInclusive;
                 DateTime toDateExclusive;
 
+                // AttenInfo sync: incremental runs resume from the srno
+                // watermark (srno is the table's monotonic record number);
+                // a manual/historical run reads an explicit LogDateTime
+                // window and never moves the automatic watermark.
+                int afterSrno = 0;
+                DateTime? windowFrom = null;
+                DateTime? windowTo = null;
+                bool advanceWatermark = !isManualWindow;
+
                 if (isManualWindow)
                 {
-                    // Manual/historical mode - the admin's explicit window
-                    // (requirement #13/#14). ToDate is treated as inclusive of
-                    // that whole calendar day.
+                    // ToDate is treated as inclusive of that whole calendar day.
                     fromDateInclusive = (request.FromDate ?? DateTime.Today).Date;
                     toDateExclusive = (request.ToDate ?? DateTime.Today).Date.AddDays(1);
+                    windowFrom = fromDateInclusive;
+                    windowTo = toDateExclusive;
                 }
                 else
                 {
-                    // Automatic incremental mode - resume from the last
-                    // watermark MINUS an overlap window, never a bare "> last
-                    // id" (requirement #8). First-ever run falls back to a
-                    // 1-day lookback so it doesn't try to import the device's
-                    // entire history unattended.
-                    var overlapMinutes = _configuration.GetValue<int?>("EsslDatabase:OverlapMinutes") ?? DefaultOverlapMinutes;
+                    // A watermark written by the old DeviceLogs engine lives in
+                    // a different id space - only trust it if it was written
+                    // for AttenInfo; otherwise this is the first AttenInfo
+                    // import and starts from srno 0 (duplicates are skipped by
+                    // the dedupe checks below, so re-reading is always safe).
+                    bool watermarkIsAttenInfo = string.Equals(
+                        state.LastProcessedSourceTable, AttenInfoDataSource.SourceName, StringComparison.OrdinalIgnoreCase);
 
-                    fromDateInclusive = (state.LastProcessedLogDate ?? DateTime.Now.AddDays(-1))
-                        .AddMinutes(-overlapMinutes);
+                    afterSrno = watermarkIsAttenInfo ? (state.LastProcessedDeviceLogId ?? 0) : 0;
 
+                    fromDateInclusive = watermarkIsAttenInfo && state.LastProcessedLogDate.HasValue
+                        ? state.LastProcessedLogDate.Value
+                        : new DateTime(2000, 1, 1);
                     toDateExclusive = DateTime.Now.AddMinutes(1);
                 }
 
@@ -267,29 +282,19 @@ namespace Application.Services.Attendances
                 // punch-pairing logic" when direction isn't reliably stored).
                 var lastPunchTypeByEmployeeDay = new Dictionary<(string Code, DateTime Day), PunchType>();
 
-                // Requirement #3/#4 - discover which physical tables
-                // (DeviceLogs plus any DeviceLogs_M_YYYY monthly partitions
-                // whose calendar month overlaps this run's window) actually
-                // exist right now, ONCE per run - not once per batch. An
-                // empty result is not an error (e.g. a historical import for
-                // a month that was never partitioned, or eSSL temporarily
-                // unreachable) - the run simply finds zero records and
-                // completes normally, exactly like an empty DeviceLogs table
-                // would today.
-                var sourceTables = await _esslDataSource.DiscoverDeviceLogTablesAsync(
-                    tenantId, fromDateInclusive, toDateExclusive, ct);
+                // AttenInfo is the one and only punch source - there is no table discovery.
+                var sourceTables = new List<string> { AttenInfoDataSource.SourceName };
 
                 result.TablesScanned = sourceTables;
 
-                _logger.LogInformation(
-                    "eSSL sync: table discovery for tenant {TenantId}, window {FromDate:yyyy-MM-dd HH:mm} to {ToDate:yyyy-MM-dd HH:mm} -> [{Tables}].",
-                    tenantId, fromDateInclusive, toDateExclusive,
-                    sourceTables.Count == 0 ? "(none found)" : string.Join(", ", sourceTables));
+                int cursorSrno = afterSrno;
+                int maxProcessedDeviceLogId = afterSrno;
+                DateTime? maxProcessedLogDate = isManualWindow ? state.LastProcessedLogDate : (afterSrno > 0 ? state.LastProcessedLogDate : null);
+                string? maxProcessedSourceTable = isManualWindow ? state.LastProcessedSourceTable : AttenInfoDataSource.SourceName;
 
-                EsslDeviceLogCursor? cursor = null;
-                int maxProcessedDeviceLogId = state.LastProcessedDeviceLogId ?? 0;
-                DateTime? maxProcessedLogDate = state.LastProcessedLogDate;
-                string? maxProcessedSourceTable = state.LastProcessedSourceTable;
+                // Lowest srno that failed in this run: the watermark never moves to or past it,
+                // so a failed punch is fetched again (retried) on the next run.
+                int firstFailedSrno = int.MaxValue;
 
                 // Advances the watermark for one successfully-inserted raw
                 // punch - same "furthest point we can safely resume from"
@@ -300,12 +305,19 @@ namespace Application.Services.Attendances
                 // row fallback).
                 void AdvanceWatermark(EsslDeviceLogRaw raw)
                 {
-                    if (maxProcessedLogDate == null || raw.LogDate >= maxProcessedLogDate)
+                    // Manual/historical runs never move the automatic watermark; a row at/after a
+                    // failed srno must not move it either (it has to be retried next run).
+                    if (!advanceWatermark || raw.DeviceLogId >= firstFailedSrno)
+                        return;
+
+                    if (raw.DeviceLogId > maxProcessedDeviceLogId)
                     {
-                        maxProcessedLogDate = raw.LogDate;
                         maxProcessedDeviceLogId = raw.DeviceLogId;
                         maxProcessedSourceTable = raw.SourceTable;
                     }
+
+                    if (maxProcessedLogDate == null || raw.LogDate > maxProcessedLogDate)
+                        maxProcessedLogDate = raw.LogDate;
                 }
 
                 int batchNumber = 0;
@@ -317,8 +329,8 @@ namespace Application.Services.Attendances
                     batchNumber++;
                     var batchStopwatch = System.Diagnostics.Stopwatch.StartNew();
 
-                    var batch = await _esslDataSource.GetDeviceLogsAsync(
-                        tenantId, sourceTables, fromDateInclusive, toDateExclusive, cursor, batchSize, ct);
+                    var batch = await _attenInfoDataSource.GetPunchesAsync(
+                        tenantId, cursorSrno, windowFrom, windowTo, batchSize, ct);
 
                         if (batch.Count == 0)
                         break;
@@ -354,6 +366,28 @@ namespace Application.Services.Attendances
                             .ToListAsync(ct))
                         .ToHashSet();
 
+                    // Cross-source / same-punch duplicate protection: AttenInfo has no
+                    // device column, so the same physical punch is identified by
+                    // (EmployeeCode, PunchTime) - this also covers punches already imported
+                    // earlier (e.g. by the previous DeviceLogs-based sync) and the repeated
+                    // srno rows AttenInfo can hold for one punch.
+                    var batchCodes = batch.Select(b => b.UserId).Distinct().ToList();
+                    var batchMin = batch.Min(b => b.LogDate);
+                    var batchMax = batch.Max(b => b.LogDate);
+
+                    var existingPunches = (await _db.BiometricAttendanceLogs
+                            .AsNoTracking()
+                            .Where(x => x.TenantId == tenantId
+                                        && batchCodes.Contains(x.EmployeeCode)
+                                        && x.PunchTime >= batchMin && x.PunchTime <= batchMax)
+                            .Select(x => new { x.EmployeeCode, x.PunchTime })
+                            .ToListAsync(ct))
+                        .Select(x => (x.EmployeeCode, x.PunchTime))
+                        .ToHashSet();
+
+                    var seenInBatch = new HashSet<(string Code, DateTime Time)>();
+                    var duplicateRaws = new List<EsslDeviceLogRaw>();
+
                     // Perf fix: this used to call _db.SaveChangesAsync()
                     // once PER ROW here - for a 10,000+/100,000+ record
                     // historical sync that is one SQL round-trip per punch,
@@ -371,8 +405,11 @@ namespace Application.Services.Attendances
                         {
                             var transactionId = BuildDeviceTransactionId(raw);
 
-                            if (alreadyImported.Contains(transactionId))
+                            if (alreadyImported.Contains(transactionId)
+                                || existingPunches.Contains((raw.UserId, raw.LogDate))
+                                || !seenInBatch.Add((raw.UserId, raw.LogDate)))
                             {
+                                duplicateRaws.Add(raw);   // confirmed already present - watermark may pass it
                                 result.RecordsSkipped++;
                                 result.DuplicateCount++;
                                 syncLog.RecordsSkipped++;
@@ -414,7 +451,7 @@ namespace Application.Services.Attendances
                                 EmployeeCode = raw.UserId,
                                 PunchTime = raw.LogDate,
                                 PunchType = punchType,
-                                DeviceId = $"ESSL-{raw.DeviceId}",
+                                DeviceId = raw.DeviceId > 0 ? $"ESSL-{raw.DeviceId}" : "ESSL-ATTENINFO",
                                 DeviceTransactionId = transactionId,
                                 VerifyMode = null,
                                 IsDuplicate = false,
@@ -433,6 +470,7 @@ namespace Application.Services.Attendances
                             // the DB) - requirement #22 still applies: it
                             // must never stop the rest of the batch.
                             result.ErrorCount++;
+                                firstFailedSrno = Math.Min(firstFailedSrno, raw.DeviceLogId);
                             syncLog.RecordsFailed++;
 
                             _logger.LogError(rowEx,
@@ -595,6 +633,7 @@ namespace Application.Services.Attendances
                                     result.DuplicateCount++;
                                     syncLog.RecordsSkipped++;
                                     syncLog.DuplicateCount++;
+                                    AdvanceWatermark(raw);   // confirmed already present
 
                                     _logger.LogInformation(dbEx,
                                         "eSSL sync: duplicate punch skipped via unique-index race (DeviceLogId {DeviceLogId}).",
@@ -607,6 +646,7 @@ namespace Application.Services.Attendances
                                     _db.ChangeTracker.Clear();
 
                                     result.ErrorCount++;
+                                firstFailedSrno = Math.Min(firstFailedSrno, raw.DeviceLogId);
                                     syncLog.RecordsFailed++;
 
                                     _logger.LogError(rowEx,
@@ -634,6 +674,9 @@ namespace Application.Services.Attendances
                     // client polling GetSettingsAsync mid-run sees these
                     // counters climb instead of staying at the previous
                     // run's final numbers until this one finishes.
+                    foreach (var dupRaw in duplicateRaws)
+                        AdvanceWatermark(dupRaw);
+
                     state.RecordsRead = result.RecordsFound;
                     state.RecordsImported = result.RecordsImported;
                     state.RecordsSkipped = result.RecordsSkipped;
@@ -667,13 +710,13 @@ namespace Application.Services.Attendances
                     // this batch regardless of outcome (success/duplicate/
                     // failure) - once a row has been seen (in any outcome),
                     // the next batch in THIS run must never fetch it again.
-                    // batch is already ordered ascending (LogDate,
-                    // SourceTable, DeviceLogId) by GetDeviceLogsAsync's
+                    // batch is already ordered ascending (srno
+                    // srno) by AttenInfoDataSource.GetPunchesAsync's
                     // contract, so its last row is always the furthest
                     // point reached this batch. Cross-run duplicate safety
                     // still comes from the DB unique index, not from this
                     // cursor.
-                    cursor = EsslDeviceLogCursor.FromRow(batch[batch.Count - 1]);
+                    cursorSrno = batch[batch.Count - 1].DeviceLogId;
 
                     if (batch.Count < batchSize)
                         break;
@@ -759,9 +802,12 @@ namespace Application.Services.Attendances
                         tenantId: tenantId);
                 }
 
-                state.LastProcessedDeviceLogId = maxProcessedDeviceLogId;
-                state.LastProcessedLogDate = maxProcessedLogDate;
-                state.LastProcessedSourceTable = maxProcessedSourceTable;
+                if (advanceWatermark)
+                {
+                    state.LastProcessedDeviceLogId = maxProcessedDeviceLogId;   // = last AttenInfo srno safely processed
+                    state.LastProcessedLogDate = maxProcessedLogDate;
+                    state.LastProcessedSourceTable = maxProcessedSourceTable;
+                }
                 state.RecordsRead = result.RecordsFound;
                 state.RecordsImported = result.RecordsImported;
                 state.RecordsSkipped = result.RecordsSkipped;
@@ -774,8 +820,8 @@ namespace Application.Services.Attendances
 
                 result.Success = true;
                 result.Message = sourceTables.Count == 0
-                    ? "Sync completed. No DeviceLogs tables were found for the requested window."
-                    : $"Sync completed. Found {result.RecordsFound}, imported {result.RecordsImported}, skipped {result.RecordsSkipped}, failed {result.ErrorCount}. Tables: {string.Join(", ", sourceTables)}.";
+                    ? "Sync completed. No AttenInfo source was configured."
+                    : $"Sync completed from AttenInfo. Found {result.RecordsFound}, imported {result.RecordsImported}, skipped {result.RecordsSkipped}, failed {result.ErrorCount}.";
 
                 // Phase 12 diagnostic: FINAL RESULT line - must always
                 // reconcile exactly: Source(Fetched) = AlreadyImported/Duplicate
@@ -785,10 +831,10 @@ namespace Application.Services.Attendances
                 // above this call, decides whether it becomes a real
                 // Attendance record). This is the line to check first
                 // against a manual reconciliation query like
-                // "SELECT COUNT(*) FROM DeviceLogs... WHERE LogDate BETWEEN
+                // "SELECT COUNT(*) FROM dbo.AttenInfo WHERE LogDateTime BETWEEN
                 // @From AND @To" - RecordsFound here MUST equal that count
                 // for the same window (if it doesn't, the gap is in
-                // DiscoverDeviceLogTablesAsync/GetDeviceLogsAsync's SQL, not
+                // AttenInfoDataSource's SQL, not
                 // in mapping/processing).
                 var reconciles = result.RecordsFound == (result.DuplicateCount + result.ErrorCount + result.RecordsImported);
                 _logger.LogInformation(
@@ -1404,33 +1450,11 @@ namespace Application.Services.Attendances
         // IDEMPOTENCY KEY (requirement #7/#23 - stable per-record source identity)
         // ==================================================================
 
-        /// <summary>
-        /// The bare "DeviceLogs" table keeps its ORIGINAL, unqualified format
-        /// ("ESSL-{DeviceLogId}") so already-imported production rows from
-        /// before monthly-table support was added keep matching on the next
-        /// run (backward compatible - never re-imported as if new). Any
-        /// DISCOVERED monthly table ("DeviceLogs_M_YYYY") - which never had
-        /// legacy rows under any format, since this integration could not
-        /// read from them before - gets a table-qualified format instead
-        /// ("ESSL-{SourceTable}-{DeviceLogId}"), which is required for
-        /// correctness: DeviceLogId is only unique WITHIN one physical table,
-        /// so two different monthly tables can genuinely contain the same
-        /// DeviceLogId for two different punches (see EsslDeviceLogRaw's
-        /// remarks) - the unqualified format alone would silently collapse
-        /// those into one BiometricAttendanceLog row via the unique index.
-        /// Max observed length is well under BiometricAttendanceLog.
-        /// DeviceTransactionId's 100-char limit ("ESSL-" + up to ~20 chars of
-        /// table name + "-" + up to 10 digits).
-        /// </summary>
+        /// <summary>Stable per-record idempotency key: source name + AttenInfo srno (e.g. "ESSL-AttenInfo-1427").</summary>
         internal static string BuildDeviceTransactionId(EsslDeviceLogRaw raw)
         {
-            // IsBaseTableName (not a bare "== BaseTableName" comparison) -
-            // an install whose real base table is spelled "Device_Logs"
-            // must still get the short/legacy id format here, exactly like
-            // "DeviceLogs" always has, since that IS its base table.
-            return EsslDeviceLogTableName.IsBaseTableName(raw.SourceTable)
-                ? $"ESSL-{raw.DeviceLogId}"
-                : $"ESSL-{raw.SourceTable}-{raw.DeviceLogId}";
+            // Stable per-record identity: source name + AttenInfo srno.
+            return $"ESSL-{raw.SourceTable}-{raw.DeviceLogId}";
         }
     }
 }

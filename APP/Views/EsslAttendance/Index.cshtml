@@ -77,8 +77,8 @@
                 <div class="flow-icon" style="color:#2b6fd9;"><i class="bi bi-server"></i></div>
                 <div class="flow-title">eTimeTrackLite DB</div>
                 <ul class="flow-list">
-                    <li>DeviceLogs_*_2026</li>
-                    <li>Multiple Device Logs</li>
+                    <li>dbo.AttenInfo</li>
+                    <li>srno / EmployeeCode / LogDateTime / Direction</li>
                     <li>Raw Punch Data</li>
                 </ul>
             </div>
@@ -470,7 +470,7 @@
                                             <td colspan="3" id="statLastProcessed">
                                                 @if (status.LastProcessedDeviceLogId.HasValue)
                                                 {
-                                                    @:DeviceLogId @status.LastProcessedDeviceLogId, @status.LastProcessedLogDate?.ToString("dd-MMM-yyyy hh:mm:ss tt")
+                                                    @:Last srno @status.LastProcessedDeviceLogId, @status.LastProcessedLogDate?.ToString("dd-MMM-yyyy hh:mm:ss tt")
                                                 }
                                                 else
                                                 {
@@ -934,7 +934,7 @@
                 $('#statLastCompleted').text(formatStatusDate(d.lastSyncCompletedAt));
 
                 if (d.lastProcessedDeviceLogId) {
-                    $('#statLastProcessed').text("DeviceLogId " + d.lastProcessedDeviceLogId + (d.lastProcessedLogDate ? (", " + formatStatusDate(d.lastProcessedLogDate)) : ""));
+                    $('#statLastProcessed').text("Last srno " + d.lastProcessedDeviceLogId + (d.lastProcessedLogDate ? (", " + formatStatusDate(d.lastProcessedLogDate)) : ""));
                 } else {
                     $('#statLastProcessed').text("—");
                 }

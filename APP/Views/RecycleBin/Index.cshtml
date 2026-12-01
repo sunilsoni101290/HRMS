@@ -1,0 +1,74 @@
+@using Newtonsoft.Json.Linq
+@model JObject
+@{
+    ViewData["Title"] = "Recycle Bin";
+    var entities = ViewBag.Entities as JArray ?? new JArray();
+    string? selected = ViewBag.Entity as string;
+}
+
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="icon-bin position-left"></i> Recycle Bin</h5>
+    </div>
+    <div class="panel-body">
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+        <p class="text-muted">
+            Deleted records are never removed from the database. Restoring brings a record back to its list;
+            a record cannot be restored while the record it belongs to (e.g. its department) is still deleted.
+        </p>
+
+        <form method="get" class="form-inline" style="margin-bottom:15px">
+            <label style="margin-right:8px">Record type</label>
+            <select name="entity" class="form-control" onchange="this.form.submit()">
+                <option value="">-- select --</option>
+                @foreach (var e in entities)
+                {
+                    var name = e.ToString();
+                    <option value="@name" selected="@(string.Equals(name, selected, StringComparison.OrdinalIgnoreCase))">@name</option>
+                }
+            </select>
+        </form>
+
+        @if (Model != null)
+        {
+            var items = Model["Items"] as JArray ?? new JArray();
+            var total = (int?)Model["Total"] ?? 0;
+            var pg = (int?)Model["Page"] ?? 1;
+            var size = (int?)Model["PageSize"] ?? 25;
+
+            <p><b>@total</b> deleted record(s)</p>
+            <div class="table-responsive">
+                <table class="table table-bordered">
+                    <thead><tr><th>Record</th><th>Deleted on (UTC)</th><th>Deleted by (user id)</th><th style="width:110px"></th></tr></thead>
+                    <tbody>
+                    @foreach (var it in items)
+                    {
+                        <tr>
+                            <td>@it["Display"]</td>
+                            <td>@(it["DeletedOn"]?.Type == JTokenType.Null ? "-" : ((DateTime)it["DeletedOn"]!).ToString("dd-MMM-yyyy HH:mm"))</td>
+                            <td>@it["DeletedBy"]</td>
+                            <td>
+                                <form asp-action="Restore" method="post" onsubmit="return confirm('Restore this record?');">
+                                    <input type="hidden" name="entity" value="@selected" />
+                                    <input type="hidden" name="id" value="@it["Id"]" />
+                                    <button type="submit" class="btn btn-xs bg-success">Restore</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                    @if (!items.Any()) { <tr><td colspan="4" class="text-center text-muted">Nothing deleted.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+            @if (total > size)
+            {
+                <div>
+                    @if (pg > 1) { <a class="btn btn-default btn-xs" asp-action="Index" asp-route-entity="@selected" asp-route-page="@(pg - 1)">Previous</a> }
+                    @if (pg * size < total) { <a class="btn btn-default btn-xs" asp-action="Index" asp-route-entity="@selected" asp-route-page="@(pg + 1)">Next</a> }
+                </div>
+            }
+        }
+    </div>
+</div>

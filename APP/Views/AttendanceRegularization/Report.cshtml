@@ -1,0 +1,180 @@
+@model RegularizationReportDto
+
+@{
+    ViewData["Title"] = "Regularization Reports";
+
+    var req = ViewBag.Request as RegularizationReportRequestDto ?? new RegularizationReportRequestDto();
+    string type = Model.ReportType ?? "employee";
+    bool isSummary = type is "manager" or "monthly";
+
+    var reportTypes = new (string Value, string Text)[]
+    {
+        ("employee", "Employee-wise"),
+        ("department", "Department-wise"),
+        ("pending", "Pending"),
+        ("approved", "Approved"),
+        ("rejected", "Rejected"),
+        ("history", "Attendance Correction History"),
+        ("manager", "Manager-wise Approvals"),
+        ("monthly", "Monthly Summary")
+    };
+
+    string exportUrl = Url.Action("ReportExport", "AttendanceRegularization", new
+    {
+        reportType = type,
+        fromDate = req.FromDate?.ToString("yyyy-MM-dd"),
+        toDate = req.ToDate?.ToString("yyyy-MM-dd"),
+        employeeId = req.EmployeeId,
+        departmentId = req.DepartmentId,
+        branchId = req.BranchId
+    })!;
+
+    string F(DateTime? d) => d?.ToString("dd-MMM-yy hh:mm tt") ?? "-";
+}
+
+<div class="panel panel-flat">
+
+    <div class="panel-heading">
+        <h5 class="panel-title">
+            <i class="icon-stats-bars2 position-left"></i>
+            @Model.Title
+        </h5>
+
+        <div class="heading-elements">
+            <a href="@exportUrl" class="btn btn-default"><i class="icon-file-excel"></i> Export Excel</a>
+            <button type="button" class="btn btn-default" onclick="window.print()"><i class="icon-printer"></i> Print / Save as PDF</button>
+            <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left13"></i> Back</a>
+        </div>
+    </div>
+
+    <div class="panel-body hidden-print">
+        <form method="get" asp-action="Report">
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label>Report</label>
+                        <select name="reportType" class="form-control">
+                            @foreach (var rt in reportTypes)
+                            {
+                                <option value="@rt.Value" selected="@(rt.Value == type)">@rt.Text</option>
+                            }
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label>From</label>
+                        <input type="date" name="fromDate" class="form-control" value="@req.FromDate?.ToString("yyyy-MM-dd")" />
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label>To</label>
+                        <input type="date" name="toDate" class="form-control" value="@req.ToDate?.ToString("yyyy-MM-dd")" />
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label>Employee</label>
+                        <select name="employeeId" asp-items="ViewBag.EmployeeList" class="form-control">
+                            <option value="">All</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-group">
+                        <label>Department</label>
+                        <select name="departmentId" asp-items="ViewBag.Departments" class="form-control">
+                            <option value="">All</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-1">
+                    <div class="form-group">
+                        <label>&nbsp;</label>
+                        <button type="submit" class="btn bg-primary btn-block">Run</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        @if (isSummary)
+        {
+            <table class="table table-bordered table-striped">
+                <thead>
+                    <tr>
+                        <th>@(type == "manager" ? "Approver" : "Month")</th>
+                        <th class="text-right">Total</th><th class="text-right">Pending</th><th class="text-right">Approved</th>
+                        <th class="text-right">Rejected</th><th class="text-right">Returned</th><th class="text-right">Cancelled</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model.Summary)
+                    {
+                        <tr>
+                            <td>@s.Group</td>
+                            <td class="text-right">@s.Total</td><td class="text-right">@s.Pending</td><td class="text-right">@s.Approved</td>
+                            <td class="text-right">@s.Rejected</td><td class="text-right">@s.Returned</td><td class="text-right">@s.Cancelled</td>
+                        </tr>
+                    }
+                    @if (Model.Summary.Count == 0)
+                    {
+                        <tr><td colspan="7" class="text-center text-muted">No data for the selected filters.</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+        else
+        {
+            <table class="table table-bordered table-striped">
+                <thead>
+                    <tr>
+                        <th>Request No.</th><th>Employee</th><th>Department</th><th>Date</th><th>Type</th>
+                        <th>Original In / Out</th>
+                        <th>@(type == "history" ? "Corrected In / Out" : "Requested In / Out")</th>
+                        <th>Status</th>
+                        @if (type == "history")
+                        {
+                            <th>Status Before → After</th>
+                            <th>Hours Before → After</th>
+                            <th>Payroll Adj.</th>
+                        }
+                        <th>By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td>@(r.RequestNumber ?? "-")</td>
+                            <td>@r.EmployeeName <small class="text-muted">@r.EmployeeCode</small></td>
+                            <td>@(r.DepartmentName ?? "-")</td>
+                            <td>@r.Date.ToString("dd-MMM-yyyy")</td>
+                            <td>@r.RegularizationType</td>
+                            <td>@F(r.OriginalFirstIn) / @F(r.OriginalLastOut)</td>
+                            <td>
+                                @if (type == "history") { <text>@F(r.ApprovedFirstIn) / @F(r.ApprovedLastOut)</text> }
+                                else { <text>@F(r.RequestedFirstIn) / @F(r.RequestedLastOut)</text> }
+                            </td>
+                            <td>@r.Status</td>
+                            @if (type == "history")
+                            {
+                                <td>@r.OriginalStatus → @r.CorrectedStatus</td>
+                                <td>@(r.OriginalWorkingHours?.ToString("0.##")) → @(r.CorrectedWorkingHours?.ToString("0.##"))</td>
+                                <td>@(r.PayrollAdjustmentRequired ? "Yes" : "")</td>
+                            }
+                            <td>@(r.ApprovedByName ?? "-")</td>
+                        </tr>
+                    }
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr><td colspan="12" class="text-center text-muted">No data for the selected filters.</td></tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+
+</div>

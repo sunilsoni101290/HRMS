@@ -1,0 +1,140 @@
+@using Application.DTOs.Overtime
+@model APP.Models.OvertimeIndexViewModel
+@{
+    ViewData["Title"] = "Overtime (OT) Apply Request";
+    var s = Model.List.Summary;
+    var w = Model.Week;
+    var p = Model.Policy;
+    string Pill(string status) => "ot-pill ot-pill-" + (status ?? "").ToLowerInvariant();
+    string Hrs(decimal v) => v.ToString("0.00");
+    var days = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+}
+<partial name="_OvertimeStyles" />
+
+<div class="ot-head">
+    <div class="ot-title">
+        <span class="ot-ico"><i class="bi bi-clock-history"></i></span>
+        <div>
+            <h1>Overtime (OT) Apply Request</h1>
+            <p>Apply for overtime work and get approval before performing OT.</p>
+        </div>
+    </div>
+    <a asp-action="Create" class="btn ot-apply"><i class="bi bi-plus-lg"></i> Apply for OT</a>
+</div>
+
+<div class="ot-cards">
+    <div class="ot-card blue"><span class="ot-card-ico"><i class="bi bi-calendar3"></i></span><div><div class="lbl">Total Requests</div><div class="val">@s.TotalRequests</div></div></div>
+    <div class="ot-card purple"><span class="ot-card-ico"><i class="bi bi-hourglass-split"></i></span><div><div class="lbl">Pending Approval</div><div class="val">@s.Pending</div></div></div>
+    <div class="ot-card green"><span class="ot-card-ico"><i class="bi bi-check-circle"></i></span><div><div class="lbl">Approved</div><div class="val">@s.Approved</div></div></div>
+    <div class="ot-card red"><span class="ot-card-ico"><i class="bi bi-x-circle"></i></span><div><div class="lbl">Rejected</div><div class="val">@s.Rejected</div></div></div>
+    <div class="ot-card amber"><span class="ot-card-ico"><i class="bi bi-clock"></i></span><div><div class="lbl">Total Approved Hours</div><div class="val">@Hrs(s.TotalApprovedHours) <small>hrs</small></div></div></div>
+</div>
+
+<div class="panel panel-flat">
+    <form method="get" class="ot-filter">
+        <input type="hidden" name="all" value="@Model.ShowAll.ToString().ToLower()" />
+        <div class="fg" style="flex:2 1 240px"><label>Search OT Request</label>
+            <input name="Search" value="@Model.Filter.Search" class="form-control" placeholder="Request No. / Employee / Reason..." /></div>
+        <div class="fg"><label>Department</label><select name="DepartmentId" asp-items="Model.Departments" class="form-control"><option value="">All Departments</option></select></div>
+        <div class="fg"><label>Status</label>
+            <select name="Status" class="form-control">
+                <option value="">All Status</option>
+                @foreach (var st in new[] { "Pending", "Approved", "Completed", "Rejected", "Cancelled" })
+                { <option value="@st" selected="@(string.Equals(Model.Filter.Status, st, StringComparison.OrdinalIgnoreCase))">@st</option> }
+            </select></div>
+        <div class="fg"><label>From</label><input type="date" name="FromDate" value="@Model.Filter.FromDate?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div class="fg"><label>To</label><input type="date" name="ToDate" value="@Model.Filter.ToDate?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        <div>
+            <button type="submit" class="btn bg-primary"><i class="bi bi-search"></i> Search</button>
+            <a asp-action="Index" asp-route-all="@Model.ShowAll" class="btn btn-default">Reset</a>
+        </div>
+    </form>
+    <div style="padding:0 20px 12px">
+        <a asp-action="Index" asp-route-all="false" class="btn btn-xs @(Model.ShowAll ? "btn-default" : "bg-primary")">My requests</a>
+        <a asp-action="Index" asp-route-all="true" class="btn btn-xs @(Model.ShowAll ? "bg-primary" : "btn-default")">@(Model.IsAdmin ? "All employees" : "My team")</a>
+        <a asp-action="PendingApprovals" class="btn btn-xs btn-default">Pending my approval</a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table ot-table" id="otTable">
+            <thead><tr>
+                <th>#</th><th>Request No.</th><th>OT Date</th><th>Employee</th><th>Department</th>
+                <th class="num">Requested Hours</th><th class="num">Approved Hours</th><th>Status</th><th class="text-center">Actions</th>
+            </tr></thead>
+            <tbody>
+            @{ var i = 0; }
+            @foreach (var r in Model.List.Items)
+            {
+                i++;
+                <tr>
+                    <td>@i</td>
+                    <td><a asp-action="Details" asp-route-id="@r.Id">@r.RequestNo</a></td>
+                    <td data-order="@r.OtDate.ToString("yyyyMMdd")">@r.OtDate.ToString("dd MMM yyyy")</td>
+                    <td>@r.EmployeeCode - @r.EmployeeName</td>
+                    <td>@(r.DepartmentName ?? "-")</td>
+                    <td class="num">@Hrs(r.RequestedHours)</td>
+                    <td class="num">@(r.ApprovedHours > 0 ? Hrs(r.ApprovedHours) : "-")</td>
+                    <td><span class="@Pill(r.StatusName)">@r.StatusName</span></td>
+                    <td class="text-center ot-act">
+                        <a asp-action="Details" asp-route-id="@r.Id" title="View"><i class="bi bi-eye"></i></a>
+                        @if (r.EmployeeId == Model.CurrentEmployeeId && (r.StatusName == "Pending" || r.StatusName == "Approved") && !r.IsFinalized)
+                        {
+                            <form asp-action="Cancel" asp-route-id="@r.Id" method="post" style="display:inline" onsubmit="return confirm('Cancel OT request @r.RequestNo?');">
+                                <button type="submit" class="danger" title="Cancel"><i class="bi bi-x-octagon"></i></button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (!Model.List.Items.Any())
+        { <div class="pt-empty"><i class="bi bi-inbox"></i>No OT requests found for the selected filters.</div> }
+    </div>
+</div>
+
+<div class="ot-bottom">
+    <div class="panel panel-flat"><div class="panel-body">
+        <div class="ot-week-head">
+            <h5 class="panel-title" style="margin:0"><i class="bi bi-calendar-week" style="color:#2867B2"></i> Weekly Working Hours (Current Week)</h5>
+            @if (w != null) { <span class="ot-range">@w.WeekStartDate.ToString("ddd, dd MMM yyyy") – @w.WeekEndDate.ToString("ddd, dd MMM yyyy")</span> }
+        </div>
+        @if (w != null)
+        {
+            <div class="ot-person">
+                <span class="ot-avatar">@((w.EmployeeName ?? "?").Substring(0, 1))</span>
+                <div style="flex:1"><strong>@w.EmployeeCode - @w.EmployeeName</strong><div class="ot-note">@w.DesignationName | @w.DepartmentName</div></div>
+                <a asp-controller="WeeklyWorkingHours" asp-action="Index" asp-route-employeeId="@w.EmployeeId" class="btn btn-default">View Details</a>
+            </div>
+            <div class="ot-mini">
+                <div class="b1"><div class="k">Scheduled Hours</div><div class="v">@Hrs(w.ScheduledWorkingHours) hrs</div></div>
+                <div class="b2"><div class="k">Actual Worked</div><div class="v">@Hrs(w.ActualWorkedHours) hrs</div></div>
+                <div class="b3"><div class="k">Weekly OT (Excess)</div><div class="v">@Hrs(w.WeeklyOtExcess) hrs</div></div>
+                <div class="b4"><div class="k">Approved OT</div><div class="v">@Hrs(w.ApprovedOt) hrs</div></div>
+            </div>
+        }
+        else { <div class="pt-empty">Weekly hours are not available for this login.</div> }
+    </div></div>
+
+    <div class="panel panel-flat"><div class="panel-body">
+        <h5 class="panel-title" style="margin:0 0 6px"><i class="bi bi-gear" style="color:#2867B2"></i> OT Policy (Company Configuration)</h5>
+        <ul class="ot-policy">
+            <li><span class="k">Weekly Standard Hours</span><span class="v">@p.WeeklyStandardHours.ToString("0.##") Hours</span></li>
+            <li><span class="k">Working Week</span><span class="v">@days[p.WeekStartDay] – @days[(p.WeekStartDay + 6) % 7]</span></li>
+            <li><span class="k">Daily OT Rule</span><span class="v">@p.DailyOtRule</span></li>
+            <li><span class="k">OT Approval</span><span class="v">@(p.RequirePreApproval ? "Mandatory Before Working OT" : "Not required")</span></li>
+            <li><span class="k">Break Handling</span><span class="v">@(p.ExcludeUnpaidBreaks ? "Unpaid Breaks Excluded" : "Breaks included")</span></li>
+        </ul>
+    </div></div>
+</div>
+
+@section Scripts {
+<script>
+    $(function () {
+        if ($.fn.DataTable && $('#otTable tbody tr').length) {
+            $('#otTable').DataTable({ pageLength: 10, lengthMenu: [5, 10, 25, 50], ordering: false, searching: false,
+                language: { info: 'Showing _START_ to _END_ of _TOTAL_ entries', lengthMenu: 'Rows per page _MENU_' } });
+        }
+    });
+</script>
+}

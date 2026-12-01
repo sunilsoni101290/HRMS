@@ -42,6 +42,32 @@ namespace Domain.Entities
 
         public string Reason { get; set; }
 
+        // Human-readable sequence (e.g. REG-202611-0001). Null on requests
+        // created before this column existed.
+        public string? RequestNumber { get; set; }
+
+        // Why the correction is needed. Null on pre-existing requests.
+        public RegularizationType? RegularizationType { get; set; }
+
+        // Shift that applied to the employee on Date when the request was
+        // raised (snapshot for the approver / reports).
+        public string? ShiftId { get; set; }
+
+        // Optional supporting document (relative path / file name).
+        public string? SupportingDocument { get; set; }
+
+        // What the final approver actually approved. Defaults to the
+        // requested time(s) but an approver may adjust them. These - not the
+        // requested values - are what gets written to Attendance.
+        public DateTime? ApprovedFirstIn { get; set; }
+        public DateTime? ApprovedLastOut { get; set; }
+
+        public string? FinalApprovalRemarks { get; set; }
+
+        // When the approved correction was written into Attendance. Null =
+        // not applied (pending / rejected / cancelled, or apply failed).
+        public DateTime? AppliedDate { get; set; }
+
         // Status
         public ApprovalStatus Status { get; set; }
 

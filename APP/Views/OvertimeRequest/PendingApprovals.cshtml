@@ -1,0 +1,38 @@
+@using Application.DTOs.Overtime
+@model IEnumerable<OvertimeRequestDto>
+@{ ViewData["Title"] = "OT Approval"; string Hrs(decimal v) => v.ToString("0.00"); }
+<partial name="_OvertimeStyles" />
+
+<div class="ot-head">
+    <div class="ot-title"><span class="ot-ico"><i class="bi bi-check2-square"></i></span>
+        <div><h1>OT Approval</h1><p>Review overtime requests before the work is performed.</p></div></div>
+    <a asp-action="Index" class="btn btn-default"><i class="bi bi-arrow-left"></i> OT Requests</a>
+</div>
+
+<div class="panel panel-flat">
+    <div class="table-responsive">
+        <table class="table ot-table">
+            <thead><tr><th>Request No.</th><th>OT Date</th><th>Employee</th><th>Department</th><th>Planned OT</th><th class="num">Hours</th><th>Reason</th><th class="text-center">Actions</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td><a asp-action="Details" asp-route-id="@r.Id">@r.RequestNo</a></td>
+                    <td>@r.OtDate.ToString("dd MMM yyyy") <span class="ot-note">@r.DayTypeName</span></td>
+                    <td>@r.EmployeeCode - @r.EmployeeName</td>
+                    <td>@(r.DepartmentName ?? "-")</td>
+                    <td>@r.PlannedStart.ToString(@"hh\:mm") – @r.PlannedEnd.ToString(@"hh\:mm")</td>
+                    <td class="num">@Hrs(r.RequestedHours)</td>
+                    <td><span class="ot-note">@(r.Reason.Length > 60 ? r.Reason.Substring(0, 60) + "…" : r.Reason)</span></td>
+                    <td class="text-center">
+                        <button type="button" class="btn btn-xs bg-success btn-ot-approve" data-id="@r.Id" data-no="@r.RequestNo" data-hours="@r.RequestedHours.ToString("0.##")">Approve</button>
+                        <button type="button" class="btn btn-xs bg-danger btn-ot-reject" data-id="@r.Id" data-no="@r.RequestNo">Reject</button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        @if (!Model.Any()) { <div class="pt-empty"><i class="bi bi-check2-circle"></i>No OT requests are waiting for your approval.</div> }
+    </div>
+</div>
+<partial name="_OvertimeActionModals" />

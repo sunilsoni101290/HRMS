@@ -1,0 +1,4 @@
+@model string
+@* Display status: Draft | Pending | Rejected | Inactive | Expired | Upcoming | Active *@
+@{ var s = string.IsNullOrWhiteSpace(Model) ? "Draft" : Model; }
+<span class="cp-badge cp-st-@(s.ToLowerInvariant())">@s</span>

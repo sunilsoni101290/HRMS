@@ -1,0 +1,43 @@
+@model List<APP.Models.DTOs.CtcPolicyEventVm>
+@* Audit timeline: the recorded events of this policy version, oldest first. *@
+@{
+    (string Label, string Icon, string Color) Map(string a) => a switch
+    {
+        "Created" => ("Policy Created", "bi-file-earmark-text", ""),
+        "Revision" => ("Revision Created", "bi-files", ""),
+        "Updated" => ("Policy Updated", "bi-pencil", ""),
+        "Submitted" => ("Submitted for Approval", "bi-send", "amber"),
+        "Approved" => ("Approved & Activated", "bi-check-lg", "green"),
+        "Rejected" => ("Rejected", "bi-x-lg", "red"),
+        "Deactivated" => ("Deactivated", "bi-slash-circle", "grey"),
+        "Superseded" => ("Superseded by newer version", "bi-arrow-repeat", "grey"),
+        _ => (a, "bi-circle", "grey")
+    };
+}
+<div class="cp-card">
+    <div class="cp-card-h"><h5><i class="bi bi-clock-history"></i> Audit Timeline</h5></div>
+    <div class="cp-card-b">
+        @if (Model.Count == 0)
+        {
+            <p class="text-muted" style="margin:0">No audit events recorded for this policy version.</p>
+        }
+        else
+        {
+            <div class="cp-tl">
+                @foreach (var e in Model)
+                {
+                    var m = Map(e.Action);
+                    <div class="cp-tl-i">
+                        <div class="cp-tl-dot @m.Color"><i class="bi @m.Icon"></i></div>
+                        <div>
+                            <b>@m.Label</b>
+                            <small>by @(e.By ?? "-")</small>
+                            <small>@e.On.ToLocalTime().ToString("dd-MMM-yyyy hh:mm tt")</small>
+                            @if (!string.IsNullOrEmpty(e.Remarks)) { <em>@e.Remarks</em> }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

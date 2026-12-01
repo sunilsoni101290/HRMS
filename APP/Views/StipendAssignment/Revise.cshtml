@@ -1,0 +1,41 @@
+@using APP.Models.DTOs
+@model StipendAssignmentFormVm
+@{
+    ViewData["Title"] = "Revise Stipend";
+    var a = Model.A; var cur = Model.Current!;
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "open";
+    string Chk(string name, bool v, string label)
+    {
+        var c = v ? "checked" : "";
+        return "<label style='font-weight:400;display:block;margin:0'><input type='checkbox' name='" + name + "' value='true' " + c + " /><input type='hidden' name='" + name + "' value='false' /> " + label + "</label>";
+    }
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+<div class="cp-page">
+    <div class="cp-head"><div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span> <a asp-action="Index">Stipend Assignment</a> <span>/</span> <b>Revise</b></div>
+        <div class="cp-head-main"><h4 class="cp-title"><i class="bi bi-clock-history"></i> Revise Stipend - @cur.EmployeeCode @cur.EmployeeName</h4></div></div></div>
+
+    <div class="cp-note info"><i class="bi bi-info-circle-fill"></i><div>Current: <b>@cur.StructureCode v@(cur.StructureVersion)</b>, @cur.RateText, from @Dt(cur.EffectiveFrom) to @Dt(cur.EffectiveTo).
+        A revision creates a <b>new</b> assignment from the date below and ends the current one the day before. The current record is kept unchanged in history.</div></div>
+
+    <form asp-action="Revise" asp-route-id="@cur.Id" method="post" novalidate>
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-cash-coin"></i> New Stipend</h5></div><div class="cp-card-b"><div class="cp-grid">
+            <partial name="_StructurePicker" model="Model" />
+            <div class="cp-f c3"><label>Revision Effective From <span class="req">*</span></label><input name="EffectiveFrom" type="date" class="form-control" value="@a.EffectiveFrom.ToString("yyyy-MM-dd")" /></div>
+            <div class="cp-f c3"><label>Effective To</label><input name="EffectiveTo" type="date" class="form-control" value="@(a.EffectiveTo?.ToString("yyyy-MM-dd"))" /></div>
+            <div class="cp-f c2" style="flex-basis:50%;max-width:50%"><label>Reason for revision <span class="req">*</span></label><input name="Reason" class="form-control" maxlength="500" placeholder="e.g. Converted to trainee, annual stipend hike" /></div>
+        </div></div></div>
+        @if (Model.CanOverride)
+        {
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-shield-exclamation"></i> Authorised Override</h5></div><div class="cp-card-b"><div class="cp-grid">
+                <div class="cp-f c3">@Html.Raw(Chk("OverrideRules", false, "Override overlap rule"))</div>
+                <div class="cp-f c2" style="flex-basis:50%;max-width:50%"><label>Override reason</label><input name="OverrideReason" class="form-control" maxlength="500" /></div></div></div></div>
+        }
+        <div class="cp-foot"><div class="cp-foot-btns">
+            <a asp-action="Details" asp-route-id="@cur.Id" class="cp-btn">Cancel</a>
+            <button type="submit" class="cp-btn primary"><i class="bi bi-save"></i> Save Revision</button></div></div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>

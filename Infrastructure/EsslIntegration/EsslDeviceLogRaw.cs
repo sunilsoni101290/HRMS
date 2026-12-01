@@ -16,11 +16,11 @@ namespace Infrastructure.EsslIntegration
     ///  - Rows read via EsslDbContext.DeviceLogs (EF, only ever used for the
     ///    single-table "Test Connection" sample query) map 1:1 onto real
     ///    columns as usual.
-    ///  - Rows read via EsslAttendanceDataSource.GetDeviceLogsAsync (the
+    ///  - Rows read via AttenInfoDataSource.GetPunchesAsync (the
     ///    actual sync path, which UNIONs across DeviceLogs plus zero or more
     ///    discovered DeviceLogs_M_YYYY tables using raw ADO.NET, since EF
     ///    Core cannot map one entity onto a dynamically-discovered set of
-    ///    tables) also populate SourceTable - see EsslDeviceLogCursor's
+    ///    tables) also populate SourceTable - see the AttenInfo notes in AttenInfoDataSource
     ///    remarks for why that matters for idempotency and pagination once
     ///    more than one physical table is involved.
     ///
@@ -111,8 +111,8 @@ namespace Infrastructure.EsslIntegration
         /// eTimeTrackLite1 - set by the reader (EsslAttendanceDataSource)
         /// from the table it queried. Required for correct idempotency and
         /// pagination once more than one physical table can be involved -
-        /// see the class remarks above and EsslDeviceLogCursor.
+        /// see the class remarks above.
         /// </summary>
-        public string SourceTable { get; set; } = EsslDeviceLogTableName.BaseTableName;
+        public string SourceTable { get; set; } = "AttenInfo";
     }
 }

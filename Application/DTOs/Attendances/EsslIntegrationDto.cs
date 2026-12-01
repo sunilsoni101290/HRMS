@@ -160,7 +160,7 @@ namespace Application.DTOs.Attendances
 
         /// <summary>
         /// The physical eTimeTrackLite1 tables this run actually scanned
-        /// (e.g. ["DeviceLogs", "DeviceLogs_8_2026"]) - see
+        /// (now always ["AttenInfo"]) - see
         /// EsslAttendanceDataSource.DiscoverDeviceLogTablesAsync. Empty means
         /// no matching table was found for the requested window (a
         /// misconfigured/unreachable database, or a historical import for a

@@ -93,6 +93,9 @@ namespace APP.Models.DTOs
 
         public IFormFile? LogoFile { get; set; }
 
+        // Form-only: user pressed "Remove" on the logo preview
+        public bool RemoveLogo { get; set; }
+
         // Branding
         [Display(Name = "Company Logo")]
         public string? Logo { get; set; }
@@ -104,6 +107,14 @@ namespace APP.Models.DTOs
 
         public DateTime? ModifiedOn { get; set; }
         public string? ModifiedBy { get; set; }
+
+        // Read-only, filled by the service (Company list / details)
+        public bool IsActive { get; set; } = true;
+        public DateTime? CreatedOn { get; set; }
+        public string? CreatedByName { get; set; }
+        public string? ModifiedByName { get; set; }
+        public int BranchCount { get; set; }
+        public int EmployeeCount { get; set; }
 
         // Navigation
         public List<BranchDto> Branches { get; set; } = new();

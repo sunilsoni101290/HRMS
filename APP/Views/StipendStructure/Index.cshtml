@@ -1,0 +1,95 @@
+@using APP.Models.UI
+@using APP.Models.DTOs
+@model StipendIndexVm
+@{
+    ViewData["Title"] = "Stipend Salary Structure";
+    var r = Model.Result; var q = Model.Query; var sum = r.Summary;
+    bool canAdd = (bool)(ViewBag.CanAdd ?? false), canExport = (bool)(ViewBag.CanExport ?? false);
+    int pages = Math.Max(1, (int)Math.Ceiling(r.TotalCount / (double)Math.Max(1, r.PageSize)));
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "-";
+    string Pg(int p) => Url.Action("Index", new { q.Code, q.Name, q.Type, q.Frequency, q.Status, EffectiveDate = q.EffectiveDate?.ToString("yyyy-MM-dd"), Page = p, PageSize = r.PageSize })!;
+    var header = new IndexHeaderModel
+    {
+        Title = "Stipend Salary Structure",
+        Subtitle = "Stipend structures for interns, trainees and apprentices. Separate from regular CTC salary. An approved structure is read-only; editing it creates a new version.",
+        Icon = "bi bi-mortarboard",
+        Actions =
+        {
+            new IndexAction { Text = "Export Excel", Url = Url.Action("Export", new { q.Code, q.Name, q.Type, q.Frequency, q.Status, EffectiveDate = q.EffectiveDate?.ToString("yyyy-MM-dd") })!, Icon = "icon-file-excel", Visible = canExport },
+            new IndexAction { Text = "Add Stipend Structure", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = canAdd }
+        }
+    };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+
+<div class="cp-page">
+    <form id="cpToken" method="post" data-base="@Url.Content("~/StipendStructure/")" style="display:none">@Html.AntiForgeryToken()</form>
+    <partial name="_IndexHeader" model="header" />
+
+    <div class="ei-stats">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-stack2"></i></div><div><div class="num">@sum.Total</div><div class="lbl">Total Stipend Structures</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-checkmark-circle"></i></div><div><div class="num">@sum.Active</div><div class="lbl">Active Structures</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-pencil7"></i></div><div><div class="num">@sum.Draft</div><div class="lbl">Draft Structures</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-calendar3"></i></div><div><div class="num">@sum.Upcoming</div><div class="lbl">Upcoming Structures</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-cross-circle"></i></div><div><div class="num">@sum.Inactive</div><div class="lbl">Inactive Structures</div></div></div>
+    </div>
+
+    <form method="get" asp-action="Index" class="ei-card ei-card-body" style="margin-bottom:16px">
+        <div class="ei-filters">
+            <div><label>Structure code</label><input name="Code" class="form-control" value="@q.Code" placeholder="e.g. STP-001" /></div>
+            <div><label>Structure name</label><input name="Name" class="form-control" value="@q.Name" placeholder="Search name" /></div>
+            <div><label>Stipend type</label>
+                <select name="Type" class="form-control no-search"><option value="">All</option>
+                    @foreach (var t in new[] { "Internship", "Trainee", "Apprentice", "Other" }) { <option value="@t" selected="@(q.Type == t)">@t</option> }</select></div>
+            <div><label>Frequency</label>
+                <select name="Frequency" class="form-control no-search"><option value="">All</option>
+                    @foreach (var t in new[] { "Monthly", "Weekly", "BiWeekly", "Daily", "OneTime" }) { <option value="@t" selected="@(q.Frequency == t)">@t</option> }</select></div>
+            <div><label>Status</label>
+                <select name="Status" class="form-control no-search"><option value="">All</option>
+                    @foreach (var t in new[] { "Active", "Upcoming", "Draft", "Pending", "Rejected", "Inactive" }) { <option value="@t" selected="@(q.Status == t)">@t</option> }</select></div>
+            <div><label>Effective on</label><input name="EffectiveDate" type="date" class="form-control" value="@(q.EffectiveDate?.ToString("yyyy-MM-dd"))" /></div>
+            <div class="cp-reset"><button type="submit" class="btn btn-primary">Search</button> <a asp-action="Index" class="btn btn-default">Reset</a></div>
+        </div>
+    </form>
+
+    <div class="ei-card cp-list" style="padding:8px 8px 0">
+        <div class="cp-tbl-wrap"><table id="stipendTable" class="ei-table">
+            <thead><tr>
+                <th style="width:60px">Sr. No.</th><th>Structure Code</th><th>Structure Name</th><th>Stipend Type</th><th>Monthly Stipend</th>
+                <th>Payment Frequency</th><th>Effective From</th><th>Effective To</th><th>Status</th><th style="width:70px">Actions</th>
+            </tr></thead>
+            <tbody>
+                @{ int sr = (r.Page - 1) * r.PageSize + 1; }
+                @foreach (var s in r.Items)
+                {
+                    <tr>
+                        <td>@(sr++)</td>
+                        <td><span class="ei-code">@s.StructureCode</span> <small class="text-muted">v@(s.Version)</small></td>
+                        <td><a asp-action="Details" asp-route-id="@s.Id" class="text-semibold">@s.Name</a></td>
+                        <td>@s.StipendType</td>
+                        <td>@s.RateText</td>
+                        <td>@s.PaymentFrequency</td>
+                        <td>@Dt(s.EffectiveFrom)</td>
+                        <td>@Dt(s.EffectiveTo)</td>
+                        <td><partial name="_StipendBadge" model="s.DisplayStatus" /></td>
+                        <td class="text-center"><partial name="_StipendRowActions" model="s" /></td>
+                    </tr>
+                }
+                @if (!r.Items.Any()) { <tr><td colspan="10" class="text-center text-muted" style="padding:28px">No stipend structures found.</td></tr> }
+            </tbody>
+        </table></div>
+        <div class="stp-pager">
+            <span>Showing @(r.TotalCount == 0 ? 0 : (r.Page - 1) * r.PageSize + 1) - @Math.Min(r.Page * r.PageSize, r.TotalCount) of @r.TotalCount</span>
+            <span class="stp-pages">
+                @if (r.Page > 1) { <a class="btn btn-default btn-xs" href="@Pg(r.Page - 1)">&laquo; Prev</a> }
+                <b>Page @r.Page of @pages</b>
+                @if (r.Page < pages) { <a class="btn btn-default btn-xs" href="@Pg(r.Page + 1)">Next &raquo;</a> }
+            </span>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/ctc-policy.js" asp-append-version="true"></script>
+}

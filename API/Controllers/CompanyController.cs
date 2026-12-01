@@ -62,12 +62,24 @@ namespace API.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(string id)
         {
+            var reason = await _companyService.GetDeleteBlockReasonAsync(id);
+            if (reason != null)
+                return BadRequest(new { Message = reason });
+
             var result = await _companyService.DeleteAsync(id);
 
             if (!result)
                 return NotFound();
 
             return Ok();
+        }
+
+        [HttpPut("{id}/status")]
+        public async Task<IActionResult> SetStatus(string id, [FromQuery] bool isActive)
+        {
+            var userId = User.FindFirst("UserId")?.Value;
+            var ok = await _companyService.SetStatusAsync(id, isActive, userId);
+            return ok ? Ok() : NotFound();
         }
     }
 

@@ -44,7 +44,7 @@
                             <td>@item.CreatedOn.ToString("dd MMM yyyy HH:mm")</td>
                             <td>
                                 <a asp-action="Delete" asp-route-id="@item.Id"
-                                   onclick="return confirm('Delete this notification?');"
+                                   onclick="return confirmSweetDelete(event, this, 'Delete this notification?');"
                                    class="btn btn-danger btn-icon" title="Delete"><i class="icon-trash"></i></a>
                             </td>
                         </tr>

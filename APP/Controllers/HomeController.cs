@@ -16,6 +16,17 @@ namespace APP.Controllers
             return View();
         }
 
+        // Public (no login required) pages linked from the login footer.
+        public IActionResult Terms()
+        {
+            return View();
+        }
+
+        public IActionResult Support()
+        {
+            return View();
+        }
+
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

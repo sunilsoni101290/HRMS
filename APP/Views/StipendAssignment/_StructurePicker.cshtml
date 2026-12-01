@@ -1,0 +1,44 @@
+@model APP.Models.DTOs.StipendAssignmentFormVm
+@{
+    var inr = new System.Globalization.CultureInfo("en-IN");
+    string M(decimal v) => "₹ " + v.ToString("#,##0.00", inr);
+    string Enc(string? s) => System.Net.WebUtility.HtmlEncode(s ?? "");
+}
+<div class="cp-f c3"><label>Stipend Structure <span class="req">*</span></label>
+    <select id="StructureId" name="StructureId" class="form-control js-searchable" data-placeholder="Select approved structure">
+        <option value="">Select approved structure</option>
+        @foreach (var s in Model.Structures)
+        {
+            <option value="@s.Id" selected="@(s.Id == Model.A.StructureId)"
+                    data-code="@s.Code" data-ver="@s.Version" data-rate="@s.RateText" data-freq="@s.PaymentFrequency" data-type="@s.StipendType"
+                    data-basis="@s.Basis" data-gross="@M(s.GrossFullMonth)" data-pnote="@s.ProratedNote" data-pex="@M(s.ProratedExample)"
+                    data-from="@s.EffectiveFrom.ToString("dd-MMM-yyyy")" data-to="@(s.EffectiveTo?.ToString("dd-MMM-yyyy"))">@s.Code - @s.Name (v@(s.Version))</option>
+        }
+    </select></div>
+<div class="cp-f c3"><label>Structure Code</label><input id="pvCode" class="form-control" disabled /></div>
+<div class="cp-f c3"><label>Monthly Stipend / Rate</label><input id="pvRate" class="form-control" disabled /></div>
+<div class="cp-f c3"><label>Payment Frequency</label><input id="pvFreq" class="form-control" disabled /></div>
+<div class="cp-f" style="flex:0 0 100%;max-width:100%"><div id="pvBox" class="cp-note info stp-prev" style="display:none"><i class="bi bi-calculator"></i><div id="pvText"></div></div></div>
+<script>
+(function () {
+    var sel = document.getElementById('StructureId'); if (!sel) return;
+    function g(id) { return document.getElementById(id); }
+    function update() {
+        var o = sel.options[sel.selectedIndex];
+        var has = o && o.value;
+        g('pvCode').value = has ? o.getAttribute('data-code') + ' (v' + o.getAttribute('data-ver') + ')' : '';
+        g('pvRate').value = has ? o.getAttribute('data-rate') : '';
+        g('pvFreq').value = has ? o.getAttribute('data-freq') : '';
+        var box = g('pvBox'), t = g('pvText');
+        if (!has) { box.style.display = 'none'; return; }
+        function esc(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+        var h = '<b>Calculation preview</b> - ' + esc(o.getAttribute('data-basis')) + ': <b>' + esc(o.getAttribute('data-gross')) + '</b>';
+        var pn = o.getAttribute('data-pnote'); if (pn) h += ' &nbsp;|&nbsp; ' + esc(pn) + ': <b>' + esc(o.getAttribute('data-pex')) + '</b>';
+        h += '<br><small>Effective ' + esc(o.getAttribute('data-from')) + (o.getAttribute('data-to') ? ' to ' + esc(o.getAttribute('data-to')) : ' (open ended)') + '. Illustration only; deductions and attendance are applied at processing.</small>';
+        t.innerHTML = h; box.style.display = '';
+    }
+    sel.addEventListener('change', update);
+    if (window.jQuery) window.jQuery(sel).on('change', update);
+    update();
+})();
+</script>

@@ -1,0 +1,16 @@
+@model APP.Models.UI.IndexHeaderModel
+@* Standard Index page header: title, optional subtitle, action buttons (Add / Export / Import ...). *@
+<div class="ei-head">
+    <div>
+        <h4 class="ei-title">@if (!string.IsNullOrEmpty(Model.Icon)) { <i class="@Model.Icon position-left"></i> }@Model.Title</h4>
+        @if (!string.IsNullOrEmpty(Model.Subtitle)) { <p class="ei-sub">@Model.Subtitle</p> }
+    </div>
+    <div class="ei-actions">
+        @foreach (var a in Model.Actions.Where(x => x.Visible))
+        {
+            <a href="@a.Url" class="btn @(a.Style == "default" ? "btn-default" : "bg-" + a.Style)">
+                @if (!string.IsNullOrEmpty(a.Icon)) { <i class="@a.Icon position-left"></i> }@a.Text
+            </a>
+        }
+    </div>
+</div>

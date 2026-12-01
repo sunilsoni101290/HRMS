@@ -1,4 +1,5 @@
 using APP.Attributes;
+using APP.Excel;
 using APP.Helpers;
 using APP.Models.DTOs;
 using APP.Services.Interfaces;
@@ -11,6 +12,7 @@ namespace APP.Controllers
     public class AttendanceRegularizationController : Controller
     {
         private readonly IApiService _apiService;
+        private readonly IExcelEngine _excelEngine;
         private string _tenantId;
         private string _userId;
 
@@ -22,14 +24,53 @@ namespace APP.Controllers
         private readonly string? _employeeId;
         private readonly bool _isAdmin;
 
-        public AttendanceRegularizationController(IApiService apiService)
+        public AttendanceRegularizationController(IApiService apiService, IExcelEngine excelEngine)
         {
             _apiService = apiService;
+            _excelEngine = excelEngine;
             _tenantId = SessionHelper.GetActiveTenantId;
             _userId = SessionHelper.GetActiveUserId;
             _employeeId = SessionHelper.GetActiveEmployeeId;
             _isAdmin = SessionHelper.IsAdminRole();
         }
+
+        #region Supporting Document
+
+        private static readonly string[] AllowedDocumentExtensions = { ".pdf", ".jpg", ".jpeg", ".png", ".doc", ".docx" };
+        private const long MaxDocumentBytes = 5 * 1024 * 1024;
+
+        // Saves an optional supporting document under wwwroot/RegularizationDocument
+        // and returns its relative URL (null when nothing was uploaded). The
+        // stored name is a fresh GUID - the client's file name is never used
+        // on disk. Returns an error message instead when the file is not
+        // acceptable.
+        private async Task<(string? Url, string? Error)> SaveSupportingDocumentAsync(IFormFile? file)
+        {
+            if (file == null || file.Length == 0)
+                return (null, null);
+
+            var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+
+            if (!AllowedDocumentExtensions.Contains(extension))
+                return (null, "Supporting document must be a PDF, image (JPG/PNG) or Word file.");
+
+            if (file.Length > MaxDocumentBytes)
+                return (null, "Supporting document must be 5 MB or smaller.");
+
+            var folder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "RegularizationDocument");
+            Directory.CreateDirectory(folder);
+
+            var fileName = Guid.NewGuid().ToString("N") + extension;
+
+            using (var stream = new FileStream(Path.Combine(folder, fileName), FileMode.Create))
+            {
+                await file.CopyToAsync(stream);
+            }
+
+            return ("/RegularizationDocument/" + fileName, null);
+        }
+
+        #endregion
 
         #region CRUD / Lists
 
@@ -45,21 +86,25 @@ namespace APP.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Create()
+        public async Task<IActionResult> Create(DateTime? date, string? employeeId, bool embed = false)
         {
             await LoadDropdowns();
 
             ViewBag.IsAdmin = _isAdmin;
             ViewBag.EmployeeDisplayName = SessionHelper.GetActiveFullName;
             ViewBag.NoEmployeeProfile = !_isAdmin && string.IsNullOrEmpty(_employeeId);
+            ViewBag.Embed = embed;
 
             return View(new RequestRegularizationDto
             {
                 // Self-service users always request for their own linked
                 // employee record. Admin/HR still pick from the dropdown in
                 // the view.
-                EmployeeId = _isAdmin ? string.Empty : (_employeeId ?? string.Empty),
-                Date = DateTime.Today
+                // From the Attendance Calendar's "Apply Regularization": the
+                // date is pre-filled; a posted employeeId is only honoured
+                // for admin/HR (self-service always uses their own).
+                EmployeeId = _isAdmin ? (employeeId ?? string.Empty) : (_employeeId ?? string.Empty),
+                Date = date?.Date ?? DateTime.Today
             });
         }
 
@@ -84,13 +129,16 @@ namespace APP.Controllers
             return Json(new
             {
                 firstIn = match?.FirstIn,
-                lastOut = match?.LastOut
+                lastOut = match?.LastOut,
+                status = match?.Status.ToString(),
+                workingHours = match?.TotalWorkingHours,
+                shift = match?.ShiftName
             });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(RequestRegularizationDto model)
+        public async Task<IActionResult> Create(RequestRegularizationDto model, bool embed = false)
         {
             if (model == null)
             {
@@ -109,7 +157,7 @@ namespace APP.Controllers
                 if (string.IsNullOrEmpty(_employeeId))
                 {
                     TempData["GlobalError"] = "Your login isn't linked to an employee profile, so you can't request a correction.";
-                    return RedirectToAction(nameof(Create));
+                    return RedirectToAction(nameof(Create), new { embed, date = model.Date.ToString("yyyy-MM-dd"), employeeId = model.EmployeeId });
                 }
 
                 model.EmployeeId = _employeeId;
@@ -117,6 +165,17 @@ namespace APP.Controllers
 
             model.TenantId = _tenantId;
             model.CreatedBy = _userId;
+
+            var (documentUrl, documentError) = await SaveSupportingDocumentAsync(model.UploadDocument);
+
+            if (documentError != null)
+            {
+                TempData["GlobalError"] = documentError;
+                return RedirectToAction(nameof(Create), new { embed, date = model.Date.ToString("yyyy-MM-dd"), employeeId = model.EmployeeId });
+            }
+
+            model.SupportingDocument = documentUrl;
+            model.UploadDocument = null;
 
             try
             {
@@ -126,10 +185,13 @@ namespace APP.Controllers
                 if (result == null)
                 {
                     TempData["GlobalError"] = "Unable to submit correction request.";
-                    return RedirectToAction(nameof(Create));
+                    return RedirectToAction(nameof(Create), new { embed, date = model.Date.ToString("yyyy-MM-dd"), employeeId = model.EmployeeId });
                 }
 
                 TempData["Success"] = "Correction request submitted successfully.";
+
+                if (embed)
+                    return View("EmbedDone");
 
                 // Admin/HR land on the org-wide list; a self-service employee
                 // should stay inside their own portal and see their own
@@ -142,12 +204,12 @@ namespace APP.Controllers
             catch (ApiException ex)
             {
                 TempData["GlobalError"] = GetErrorMessage(ex.ResponseContent);
-                return RedirectToAction(nameof(Create));
+                return RedirectToAction(nameof(Create), new { embed, date = model.Date.ToString("yyyy-MM-dd"), employeeId = model.EmployeeId });
             }
             catch (Exception ex)
             {
                 TempData["GlobalError"] = ex.Message;
-                return RedirectToAction(nameof(Create));
+                return RedirectToAction(nameof(Create), new { embed, date = model.Date.ToString("yyyy-MM-dd"), employeeId = model.EmployeeId });
             }
         }
 
@@ -187,6 +249,17 @@ namespace APP.Controllers
 
             ViewBag.IsAdmin = _isAdmin;
             ViewBag.CurrentEmployeeId = _employeeId;
+
+            try
+            {
+                ViewBag.PunchLogs = await _apiService.GetAsync<List<RegularizationPunchLogDto>>(
+                    $"AttendanceRegularization/{id}/punch-logs") ?? new List<RegularizationPunchLogDto>();
+            }
+            catch (Exception)
+            {
+                // Punch logs are informational - never block the Details page.
+                ViewBag.PunchLogs = new List<RegularizationPunchLogDto>();
+            }
 
             return View(data);
         }
@@ -325,6 +398,8 @@ namespace APP.Controllers
                 Date = data.Date,
                 RequestedFirstIn = data.RequestedFirstIn,
                 RequestedLastOut = data.RequestedLastOut,
+                RegularizationType = data.RegularizationType,
+                SupportingDocument = data.SupportingDocument,
                 Reason = data.Reason
             });
         }
@@ -350,6 +425,18 @@ namespace APP.Controllers
             model.EmployeeId = _isAdmin
                 ? (model.EmployeeId ?? _employeeId ?? string.Empty)
                 : (_employeeId ?? string.Empty);
+
+            var (documentUrl, documentError) = await SaveSupportingDocumentAsync(model.UploadDocument);
+
+            if (documentError != null)
+            {
+                TempData["GlobalError"] = documentError;
+                return RedirectToAction(nameof(Resubmit), new { id });
+            }
+
+            // null = keep whatever document is already attached.
+            model.SupportingDocument = documentUrl;
+            model.UploadDocument = null;
 
             try
             {
@@ -420,26 +507,65 @@ namespace APP.Controllers
         [HttpPost]
         public async Task<IActionResult> Cancel(CancelRegularizationRequestDto model)
         {
-            // Cancelling one's own pending request is a legitimate
-            // self-service action, but a non-admin must not be able to
-            // cancel someone else's request just by posting a different
-            // AttendanceRegularizationId.
-            if (!_isAdmin)
+            // The Cancel modal is a normal form post, so answer with a redirect
+            // + message (like Approve/Reject) - returning Json here made the
+            // browser navigate to a raw {"success":true} page.
+            if (model == null || string.IsNullOrEmpty(model.AttendanceRegularizationId))
             {
-                var existing = await _apiService.GetAsync<AttendanceRegularizationDto>(
-                    $"AttendanceRegularization/{model.AttendanceRegularizationId}");
-
-                if (existing == null || existing.EmployeeId != _employeeId)
-                    return Json(new { success = false, message = "You can only cancel your own correction requests." });
+                TempData["GlobalError"] = "Select a correction request to cancel.";
+                return RedirectBackOrToMyRequests();
             }
 
-            model.CancelledBy = _userId;
-            model.TenantId = _tenantId;
+            try
+            {
+                // Cancelling one's own pending request is a legitimate
+                // self-service action, but a non-admin must not be able to
+                // cancel someone else's request just by posting a different
+                // AttendanceRegularizationId.
+                if (!_isAdmin)
+                {
+                    var existing = await _apiService.GetAsync<AttendanceRegularizationDto>(
+                        $"AttendanceRegularization/{model.AttendanceRegularizationId}");
 
-            var result = await _apiService.PostAsync<CancelRegularizationRequestDto, bool>(
-                "AttendanceRegularization/cancel", model);
+                    if (existing == null || existing.EmployeeId != _employeeId)
+                    {
+                        TempData["GlobalError"] = "You can only cancel your own correction requests.";
+                        return RedirectBackOrToMyRequests();
+                    }
+                }
 
-            return Json(new { success = result });
+                model.CancelledBy = _userId;
+                model.TenantId = _tenantId;
+                model.CancelledOn = DateTime.UtcNow;
+
+                var result = await _apiService.PostAsync<CancelRegularizationRequestDto, bool>(
+                    "AttendanceRegularization/cancel", model);
+
+                TempData[result ? "Success" : "GlobalError"] = result
+                    ? "Correction request cancelled successfully."
+                    : "Unable to cancel this correction request.";
+            }
+            catch (ApiException ex)
+            {
+                TempData["GlobalError"] = GetErrorMessage(ex.ResponseContent);
+            }
+            catch (Exception ex)
+            {
+                TempData["GlobalError"] = ex.Message;
+            }
+
+            return RedirectBackOrToMyRequests();
+        }
+
+        private IActionResult RedirectBackOrToMyRequests()
+        {
+            var referer = Request.Headers["Referer"].ToString();
+
+            if (!string.IsNullOrEmpty(referer) && Uri.TryCreate(referer, UriKind.Absolute, out var uri)
+                && string.Equals(uri.Host, Request.Host.Host, StringComparison.OrdinalIgnoreCase))
+                return Redirect(referer);
+
+            return RedirectToAction(_isAdmin ? nameof(Index) : nameof(MyRequests));
         }
 
         #endregion
@@ -527,6 +653,137 @@ namespace APP.Controllers
                 "AttendanceRegularization/filter", model);
 
             return PartialView("_RegularizationList", data);
+        }
+
+        #endregion
+
+        #region Reports
+
+        // Eight reports on one page (employee, department, pending,
+        // approved, rejected, correction history, manager-wise, monthly).
+        // The API enforces admin/HR; this just renders what it returns.
+        [HttpGet]
+        public async Task<IActionResult> Report(
+            string reportType = "employee", DateTime? fromDate = null, DateTime? toDate = null,
+            string? employeeId = null, string? departmentId = null, string? branchId = null,
+            EnumExtensions.ApprovalStatus? status = null)
+        {
+            var today = DateTime.Today;
+
+            var request = new RegularizationReportRequestDto
+            {
+                ReportType = reportType,
+                FromDate = (fromDate ?? new DateTime(today.Year, today.Month, 1)).Date,
+                ToDate = (toDate ?? today).Date,
+                EmployeeId = employeeId,
+                DepartmentId = departmentId,
+                BranchId = branchId,
+                Status = status
+            };
+
+            ViewBag.Request = request;
+
+            await LoadDropdowns();
+            ViewBag.Departments = new SelectList(
+                await _apiService.GetAsync<List<DropdownDto>>("dropdown/department") ?? new List<DropdownDto>(),
+                "Value", "Text", departmentId);
+
+            RegularizationReportDto? report = null;
+
+            try
+            {
+                report = await _apiService.PostAsync<RegularizationReportRequestDto, RegularizationReportDto>(
+                    "AttendanceRegularization/report", request);
+            }
+            catch (ApiException ex)
+            {
+                TempData["GlobalError"] = GetErrorMessage(ex.ResponseContent);
+            }
+            catch (Exception ex)
+            {
+                TempData["GlobalError"] = ex.Message;
+            }
+
+            return View(report ?? new RegularizationReportDto { ReportType = reportType, Title = "Regularization Report" });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> ReportExport(
+            string reportType = "employee", DateTime? fromDate = null, DateTime? toDate = null,
+            string? employeeId = null, string? departmentId = null, string? branchId = null,
+            EnumExtensions.ApprovalStatus? status = null)
+        {
+            var today = DateTime.Today;
+
+            var request = new RegularizationReportRequestDto
+            {
+                ReportType = reportType,
+                FromDate = (fromDate ?? new DateTime(today.Year, today.Month, 1)).Date,
+                ToDate = (toDate ?? today).Date,
+                EmployeeId = employeeId,
+                DepartmentId = departmentId,
+                BranchId = branchId,
+                Status = status
+            };
+
+            RegularizationReportDto report;
+
+            try
+            {
+                report = await _apiService.PostAsync<RegularizationReportRequestDto, RegularizationReportDto>(
+                    "AttendanceRegularization/report", request);
+            }
+            catch (Exception ex)
+            {
+                TempData["GlobalError"] = ex.Message;
+                return RedirectToAction(nameof(Report), new { reportType });
+            }
+
+            string Fmt(DateTime? d) => d?.ToString("dd-MMM-yyyy hh:mm tt") ?? string.Empty;
+
+            byte[] bytes;
+
+            if (report.Summary.Count > 0 || reportType is "manager" or "monthly")
+            {
+                bytes = _excelEngine.Export(report.Summary, new List<ExcelColumn<RegularizationReportSummaryRowDto>>
+                {
+                    new() { Header = reportType == "manager" ? "Approver" : "Month", Getter = x => x.Group },
+                    new() { Header = "Total", Getter = x => x.Total },
+                    new() { Header = "Pending", Getter = x => x.Pending },
+                    new() { Header = "Approved", Getter = x => x.Approved },
+                    new() { Header = "Rejected", Getter = x => x.Rejected },
+                    new() { Header = "Returned", Getter = x => x.Returned },
+                    new() { Header = "Cancelled", Getter = x => x.Cancelled }
+                }, "Summary");
+            }
+            else
+            {
+                bytes = _excelEngine.Export(report.Rows, new List<ExcelColumn<RegularizationReportRowDto>>
+                {
+                    new() { Header = "Request No.", Getter = x => x.RequestNumber },
+                    new() { Header = "Emp Code", Getter = x => x.EmployeeCode },
+                    new() { Header = "Employee", Getter = x => x.EmployeeName },
+                    new() { Header = "Department", Getter = x => x.DepartmentName },
+                    new() { Header = "Date", Getter = x => x.Date.ToString("dd-MMM-yyyy") },
+                    new() { Header = "Type", Getter = x => x.RegularizationType },
+                    new() { Header = "Original In", Getter = x => Fmt(x.OriginalFirstIn) },
+                    new() { Header = "Original Out", Getter = x => Fmt(x.OriginalLastOut) },
+                    new() { Header = "Requested In", Getter = x => Fmt(x.RequestedFirstIn) },
+                    new() { Header = "Requested Out", Getter = x => Fmt(x.RequestedLastOut) },
+                    new() { Header = "Approved/Corrected In", Getter = x => Fmt(x.ApprovedFirstIn) },
+                    new() { Header = "Approved/Corrected Out", Getter = x => Fmt(x.ApprovedLastOut) },
+                    new() { Header = "Status", Getter = x => x.Status },
+                    new() { Header = "Reason", Getter = x => x.Reason },
+                    new() { Header = "Approved By", Getter = x => x.ApprovedByName },
+                    new() { Header = "Applied On", Getter = x => Fmt(x.AppliedDate) },
+                    new() { Header = "Payroll Adjustment Needed", Getter = x => x.PayrollAdjustmentRequired ? "Yes" : "" }
+                }, "Regularization");
+            }
+
+            return File(
+                bytes,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"Regularization_{reportType}_{DateTime.Now:yyyyMMdd}.xlsx");
         }
 
         #endregion

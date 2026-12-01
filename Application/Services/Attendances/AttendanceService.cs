@@ -1743,6 +1743,52 @@ namespace Application.Services.Attendances
                     .ToListAsync())
                 .ToHashSet();
 
+            // Latest non-cancelled request per date drives the calendar's
+            // regularization indicator.
+            var regRows = await _db.AttendanceRegularizations.AsNoTracking()
+                .Where(x => x.EmployeeId == employeeId
+                         && x.Status != ApprovalStatus.Cancelled
+                         && x.Date >= monthStart && x.Date <= monthEnd)
+                .OrderByDescending(x => x.CreatedOn)
+                .ToListAsync();
+
+            var latestRegByDate = regRows
+                .GroupBy(x => x.Date.Date)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            // Original punches (before the correction) from the audit trail.
+            var auditRows = await _db.AttendanceRegularizationAudits.AsNoTracking()
+                .Where(x => x.EmployeeId == employeeId
+                         && x.AttendanceDate >= monthStart && x.AttendanceDate <= monthEnd)
+                .OrderByDescending(x => x.AppliedDate)
+                .ToListAsync();
+
+            var latestAuditByDate = auditRows
+                .GroupBy(x => x.AttendanceDate.Date)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            // HR-configured regularization window (0 = unlimited). Company
+            // policy first, tenant-wide default second - same resolution as
+            // AttendancePolicyService.GetActiveForTenantAsync.
+            var empCompanyId = await _db.Employees.AsNoTracking()
+                .Where(e => e.Id == employeeId)
+                .Select(e => e.CompanyId)
+                .FirstOrDefaultAsync();
+
+            var policyQuery = _db.AttendancePolicies.AsNoTracking()
+                .Where(p => p.TenantId == tenantId && p.IsActive && p.EffectiveFrom.Date <= today);
+
+            var policy = await policyQuery
+                .Where(p => p.CompanyId == empCompanyId)
+                .OrderByDescending(p => p.EffectiveFrom)
+                .FirstOrDefaultAsync()
+                ?? await policyQuery
+                    .Where(p => p.CompanyId == null)
+                    .OrderByDescending(p => p.EffectiveFrom)
+                    .FirstOrDefaultAsync();
+
+            int regWindowDays = policy?.RegularizationWindowDays ?? 0;
+
             var result = new List<AttendanceCalendarDayDto>();
 
             for (int day = 1; day <= daysInMonth; day++)
@@ -1756,6 +1802,20 @@ namespace Application.Services.Attendances
 
                 var status = AttendanceStatusHelper.ClassifyDay(att?.Status, hasApprovedLeave, isHoliday, isWeekOff, date, today);
 
+                latestRegByDate.TryGetValue(date, out var reg);
+                latestAuditByDate.TryGetValue(date, out var audit);
+
+                string? regStatus = reg == null ? null : reg.Status switch
+                {
+                    ApprovalStatus.Approved => reg.AppliedDate.HasValue ? "Applied" : "Approved",
+                    ApprovalStatus.Rejected => "Rejected",
+                    ApprovalStatus.ReturnedToEmployee => "Returned",
+                    _ => "Pending"
+                };
+
+                bool hasLiveRequest = regStatus == "Pending" || regStatus == "Returned";
+                bool inWindow = regWindowDays <= 0 || (today - date).TotalDays <= regWindowDays;
+
                 result.Add(new AttendanceCalendarDayDto
                 {
                     Date = date,
@@ -1764,7 +1824,22 @@ namespace Application.Services.Attendances
                     LastOut = att?.LastOut?.TimeOfDay,
                     TotalWorkingHours = att?.TotalWorkingHours,
                     ShiftName = att?.Shift?.Name,
-                    IsRegularized = regularizedSet.Contains(date)
+                    IsRegularized = regularizedSet.Contains(date),
+
+                    RegularizationStatus = regStatus,
+                    RegularizationRequestId = reg?.Id,
+                    RegularizationRequestNumber = reg?.RequestNumber,
+                    OriginalFirstIn = audit?.OriginalFirstIn?.TimeOfDay,
+                    OriginalLastOut = audit?.OriginalLastOut?.TimeOfDay,
+
+                    // A day with an attendance row (e.g. the employee worked on a
+                    // holiday / week-off and forgot to punch out) must stay
+                    // correctable. Holiday / week-off / leave only block the
+                    // button when there is no attendance row at all.
+                    CanRegularize = date <= today
+                                    && inWindow
+                                    && !hasLiveRequest
+                                    && (att != null || (!isHoliday && !isWeekOff && !hasApprovedLeave))
                 });
             }
 

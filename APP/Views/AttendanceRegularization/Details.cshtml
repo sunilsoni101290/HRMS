@@ -115,6 +115,41 @@
 
         </fieldset>
 
+        <!-- Request information -->
+
+        <fieldset>
+
+            <legend class="text-semibold">
+                <i class="icon-info22 position-left"></i>
+                Request Information
+            </legend>
+
+            <div class="row">
+
+                <div class="col-md-3">
+                    <label class="text-semibold text-muted">Request No.</label>
+                    <h6>@(Model.RequestNumber ?? "-")</h6>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="text-semibold text-muted">Regularization Type</label>
+                    <h6>@(Model.RegularizationTypeName ?? "-")</h6>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="text-semibold text-muted">Shift</label>
+                    <h6>@(Model.ShiftName ?? "-")</h6>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="text-semibold text-muted">Scheduled In / Out</label>
+                    <h6>@(Model.ScheduledIn ?? "-") / @(Model.ScheduledOut ?? "-")</h6>
+                </div>
+
+            </div>
+
+        </fieldset>
+
         <!-- Original vs Requested -->
 
         <fieldset>
@@ -158,6 +193,43 @@
 
         </fieldset>
 
+        <!-- Punch logs on record for the day (read-only) -->
+
+        @{
+            var punchLogs = ViewBag.PunchLogs as List<RegularizationPunchLogDto> ?? new List<RegularizationPunchLogDto>();
+        }
+
+        <fieldset>
+
+            <legend class="text-semibold">
+                <i class="icon-list2 position-left"></i>
+                Punch Logs on Record
+            </legend>
+
+            @if (punchLogs.Count == 0)
+            {
+                <p class="text-muted">No punches are recorded for this day.</p>
+            }
+            else
+            {
+                <table class="table table-bordered table-condensed">
+                    <thead><tr><th>Time</th><th>Type</th><th>Source</th><th>Device</th></tr></thead>
+                    <tbody>
+                        @foreach (var log in punchLogs)
+                        {
+                            <tr>
+                                <td>@log.PunchTime.ToString("dd-MMM-yyyy hh:mm tt")</td>
+                                <td>@log.PunchType</td>
+                                <td>@log.Source</td>
+                                <td>@(log.DeviceId ?? "-")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+        </fieldset>
+
         <!-- Reason -->
 
         <fieldset>
@@ -173,7 +245,48 @@
 
             </div>
 
+            @if (!string.IsNullOrEmpty(Model.SupportingDocument))
+            {
+                <p>
+                    <i class="icon-attachment position-left"></i>
+                    <a href="@Model.SupportingDocument" target="_blank" rel="noopener">View supporting document</a>
+                </p>
+            }
+
         </fieldset>
+
+        @if (Model.IsApplied)
+        {
+            <!-- Applied correction -->
+
+            <fieldset>
+
+                <legend class="text-semibold">
+                    <i class="icon-checkmark-circle position-left"></i>
+                    Applied to Attendance
+                </legend>
+
+                <div class="row">
+
+                    <div class="col-md-3">
+                        <label class="text-semibold text-muted">Approved First In</label>
+                        <h6>@(Model.ApprovedFirstIn?.ToString("dd-MMM-yyyy hh:mm tt") ?? "-")</h6>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="text-semibold text-muted">Approved Last Out</label>
+                        <h6>@(Model.ApprovedLastOut?.ToString("dd-MMM-yyyy hh:mm tt") ?? "-")</h6>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="text-semibold text-muted">Applied On</label>
+                        <h6>@(Model.AppliedDate?.ToLocalTime().ToString("dd-MMM-yyyy hh:mm tt") ?? "-")</h6>
+                    </div>
+
+                </div>
+
+            </fieldset>
+        }
 
         <!-- Approval Information -->
 

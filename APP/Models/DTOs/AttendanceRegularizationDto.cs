@@ -35,6 +35,36 @@ namespace APP.Models.DTOs
         [StringLength(500, ErrorMessage = "Reason cannot exceed 500 characters")]
         public string? Reason { get; set; }
 
+        public string? RequestNumber { get; set; }
+
+        public RegularizationType? RegularizationType { get; set; }
+
+        public string? RegularizationTypeName { get; set; }
+
+        public string? ShiftId { get; set; }
+
+        public string? ShiftName { get; set; }
+
+        // Scheduled shift timing, formatted "hh:mm tt" for display.
+        public string? ScheduledIn { get; set; }
+
+        public string? ScheduledOut { get; set; }
+
+        public string? SupportingDocument { get; set; }
+
+        [Display(Name = "Approved First In")]
+        public DateTime? ApprovedFirstIn { get; set; }
+
+        [Display(Name = "Approved Last Out")]
+        public DateTime? ApprovedLastOut { get; set; }
+
+        public string? FinalApprovalRemarks { get; set; }
+
+        // Set once the approved correction has been written to Attendance.
+        public DateTime? AppliedDate { get; set; }
+
+        public bool IsApplied { get; set; }
+
         public ApprovalStatus Status { get; set; }
 
         public string? ApprovedBy { get; set; }
@@ -83,6 +113,17 @@ namespace APP.Models.DTOs
         [Display(Name = "Requested Last Out")]
         public DateTime? RequestedLastOut { get; set; }
 
+        [Required(ErrorMessage = "Regularization type is required")]
+        [Display(Name = "Regularization Type")]
+        public RegularizationType? RegularizationType { get; set; }
+
+        // Relative path / file name of an uploaded supporting document.
+        public string? SupportingDocument { get; set; }
+
+        // Posted by the form; saved to disk by the controller, which then
+        // clears it (only SupportingDocument travels to the API).
+        public IFormFile? UploadDocument { get; set; }
+
         [Required(ErrorMessage = "Reason is required")]
         [StringLength(500, ErrorMessage = "Reason cannot exceed 500 characters")]
         public string? Reason { get; set; }
@@ -108,6 +149,12 @@ namespace APP.Models.DTOs
 
         [StringLength(500)]
         public string? Remarks { get; set; }
+
+        // Optional: the final approver may correct the requested times.
+        // Null = approve exactly what was requested.
+        public DateTime? ApprovedFirstIn { get; set; }
+
+        public DateTime? ApprovedLastOut { get; set; }
 
         public DateTime CreatedOn { get; set; }
 
@@ -173,5 +220,19 @@ namespace APP.Models.DTOs
         public DateTime? ToDate { get; set; }
 
         public string TenantId { get; set; }
+    }
+
+    // One punch on the attendance day a regularization request is about,
+    // shown to approvers so they can compare device punches with the
+    // requested correction. Read-only - regularization never edits these.
+    public class RegularizationPunchLogDto
+    {
+        public DateTime PunchTime { get; set; }
+        public string PunchType { get; set; }
+
+        // Biometric | Regularization | Manual | Device
+        public string Source { get; set; }
+
+        public string? DeviceId { get; set; }
     }
 }

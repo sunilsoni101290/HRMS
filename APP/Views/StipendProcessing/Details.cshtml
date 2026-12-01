@@ -1,0 +1,157 @@
+@using Application.DTOs.Payroll
+@model StipendProcessingDetailDto
+@{
+    var run = Model.Run;
+    ViewData["Title"] = "Stipend Run - " + run.RunNumber;
+    bool canEdit = (bool)(ViewBag.CanEdit ?? false), canApprove = (bool)(ViewBag.CanApprove ?? false), canExport = (bool)(ViewBag.CanExport ?? false);
+    bool draft = run.Status == 1, pending = run.Status == 2, approved = run.Status == 3, processed = run.Status == 4, paid = run.Status == 5;
+    var inr = new System.Globalization.CultureInfo("en-IN");
+    string M(decimal v) => v.ToString("#,##0.00", inr);
+    string Dtm(DateTime? d) => d.HasValue ? d.Value.ToLocalTime().ToString("dd-MMM-yyyy HH:mm") : "-";
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "-";
+    string Act(string a, string title, string text, string confirm, bool remarks, bool optional = true)
+    {
+        var r = remarks ? "true" : "false"; var o = optional ? "true" : "false";
+        return "CtcPolicy.act('" + a + "','" + run.Id + "',{ title:'" + title + "', text:'" + text + "', confirm:'" + confirm + "', remarks:" + r + ", optional:" + o + " })";
+    }
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+<div class="cp-page">
+    <form id="cpToken" method="post" data-base="@Url.Content("~/StipendProcessing/")" style="display:none">@Html.AntiForgeryToken()</form>
+    <div class="cp-head">
+        <div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span> <a asp-action="Index">Stipend Processing</a> <span>/</span> <b>@run.RunNumber</b></div>
+            <div class="cp-head-main"><h4 class="cp-title"><i class="bi bi-calendar-check"></i> @run.RunNumber - @run.PeriodText</h4>
+                <partial name="~/Views/StipendStructure/_StipendBadge.cshtml" model="run.StatusText" /></div>
+        </div>
+        <div class="cp-head-actions">
+            <a asp-action="Index" class="cp-btn">Back</a>
+            @if (canExport) { <a asp-action="Export" asp-route-id="@run.Id" class="cp-btn"><i class="bi bi-file-earmark-excel"></i> Export</a> }
+            @if (canEdit && draft) { <a href="javascript:void(0)" class="cp-btn" onclick="@Html.Raw(Act("Recalculate", "Recalculate run?", "Amounts are recalculated from the latest attendance and assignments. Manual deductions are kept.", "Recalculate", false))"><i class="bi bi-arrow-repeat"></i> Recalculate</a>
+                <a href="javascript:void(0)" class="cp-btn primary" onclick="@Html.Raw(Act("Submit", "Submit for approval?", "The run can no longer be edited after submission.", "Submit", true))"><i class="bi bi-send"></i> Submit</a> }
+            @if (canApprove && pending) { <a href="javascript:void(0)" class="cp-btn primary" onclick="@Html.Raw(Act("Approve", "Approve this run?", "Approved runs are locked.", "Approve", true))"><i class="bi bi-check2-circle"></i> Approve</a>
+                <a href="javascript:void(0)" class="cp-btn danger" onclick="@Html.Raw(Act("Reject", "Reject this run?", "Remarks are required:", "Reject", true, false))"><i class="bi bi-x-circle"></i> Reject</a> }
+            @if (canApprove && approved) { <a href="javascript:void(0)" class="cp-btn primary" onclick="@Html.Raw(Act("Process", "Process this run?", "The run is finalised and locked for payment.", "Process", true))"><i class="bi bi-gear"></i> Process</a> }
+            @if (canApprove && processed) { <a href="javascript:void(0)" class="cp-btn primary" data-toggle="modal" data-target="#payModal"><i class="bi bi-cash-coin"></i> Mark as Paid</a> }
+            @if (canApprove && (draft || pending || approved)) { <a href="javascript:void(0)" class="cp-btn danger" onclick="@Html.Raw(Act("Cancel", "Cancel this run?", "Remarks are required:", "Cancel run", true, false))"><i class="bi bi-slash-circle"></i> Cancel</a> }
+            @if (canApprove && (processed || paid)) { <a href="javascript:void(0)" class="cp-btn danger" onclick="@Html.Raw(Act("Reverse", "Reverse this run?", "All lines are released so the month can be processed again. Remarks are required:", "Reverse", true, false))"><i class="bi bi-arrow-counterclockwise"></i> Reverse</a> }
+        </div>
+    </div>
+
+    @if (Model.Warnings.Any())
+    {
+        <div class="stp-warn"><b>Review before approving</b><ul>@foreach (var w in Model.Warnings.Take(10)) { <li>@w</li> }@if (Model.Warnings.Count > 10) { <li>+ @(Model.Warnings.Count - 10) more</li> }</ul></div>
+    }
+
+    <div class="ei-stats" style="margin-top:12px">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-users4"></i></div><div><div class="num">@run.TotalEmployees</div><div class="lbl">Employees</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-coins"></i></div><div><div class="num" style="font-size:18px">₹ @M(run.TotalGross)</div><div class="lbl">Gross Stipend</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-minus-circle2"></i></div><div><div class="num" style="font-size:18px">₹ @M(run.TotalDeductions)</div><div class="lbl">Deductions</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-wallet"></i></div><div><div class="num" style="font-size:18px">₹ @M(run.TotalNet)</div><div class="lbl">Net Payable</div></div></div>
+    </div>
+
+    <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-people"></i> Employee Stipends</h5>@if (draft) { <small>Use Edit to add deductions or exclude an employee.</small> }</div>
+        <div class="cp-card-b" style="overflow:auto"><table class="ei-table">
+            <thead><tr><th>Employee</th><th>Department</th><th>Structure</th><th>Rate</th><th class="text-right">Payable Days</th><th class="text-right">Gross</th><th class="text-right">Deductions</th><th class="text-right">Net</th><th>Payment</th><th>Status</th>@if (canEdit && draft) { <th style="width:70px"></th> }</tr></thead>
+            <tbody>
+            @foreach (var l in Model.Lines)
+            {
+                <tr class="@(l.Excluded ? "stp-line-ex" : "")" title="@l.Breakdown">
+                    <td><b>@l.EmployeeCode</b> @l.EmployeeName@if (l.Excluded) { <br /><small>Excluded: @l.ExcludeReason</small> }</td>
+                    <td>@l.Department</td><td>@l.StructureCode v@(l.StructureVersion)</td><td>@l.RateText</td>
+                    <td class="text-right">@l.PayableDays.ToString("0.##") / @l.PeriodDays.ToString("0.##")@if (l.AbsentDays > 0) { <br /><small class="text-muted">absent @l.AbsentDays.ToString("0.##")</small> }</td>
+                    <td class="text-right">@M(l.GrossAmount)</td><td class="text-right">@M(l.TotalDeductions)</td><td class="text-right"><b>@M(l.NetAmount)</b></td>
+                    <td>@l.PaymentMethod@if (!string.IsNullOrEmpty(l.BankAccountReference)) { <br /><small class="text-muted">@l.BankAccountReference</small> }</td>
+                    <td>@l.PaymentStatus@if (!l.Excluded && (processed || paid)) { <br /><a asp-controller="StipendPayslip" asp-action="Open" asp-route-id="@l.Id" class="text-primary"><small>Payslip</small></a> }</td>
+                    @if (canEdit && draft) { <td><button type="button" class="btn btn-default btn-xs js-edit-line" data-line="@System.Text.Json.JsonSerializer.Serialize(l)"><i class="icon-pencil7"></i> Edit</button></td> }
+                </tr>
+            }
+            @if (!Model.Lines.Any()) { <tr><td colspan="11" class="text-center text-muted">No lines.</td></tr> }
+            <tr class="stp-tot"><td colspan="5" class="text-right">Total (excluding excluded lines)</td><td class="text-right">@M(run.TotalGross)</td><td class="text-right">@M(run.TotalDeductions)</td><td class="text-right">@M(run.TotalNet)</td><td colspan="@(canEdit && draft ? 3 : 2)"></td></tr>
+            </tbody></table>
+            <div class="stp-sub">Hover a row to see how its amount was calculated. PF, ESI and gratuity are not applied to stipends.</div></div></div>
+
+    <div class="cp-two"><div class="l">
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-info-circle"></i> Run Information</h5></div><div class="cp-card-b"><table class="cp-kv">
+            <tr><td>Period</td><td>@Dt(run.PeriodFrom) - @Dt(run.PeriodTo)</td></tr>
+            <tr><td>Created</td><td>@Dtm(run.CreatedOn) by @(run.CreatedByName ?? "-")</td></tr>
+            <tr><td>Submitted</td><td>@(run.SubmittedOn.HasValue ? Dtm(run.SubmittedOn) + " by " + (run.SubmittedBy ?? "-") : "-")</td></tr>
+            <tr><td>Approved</td><td>@(run.ApprovedOn.HasValue ? Dtm(run.ApprovedOn) + " by " + (run.ApprovedBy ?? "-") : "-")</td></tr>
+            <tr><td>Processed</td><td>@(run.ProcessedOn.HasValue ? Dtm(run.ProcessedOn) + " by " + (run.ProcessedBy ?? "-") : "-")</td></tr>
+            <tr><td>Paid</td><td>@(run.PaidOn.HasValue ? Dt(run.PaidOn) + (string.IsNullOrEmpty(run.PaymentReference) ? "" : " (Ref " + run.PaymentReference + ")") : "-")</td></tr>
+            <tr><td>Remarks</td><td>@(string.IsNullOrEmpty(run.Remarks) ? "-" : run.Remarks)</td></tr></table></div></div></div>
+        <div class="r"><div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-clock-history"></i> Audit Trail</h5></div><div class="cp-card-b"><div class="cp-tl">
+            @foreach (var e in Model.Events) { <div class="cp-tl-i"><div class="cp-tl-dot"><i class="bi bi-circle-fill"></i></div><div><b>@e.Action</b> <small class="text-muted">@e.NewStatus</small><br /><small class="text-muted">@Dtm(e.ActionOn) by @(e.ActionBy ?? "-")</small>@if (!string.IsNullOrEmpty(e.Remarks)) { <br /><small>@e.Remarks</small> }</div></div> }
+        </div></div></div></div>
+    </div>
+</div>
+
+@if (canApprove && processed)
+{
+    <div class="modal fade" id="payModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+        <form asp-action="Pay" method="post">
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Mark run as paid</h5></div>
+            <div class="modal-body">
+                <input type="hidden" name="id" value="@run.Id" />
+                <div class="form-group"><label>Payment date</label><input type="date" name="paidOn" class="form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+                <div class="form-group"><label>Reference (batch / UTR)</label><input name="reference" class="form-control" maxlength="100" /></div>
+                <div class="form-group"><label>Remarks</label><input name="remarks" class="form-control" maxlength="400" /></div>
+                <p class="text-muted">Net payable: <b>₹ @M(run.TotalNet)</b> to @run.TotalEmployees employee(s). A payment record is written for every line.</p>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button type="submit" class="btn btn-primary">Confirm payment</button></div>
+            @Html.AntiForgeryToken()
+        </form></div></div></div>
+}
+@if (canEdit && draft)
+{
+    <div class="modal fade" id="lineModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+        <form asp-action="UpdateLine" method="post" id="lineForm">
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title" id="lmTitle">Edit line</h5></div>
+            <div class="modal-body">
+                <input type="hidden" name="id" value="@run.Id" /><input type="hidden" name="lineId" id="lmLineId" />
+                <p class="text-muted" id="lmInfo"></p>
+                <div class="form-group"><label style="font-weight:400"><input type="checkbox" name="excluded" id="lmExcluded" value="true" /> Exclude this employee from the run</label>
+                    <input name="excludeReason" id="lmReason" class="form-control" maxlength="300" placeholder="Reason (required when excluded)" style="margin-top:6px" /></div>
+                <div class="form-group"><label>Deductions <small class="text-muted" id="lmAllowed"></small></label><div id="lmDeds"></div>
+                    <button type="button" class="btn btn-default btn-xs" id="lmAdd"><i class="icon-plus22"></i> Add deduction</button></div>
+                <div class="form-group"><label>Remarks</label><input name="remarks" id="lmRemarks" class="form-control" maxlength="500" /></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button type="submit" class="btn btn-primary">Save line</button></div>
+            @Html.AntiForgeryToken()
+        </form></div></div></div>
+}
+@section Scripts {
+    <script src="~/js/ctc-policy.js" asp-append-version="true"></script>
+    <script>
+    (function () {
+        var $ = window.jQuery; if (!$) return;
+        var cur = null;
+        function addRow(type, amount, remarks) {
+            var allowed = cur.allowedDeductions || cur.AllowedDeductions || [];
+            var row = $('<div class="stp-ded-row"></div>');
+            var sel = $('<select name="dedType" class="form-control no-search"></select>');
+            allowed.forEach(function (t) { sel.append($('<option></option>').val(t).text(t).prop('selected', t === type)); });
+            row.append(sel);
+            row.append($('<input type="number" name="dedAmount" step="0.01" min="0" class="form-control" />').val(amount == null ? '0' : amount));
+            row.append($('<input type="text" name="dedRemarks" maxlength="300" class="form-control" placeholder="Remarks" />').val(remarks || ''));
+            row.append($('<button type="button" class="btn btn-default btn-xs">&times;</button>').on('click', function () { row.remove(); }));
+            $('#lmDeds').append(row);
+        }
+        $(document).on('click', '.js-edit-line', function () {
+            cur = JSON.parse(this.getAttribute('data-line'));
+            var g = function (n) { return cur[n] !== undefined ? cur[n] : cur[n.charAt(0).toUpperCase() + n.slice(1)]; };
+            $('#lmLineId').val(g('id')); $('#lmTitle').text('Edit - ' + g('employeeCode') + ' ' + g('employeeName'));
+            $('#lmInfo').text('Stipend ' + Number(g('grossAmount')).toLocaleString('en-IN', { minimumFractionDigits: 2 }) + ' (' + g('structureCode') + ' v' + g('structureVersion') + ')');
+            $('#lmExcluded').prop('checked', !!g('excluded')); $('#lmReason').val(g('excludeReason') || ''); $('#lmRemarks').val(g('remarks') || '');
+            var allowed = g('allowedDeductions') || [];
+            $('#lmAllowed').text(allowed.length ? '(allowed: ' + allowed.join(', ') + ')' : '(none enabled on this structure)');
+            $('#lmAdd').prop('disabled', !allowed.length);
+            $('#lmDeds').empty();
+            (g('deductions') || []).forEach(function (d) { addRow(d.deductionType || d.DeductionType, d.amount != null ? d.amount : d.Amount, d.remarks || d.Remarks); });
+            $('#lineModal').modal('show');
+        });
+        $('#lmAdd').on('click', function () { addRow(null, 0, ''); });
+    })();
+    </script>
+}

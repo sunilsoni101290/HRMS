@@ -151,6 +151,20 @@ namespace APP.Helpers
             ReturnedToEmployee = 8 // an approver sent it back for correction - waiting on the employee, not an approver
         }
 
+        // Mirrors Domain.Enums.EnumExtensions.RegularizationType (same numeric values).
+        public enum RegularizationType
+        {
+            MissingIn = 1,
+            MissingOut = 2,
+            MissingInAndOut = 3,
+            IncorrectIn = 4,
+            IncorrectOut = 5,
+            IncorrectInAndOut = 6,
+            BiometricDeviceFailure = 7,
+            AttendanceNotSynchronized = 8,
+            OtherAuthorizedReason = 9
+        }
+
         public enum EmploymentType
         {
             Unknown = 0,

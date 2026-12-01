@@ -1,7 +1,6 @@
 using API.BackgroundServices;
 using API.Middleware;
 using Application.DTOs.Attendances;
-using FluentValidation;
 using Application.Interfaces;
 using Application.Interfaces.Attendances;
 using Application.Interfaces.Auth;
@@ -22,12 +21,14 @@ using Application.Services.ErrorLogs;
 using Application.Services.JWT_Token;
 using Application.Services.Leaves;
 using Application.Services.Masters;
+using FluentValidation;
 using Infrastructure;
 using Infrastructure.Data;
 using Infrastructure.Interfaces;
 using Infrastructure.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -35,12 +36,51 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 // ======================================================
-// DATABASE
+// DATABASE CONFIGURATION
 // ======================================================
+
+var connectionString = builder.Configuration
+    .GetConnectionString("ERPConnection");
+
+if (string.IsNullOrWhiteSpace(connectionString))
+{
+    throw new InvalidOperationException(
+        "ERPConnection is missing. Please verify appsettings.Production.json and ASPNETCORE_ENVIRONMENT.");
+}
+
+try
+{
+    // SQL Server connection string validation
+    var sqlConnectionBuilder =
+        new SqlConnectionStringBuilder(connectionString);
+
+    // Temporary hosting workaround:
+    // Use this only if SQL Server certificate is not trusted
+    // by the hosting server.
+    sqlConnectionBuilder.Encrypt = true;
+    sqlConnectionBuilder.TrustServerCertificate = true;
+
+    connectionString = sqlConnectionBuilder.ConnectionString;
+
+    // Safe diagnostic information - never log password
+    Console.WriteLine("========== DATABASE CONFIGURATION ==========");
+    Console.WriteLine($"Environment: {builder.Environment.EnvironmentName}");
+    Console.WriteLine($"SQL Server: {sqlConnectionBuilder.DataSource}");
+    Console.WriteLine($"Database: {sqlConnectionBuilder.InitialCatalog}");
+    Console.WriteLine($"Encrypt: {sqlConnectionBuilder.Encrypt}");
+    Console.WriteLine($"TrustServerCertificate: {sqlConnectionBuilder.TrustServerCertificate}");
+    Console.WriteLine("=============================================");
+}
+catch (Exception ex)
+{
+    throw new InvalidOperationException(
+        "Invalid ERPConnection configuration.", ex);
+}
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
     options.UseSqlServer(
-        builder.Configuration.GetConnectionString("ERPConnection"),
+        connectionString,
         sqlOptions =>
         {
             sqlOptions.EnableRetryOnFailure(
@@ -51,42 +91,11 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
             sqlOptions.CommandTimeout(120);
         });
 
-    // Phase 16 - automatic Loan & Advance audit trail; one interceptor
-    // instance per DbContextOptions build (= per request scope), so its
-    // between-hooks state is never shared across concurrent requests. See
-    // Infrastructure/Interceptors/LoanAdvanceAuditInterceptor.cs.
-    options.AddInterceptors(new Infrastructure.Interceptors.LoanAdvanceAuditInterceptor());
+    // Existing Loan & Advance Audit Interceptor
+    options.AddInterceptors(
+        new Infrastructure.Interceptors.LoanAdvanceAuditInterceptor());
 });
 
-// eSSL eTimeTrackLite1 direct-SQL attendance integration - EsslDbContext
-// (Infrastructure/EsslIntegration/EsslDbContext.cs) is a SEPARATE
-// DbContext/connection from ApplicationDbContext (requirement: never fold
-// the vendor's database into the primary HRMS EF Core DbContext), but it is
-// NOT registered with AddDbContext here - since the Settings page made the
-// server/database/credentials editable per-tenant at runtime,
-// EsslAttendanceDataSource now builds a short-lived EsslDbContext instance
-// per call from that tenant's persisted EsslIntegrationSetting row (falling
-// back to EsslDatabase:ConnectionString in appsettings.json only if no row
-// has been saved yet) instead of a single fixed connection string resolved
-// once at app startup. See EsslAttendanceDataSource.BuildConnectionStringAsync.
-//
-// Data Protection (built into the ASP.NET Core shared framework - no new
-// package) is what encrypts the saved eSSL database password at rest; both
-// EsslAttendanceDataSource and EsslAttendanceSyncService create an
-// IDataProtector with the exact same purpose string
-// ("EsslIntegration.DatabasePassword.v1") so Protect/Unprotect round-trip.
-//
-// PersistKeysToFileSystem is required under IIS: the default key storage
-// location depends on a loaded user profile, which the ApplicationPoolIdentity
-// IIS runs this app as does NOT have. Without this, a new key ring is
-// silently generated on every app pool recycle/restart - which doesn't just
-// invalidate cookies, it makes every eSSL password already encrypted with
-// the OLD key permanently undecryptable (Unprotect throws). Keys are stored
-// under App_Data\Keys, next to the app, so the IIS Application Pool
-// identity needs Modify rights there (see deployment guide's folder
-// permissions section) - same folder survives publishes since dotnet
-// publish doesn't delete existing files by default (DeleteExistingFiles=false
-// in the LocalIIS profile).
 builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(
         Path.Combine(builder.Environment.ContentRootPath, "App_Data", "Keys")))
@@ -230,6 +239,8 @@ builder.Services.AddScoped<IBiometricAgentService, BiometricAgentService>();
 builder.Services.AddScoped<IAttendanceProcessorService,AttendanceProcessorService>();
 builder.Services.AddScoped<IEmployeeBiometricMappingService, EmployeeBiometricMappingService>();
 builder.Services.AddScoped<IEsslAttendanceDataSource, EsslAttendanceDataSource>();
+// dbo.AttenInfo is the ONLY punch source of the eSSL auto-sync (DeviceLogs is never read).
+builder.Services.AddScoped<Application.Interfaces.Attendances.IAttenInfoDataSource, Application.Services.Attendances.AttenInfoDataSource>();
 // SQL Server stored-procedure-based bulk staging write path for
 // BiometricAttendanceLogs - see EsslBulkAttendanceLogWriter.cs and
 // EsslBulkStaging.sql (run that script once against this database before
@@ -276,6 +287,11 @@ builder.Services.AddScoped<IAttendancePolicyService, AttendancePolicyService>();
 builder.Services.AddScoped<IWfhRequestService, WfhRequestService>();
 builder.Services.AddScoped<IOnDutyRequestService, OnDutyRequestService>();
 builder.Services.AddScoped<IShortLeaveRequestService, ShortLeaveRequestService>();
+
+// Overtime (OT) management - policy, centralized calculation, request workflow.
+builder.Services.AddScoped<Application.Interfaces.Overtime.IOvertimePolicyService, Application.Services.Overtime.OvertimePolicyService>();
+builder.Services.AddScoped<Application.Interfaces.Overtime.IOvertimeCalculationService, Application.Services.Overtime.OvertimeCalculationService>();
+builder.Services.AddScoped<Application.Interfaces.Overtime.IOvertimeRequestService, Application.Services.Overtime.OvertimeRequestService>();
 builder.Services.AddScoped<ICompOffService, CompOffService>();
 builder.Services.AddScoped<IProbationConfirmationService, ProbationConfirmationService>();
 builder.Services.AddScoped<IPipService, PipService>();
@@ -292,6 +308,7 @@ builder.Services.AddScoped<ICountryService, CountryService>();
 builder.Services.AddScoped<IStateService, StateService>();
 builder.Services.AddScoped<ICityService, CityService>();
 builder.Services.AddScoped<IDropdownService,DropdownService>();
+builder.Services.AddScoped<IDropdownSearchService, DropdownSearchService>();
 builder.Services.AddScoped<IShiftService, ShiftService>();
 builder.Services.AddScoped<IEmployeeShiftMappingService, EmployeeShiftMappingService>();
 builder.Services.AddScoped<IHolidayGroupService, HolidayGroupService>();
@@ -305,6 +322,12 @@ builder.Services.AddScoped<Application.Interfaces.Assets.IAssetAllocationService
 // ===================== Payroll Module =====================
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryComponentService, Application.Services.PayrollService.SalaryComponentService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryStructureService, Application.Services.PayrollService.SalaryStructureService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.ICtcSalaryService, Application.Services.PayrollService.CtcSalaryService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendStructureService, Application.Services.PayrollService.StipendStructureService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendAssignmentService, Application.Services.PayrollService.StipendAssignmentService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendProcessingService, Application.Services.PayrollService.StipendProcessingService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendPayslipService, Application.Services.PayrollService.StipendPayslipService>();
+builder.Services.AddScoped<Application.Interfaces.SoftDelete.ISoftDeleteService, Application.Services.SoftDelete.SoftDeleteService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryTemplateService, Application.Services.PayrollService.SalaryTemplateService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IPayrollBusinessService, Application.Services.PayrollService.PayrollBusinessService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryCalculationService, Application.Services.PayrollService.SalaryCalculationService>();
@@ -497,15 +520,33 @@ app.UseAuthorization();
 // Controllers
 app.MapControllers();
 
-// ======================================================
-// DATABASE SEEDER
-// ======================================================
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider
-                  .GetRequiredService<ApplicationDbContext>();
 
-    await DbSeeder.SeedAsync(db);
+// ======================================================
+// DATABASE SEEDER - STARTUP
+// ======================================================
+try
+{
+    using (var scope = app.Services.CreateScope())
+    {
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        app.Logger.LogInformation(
+            "PROSAEC HRMS: Database seeding started.");
+
+        await DbSeeder.SeedAsync(db);
+
+        app.Logger.LogInformation(
+            "PROSAEC HRMS: Database seeding completed successfully.");
+    }
+}
+catch (Exception ex)
+{
+    app.Logger.LogCritical(
+        ex,
+        "PROSAEC HRMS API startup failed during database seeding.");
+
+    throw;
 }
 
 // ======================================================

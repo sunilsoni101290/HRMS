@@ -285,7 +285,7 @@
     });
     $('#pmTable').on('click', '.pm-del', function () {
         var p = byId($(this).attr('data-id')); if (!p) return;
-        swal({ title: 'Delete "' + p.name + '"?', text: 'This cannot be undone.', type: 'warning', showCancelButton: true, confirmButtonText: 'Delete' }, function (ok) {
+        swal({ title: 'Delete "' + p.name + '"?', text: 'It will be moved to the Recycle Bin and can be restored by an administrator.', type: 'warning', showCancelButton: true, confirmButtonText: 'Delete' }, function (ok) {
             if (!ok) return;
             post(urls.del + '?id=' + encodeURIComponent(p.id)).done(function () { load(); })
                 .fail(function (x) { setTimeout(function () { notify('error', 'Cannot delete', errText(x)); }, 300); });

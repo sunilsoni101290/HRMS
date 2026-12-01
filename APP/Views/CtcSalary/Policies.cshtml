@@ -1,0 +1,89 @@
+@using APP.Models.UI
+@using APP.Models.DTOs
+@model List<CtcPolicyVm>
+@{
+    ViewData["Title"] = "CTC Salary Policies";
+    var list = Model ?? new List<CtcPolicyVm>();
+    bool canAdd = (bool)(ViewBag.CanAdd ?? false), canExport = (bool)(ViewBag.CanExport ?? false);
+    var inr = new System.Globalization.CultureInfo("en-IN");
+    string M(decimal v) => "₹ " + v.ToString("#,##0.00", inr);
+    string Pc(decimal v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    // one short line per rule, e.g. "50% of Gross", "40% of Basic", "Fixed \u20B9 46,875 / mo"
+    string Rule(int method, string methodText, decimal? pct, decimal? amt)
+        => method == 3 ? (amt.HasValue ? "Fixed " + M(amt.Value) + " / mo" : "Not set")
+                       : (pct.HasValue ? Pc(pct.Value) + " " + methodText.Replace("% of ", "of ") : "Not set");
+    var header = new IndexHeaderModel
+    {
+        Title = "CTC Salary Policies",
+        Subtitle = "Versioned CTC to salary-breakup rules with HR approval. An approved policy is read-only; editing it creates a new version.",
+        Icon = "bi bi-file-earmark-ruled",
+        Actions =
+        {
+            new IndexAction { Text = "CTC Salary Structure", Url = Url.Action("Create")!, Icon = "icon-calculator2" },
+            new IndexAction { Text = "Professional Tax Rules", Url = Url.Action("PtRules")!, Icon = "icon-coins" },
+            new IndexAction { Text = "Export Excel", Url = Url.Action("ExportPolicies")!, Icon = "icon-file-excel", Visible = canExport },
+            new IndexAction { Text = "Export PDF", Url = "javascript:window.print()", Icon = "icon-file-pdf" },
+            new IndexAction { Text = "Add New Policy", Url = Url.Action("CreatePolicy")!, Style = "primary", Icon = "icon-plus22", Visible = canAdd }
+        }
+    };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+
+<div class="cp-page">
+    <form id="cpToken" method="post" data-base="@Url.Content("~/CtcSalary/")" style="display:none">@Html.AntiForgeryToken()</form>
+    <partial name="_IndexHeader" model="header" />
+
+    <div class="ei-stats">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-file-text2"></i></div><div><div class="num">@list.Count</div><div class="lbl">Total Policies</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-checkmark-circle"></i></div><div><div class="num">@list.Count(x => x.StatusText == "Active")</div><div class="lbl">Active Policies</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-pencil7"></i></div><div><div class="num">@list.Count(x => x.StatusText == "Draft" || x.StatusText == "Rejected")</div><div class="lbl">Draft Policies</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-hour-glass"></i></div><div><div class="num">@list.Count(x => x.StatusText == "Pending")</div><div class="lbl">Pending Approval</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-cross-circle"></i></div><div><div class="num">@list.Count(x => x.StatusText == "Inactive")</div><div class="lbl">Inactive Policies</div></div></div>
+    </div>
+
+    <div class="ei-card ei-card-body" style="margin-bottom:16px">
+        <div class="ei-filters">
+            <div><label for="fName">Policy name</label><input id="fName" class="form-control" placeholder="Search name" /></div>
+            <div><label for="fCode">Policy code</label><input id="fCode" class="form-control" placeholder="e.g. CTC-001" /></div>
+            <div><label for="fVer">Version</label><input id="fVer" class="form-control" placeholder="e.g. v1" /></div>
+            <div><label for="fStatus">Status</label>
+                <select id="fStatus" class="form-control"><option value="">All</option><option>Active</option><option>Approved</option><option>Draft</option><option>Pending</option><option>Rejected</option><option>Inactive</option></select></div>
+            <div><label for="fDate">Effective date</label><input id="fDate" type="date" class="form-control" /></div>
+            <div><label for="fBy">Created by</label><input id="fBy" class="form-control" placeholder="Name" /></div>
+            <div class="cp-reset"><button type="button" id="fReset" class="btn btn-default">Reset</button></div>
+        </div>
+    </div>
+
+    <div class="ei-card cp-list" style="padding:8px 8px 0">
+        <div class="cp-tbl-wrap"><table id="policyTable" class="ei-table datatable-basic">
+            <thead>
+                <tr><th style="width:60px">Sr. No.</th><th>Policy Name</th><th>Policy Code</th><th>Version</th><th>Effective From</th><th>Basic Rule</th><th>HRA Rule</th><th>ESI Limit</th><th>Gratuity Rate</th><th>Status</th><th>Created By</th><th class="text-center" style="width:90px">Actions</th></tr>
+            </thead>
+            <tbody>
+                @{ int sr = 1; }
+                @foreach (var p in list)
+                {
+                    <tr>
+                        <td>@(sr++)</td>
+                        <td><a asp-action="PolicyDetails" asp-route-id="@p.Id" class="text-semibold">@p.Name</a></td>
+                        <td><span class="ei-code">@p.PolicyCode</span></td>
+                        <td data-order="@p.Version">@p.VersionText</td>
+                        <td data-order="@p.EffectiveFrom.ToString("yyyyMMdd")">@p.EffectiveFrom.ToString("dd-MMM-yyyy")</td>
+                        <td>@Rule(p.BasicMethod, p.BasicMethodText, p.BasicPercent, p.BasicFixedMonthly)</td>
+                        <td>@Rule(p.HraMethod, p.HraMethodText, p.HraPercent, p.HraFixedMonthly)</td>
+                        <td>@M(p.EsiGrossLimit)</td>
+                        <td>@Pc(p.GratuityRate)</td>
+                        <td data-search="@p.StatusText"><partial name="_PolicyStatusBadge" model="p.StatusText" /></td>
+                        <td>@p.CreatedByName</td>
+                        <td class="text-center"><partial name="_PolicyRowActions" model="p" /></td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/ctc-policy.js" asp-append-version="true"></script>
+    <script>CtcPolicy.initIndex();</script>
+}

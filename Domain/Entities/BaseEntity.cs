@@ -16,6 +16,11 @@ namespace Domain.Entities
 
         public bool IsDeleted { get; set; } = false;
 
+        // Soft-delete audit (set centrally by Infrastructure.SoftDelete.SoftDeleteProcessor;
+        // never set these by hand in services).
+        public DateTime? DeletedOn { get; set; }
+        public string? DeletedBy { get; set; }
+
         public DateTime CreatedOn { get; set; } = DateTime.UtcNow;
         public string CreatedBy { get; set; }
 

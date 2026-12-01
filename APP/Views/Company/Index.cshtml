@@ -1,261 +1,92 @@
-﻿@model IEnumerable<CompanyDto>
+﻿@using APP.Models.UI
+@model IEnumerable<CompanyDto>
+@{
+    ViewData["Title"] = "Company Management";
+    var list = Model?.ToList() ?? new List<CompanyDto>();
+    string Loc(CompanyDto c) => string.Join(", ", new[] { c.CityName, c.StateName }.Where(x => !string.IsNullOrWhiteSpace(x)));
+    var header = new IndexHeaderModel
+    {
+        Title = "Company Management",
+        Subtitle = "Manage your companies, legal details and branches.",
+        Actions =
+        {
+            new IndexAction { Text = "Export", Url = Url.Action("Export")!, Icon = "icon-file-download" },
+            new IndexAction { Text = "Add Company", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22" }
+        }
+    };
+}
+<link rel="stylesheet" href="~/css/company.css" asp-append-version="true" />
 
-<div class="panel panel-flat">
+<div class="cmp-page">
+    <partial name="_IndexHeader" model="header" />
 
-    <div class="panel-heading">
-
-        <h5 class="panel-title">
-
-            <i class="icon-office position-left"></i>
-            Company Management
-
-        </h5>
-
-        <div class="heading-elements">
-
-            <a asp-action="Create"
-               class="btn bg-primary btn-sm">
-
-                <i class="icon-plus22 position-left"></i>
-                Add Company
-
-            </a>
-
-            <a asp-action="Create"
-               asp-controller="Branch"
-               class="btn bg-success btn-sm">
-
-                <i class="icon-plus22 position-left"></i>
-                Add Branch
-
-            </a>
-
-        </div>
-
+    <div class="ei-stats">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-office"></i></div><div><div class="num">@list.Count</div><div class="lbl">Total Companies</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-checkmark-circle"></i></div><div><div class="num">@list.Count(x => x.IsActive)</div><div class="lbl">Active</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-cross-circle"></i></div><div><div class="num">@list.Count(x => !x.IsActive)</div><div class="lbl">Inactive</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-file-text2"></i></div><div><div class="num">@list.Count(x => !string.IsNullOrEmpty(x.GSTNumber))</div><div class="lbl">GST Registered</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-tree7"></i></div><div><div class="num">@list.Sum(x => x.BranchCount)</div><div class="lbl">Total Branches</div></div></div>
     </div>
 
-    <!-- KPI Cards -->
-
-    <div class="panel-body">
-
-        <div class="row">
-
-            <div class="col-md-3">
-
-                <div class="panel bg-primary-400">
-
-                    <div class="panel-body text-center">
-
-                        <h3 class="no-margin">
-                            @Model.Count()
-                        </h3>
-
-                        <span>Total Companies</span>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="col-md-3">
-
-                <div class="panel bg-success-400">
-
-                    <div class="panel-body text-center">
-
-                        <h3 class="no-margin">
-                            @Model.Count(x => !string.IsNullOrEmpty(x.GSTNumber))
-                        </h3>
-
-                        <span>GST Registered</span>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="col-md-3">
-
-                <div class="panel bg-info-400">
-
-                    <div class="panel-body text-center">
-
-                        <h3 class="no-margin">
-                            @Model.Select(x => x.StateId).Distinct().Count()
-                        </h3>
-
-                        <span>States Covered</span>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-            <div class="col-md-3">
-
-                <div class="panel bg-warning-400">
-
-                    <div class="panel-body text-center">
-
-                        <h3 class="no-margin">
-                            @Model.Select(x => x.CityId).Distinct().Count()
-                        </h3>
-
-                        <span>Cities Covered</span>
-
-                    </div>
-
-                </div>
-
-            </div>
-
+    <div class="ei-card ei-card-body" style="margin-bottom:16px">
+        <div class="ei-filters">
+            <div><label for="fName">Company name</label><input id="fName" class="form-control" placeholder="Search name" /></div>
+            <div><label for="fCode">Code</label><input id="fCode" class="form-control" placeholder="Code" /></div>
+            <div><label for="fGst">GST number</label><input id="fGst" class="form-control" placeholder="GST" /></div>
+            <div><label for="fLoc">Location</label><input id="fLoc" class="form-control" placeholder="City / State" /></div>
+            <div><label for="fStatus">Status</label>
+                <select id="fStatus" class="form-control"><option value="">All</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select></div>
+            <div><button type="button" id="fReset" class="btn btn-default btn-block">Reset</button></div>
         </div>
-
     </div>
 
-    <!-- Company Grid -->
-
-    <table class="table datatable-scroll-y table-hover datatable-basic">
-
-        <thead>
-
-            <tr>
-
-                <th>#</th>
-                <th>Company</th>
-                <th>Code</th>
-                <th>Phone</th>
-                <th>Email</th>
-                <th>Location</th>
-                <th>GST Number</th>
-                <th class="text-center">Actions</th>
-
-            </tr>
-
-        </thead>
-
-        <tbody>
-
-            @{
-                int sr = 1;
-            }
-
-            @foreach (var item in Model)
-            {
-                <tr>
-
-                    <td>@sr</td>
-
-                    <td>
-
-                        <div class="text-semibold">
-
-                            <i class="icon-office text-primary"></i>
-                            @item.Name
-
-                        </div>
-
-                    </td>
-
-                    <td>
-
-                        <span class="label bg-primary">
-                            @item.Code
-                        </span>
-
-                    </td>
-
-                    <td>
-                        @item.Phone
-                    </td>
-
-                    <td>
-                        @item.Email
-                    </td>
-
-                    <td>
-
-                        @item.CityName,
-                        @item.StateName
-
-                    </td>
-
-                    <td>
-
-                        <span class="label bg-success">
-                            @item.GSTNumber
-                        </span>
-
-                    </td>
-
-                    <td class="text-center">
-
-                        <ul class="icons-list">
-
-                            <li>
-                                <a asp-action="Details"
-                                   asp-route-id="@item.Id"
-                                   title="View">
-                                    <i class="icon-eye"></i>
-                                </a>
-                            </li>
-
-                            <li>
-                                <a asp-action="Edit"
-                                   asp-route-id="@item.Id"
-                                   title="Edit">
-                                    <i class="icon-pencil7"></i>
-                                </a>
-                            </li>
-
-                            <li>
-                                <a asp-action="Delete"
-                                   asp-route-id="@item.Id"
-                                   onclick="return confirmSweetDelete(event, this, 'Delete this company?');"
-                                   title="Delete">
-                                    <i class="icon-trash"></i>
-                                </a>
-                            </li>
-
-                        </ul>
-
-                    </td>
-
-                </tr>
-
-                sr++;
-            }
-
-        </tbody>
-
-    </table>
-
+    <div class="ei-card" style="padding:8px 8px 0">
+        <table id="companyTable" class="ei-table datatable-basic">
+            <thead>
+                <tr><th style="width:50px">#</th><th>Logo</th><th>Company</th><th>Code</th><th>Phone</th><th>Email</th><th>Location</th><th>GST</th><th>Status</th><th class="text-center" style="width:150px">Actions</th></tr>
+            </thead>
+            <tbody>
+                @{ int sr = 1; }
+                @foreach (var c in list)
+                {
+                    var ini = string.IsNullOrEmpty(c.Name) ? "?" : c.Name.Substring(0, 1).ToUpper();
+                    var ra = new RowActionsModel { Id = c.Id!, DeleteMessage = "Delete company " + (c.Name ?? "") + "?" };
+                    ra.Extras.Add(new RowExtra { Text = "Manage Branches", Url = Url.Action("Index", "Branch")! });
+                    ra.Extras.Add(new RowExtra
+                    {
+                        Text = c.IsActive ? "Deactivate" : "Activate",
+                        Url = Url.Action("SetStatus")!,
+                        PostFields = new Dictionary<string, string> { ["id"] = c.Id!, ["isActive"] = (!c.IsActive).ToString().ToLower() }
+                    });
+                    <tr>
+                        <td>@(sr++)</td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(c.Logo))
+                            {
+                                <img class="cmp-logo" src="@c.Logo" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex'" />
+                                <span class="cmp-logo-ph" style="display:none">@ini</span>
+                            }
+                            else { <span class="cmp-logo-ph">@ini</span> }
+                        </td>
+                        <td><a asp-action="Details" asp-route-id="@c.Id" class="text-semibold">@c.Name</a>
+                            <div class="text-muted" style="font-size:12px">@c.BranchCount branch(es) · @c.EmployeeCount employee(s)</div></td>
+                        <td><span class="ei-code">@c.Code</span></td>
+                        <td>@c.Phone</td>
+                        <td>@c.Email</td>
+                        <td>@Loc(c)</td>
+                        <td>@(string.IsNullOrEmpty(c.GSTNumber) ? "-" : c.GSTNumber)</td>
+                        <td data-order="@(c.IsActive ? 1 : 0)"><partial name="_IndexStatusBadge" model="c.IsActive" /></td>
+                        <td class="text-center">
+                            <partial name="_IndexRowActions" model="ra" />
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
 </div>
 
 @section Scripts {
-
-    <script>
-        // Auto-added: client-side pagination for this Index page's listing
-        // table (DataTables). Safe to run even if this page already
-        // initializes '.datatable-basic' itself above - 'retrieve: true'
-        // makes DataTables return the existing instance instead of
-        // re-initializing (and throwing) when that's the case.
-        $(document).ready(function () {
-            if ($.fn.DataTable) {
-                var __indexDataTable = $('.datatable-basic').DataTable({
-                    autoWidth: false,
-                    paging: true,
-                    ordering: true,
-                    searching: true,
-                    pageLength: 10,
-                    lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
-                    language: { search: "_INPUT_", searchPlaceholder: "Search..." },
-                    retrieve: true
-                });
-            }
-        });
-    </script>
+    <script src="~/js/company.js" asp-append-version="true"></script>
+    <script>CompanyList.init();</script>
 }

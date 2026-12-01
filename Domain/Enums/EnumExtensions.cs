@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Text;
@@ -197,6 +197,21 @@ namespace Domain.Enums
             ReturnedToEmployee = 8 // an approver sent it back for correction - waiting on the employee, not an approver
         }
 
+        // Why an employee is asking for an attendance correction. Drives which
+        // requested time(s) are mandatory (see AttendanceRegularizationRules).
+        public enum RegularizationType
+        {
+            MissingIn = 1,
+            MissingOut = 2,
+            MissingInAndOut = 3,
+            IncorrectIn = 4,
+            IncorrectOut = 5,
+            IncorrectInAndOut = 6,
+            BiometricDeviceFailure = 7,
+            AttendanceNotSynchronized = 8,
+            OtherAuthorizedReason = 9
+        }
+
         public enum EmploymentType
         {
             Unknown = 0,
@@ -336,6 +351,40 @@ namespace Domain.Enums
         // WFH/On Duty, approving a Short Leave request does NOT touch
         // Attendance - it deducts a fractional day from the chosen
         // LeaveType's balance instead. See Domain/Entities/ShortLeaveRequest.cs.
+        // Overtime (OT) pre-approval workflow. Pending OT is never payable;
+        // Completed = approved, attendance verified and payable hours computed.
+        public enum OvertimeRequestStatus
+        {
+            Pending = 1,
+            Approved = 2,
+            Rejected = 3,
+            Cancelled = 4,
+            Completed = 5
+        }
+
+        public enum OvertimeDayType
+        {
+            WorkingDay = 1,
+            WeekOff = 2,
+            Holiday = 3
+        }
+
+        public enum OvertimeDailyRule
+        {
+            AfterScheduledShift = 1
+        }
+
+        // How weekly eligibility is applied on top of daily OT:
+        //   DailyOnly          - payable = sum of daily Min(approved, actual)
+        //   CapAtWeeklyExcess  - the week's payable is additionally capped at
+        //                        Max(0, weekly worked - weekly standard hours)
+        // The same worked hour is never counted twice in either mode.
+        public enum OvertimeWeeklyEligibilityMode
+        {
+            DailyOnly = 0,
+            CapAtWeeklyExcess = 1
+        }
+
         public enum ShortLeaveRequestStatus
         {
             Pending = 1,

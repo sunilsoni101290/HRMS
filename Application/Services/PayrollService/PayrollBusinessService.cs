@@ -281,7 +281,7 @@ namespace Application.Services.PayrollService
                 return trimmed;
 
             var lastFour = trimmed[^4..];
-            return new string('X', trimmed.Length - 4) + lastFour;
+            return "XXXX" + lastFour;   // fixed-width mask: only the last four digits are shown, the length is not revealed
         }
 
         #endregion

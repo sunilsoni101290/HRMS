@@ -24,8 +24,10 @@
 
     <thead>
         <tr>
+            <th>Request No.</th>
             <th>Employee</th>
             <th>Date</th>
+            <th>Type</th>
             <th>Original (In / Out)</th>
             <th>Requested (In / Out)</th>
             <th>Status</th>
@@ -40,9 +42,13 @@
         {
             <tr>
 
+                <td>@(item.RequestNumber ?? "-")</td>
+
                 <td>@item.EmployeeName</td>
 
                 <td>@item.Date.ToString("dd-MMM-yyyy")</td>
+
+                <td>@(item.RegularizationTypeName ?? "-")</td>
 
                 <td>
                     <span class="text-muted text-size-small">
@@ -67,6 +73,10 @@
                     else if (item.Status == EnumExtensions.ApprovalStatus.Approved)
                     {
                         <span class="label bg-success">Approved</span>
+                        @if (item.IsApplied)
+                        {
+                            <span class="label bg-info">Applied</span>
+                        }
                     }
                     else if (item.Status == EnumExtensions.ApprovalStatus.Rejected)
                     {

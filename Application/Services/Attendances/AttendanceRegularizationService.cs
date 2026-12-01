@@ -1,5 +1,6 @@
 using Application.DTOs.Attendances;
 using Application.Interfaces.Attendances;
+using Application.Interfaces.Communication;
 using Domain.Entities;
 using Domain.Helper;
 using Domain.Interfaces;
@@ -23,10 +24,12 @@ namespace Application.Services.Attendances
     public class AttendanceRegularizationService : IAttendanceRegularizationService
     {
         private readonly ApplicationDbContext _context;
+        private readonly INotificationService _notificationService;
 
-        public AttendanceRegularizationService(ApplicationDbContext context)
+        public AttendanceRegularizationService(ApplicationDbContext context, INotificationService notificationService)
         {
             _context = context;
+            _notificationService = notificationService;
         }
 
         #region Approval Chain Helpers
@@ -205,6 +208,17 @@ namespace Application.Services.Attendances
 
                 Reason = x.Reason,
 
+                RequestNumber = x.RequestNumber,
+                RegularizationType = x.RegularizationType,
+                RegularizationTypeName = AttendanceRegularizationRules.GetTypeName(x.RegularizationType),
+                ShiftId = x.ShiftId,
+                SupportingDocument = x.SupportingDocument,
+                ApprovedFirstIn = x.ApprovedFirstIn,
+                ApprovedLastOut = x.ApprovedLastOut,
+                FinalApprovalRemarks = x.FinalApprovalRemarks,
+                AppliedDate = x.AppliedDate,
+                IsApplied = x.AppliedDate.HasValue,
+
                 Status = x.Status,
 
                 ApprovedBy = x.ApprovedBy,
@@ -271,6 +285,12 @@ namespace Application.Services.Attendances
                 dto.ApprovedByName = nameMap.TryGetValue(x.ApprovedBy, out var name) ? name : null;
             }
 
+            if (!string.IsNullOrEmpty(x.ShiftId))
+            {
+                var shift = await _context.Shifts.AsNoTracking().FirstOrDefaultAsync(s => s.Id == x.ShiftId);
+                ApplyShiftInfo(dto, shift);
+            }
+
             return dto;
         }
 
@@ -279,6 +299,11 @@ namespace Application.Services.Attendances
             Dictionary<string, List<(string EmployeeId, int Level)>> deptSeniorityMap)
         {
             var approvedByNameMap = await BuildApprovedByNameMapAsync(entities);
+
+            var shiftIds = entities.Where(e => !string.IsNullOrEmpty(e.ShiftId)).Select(e => e.ShiftId!).Distinct().ToList();
+            var shiftMap = shiftIds.Count == 0
+                ? new Dictionary<string, Shift>()
+                : await _context.Shifts.AsNoTracking().Where(s => shiftIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id);
 
             var list = new List<AttendanceRegularizationDto>();
 
@@ -301,59 +326,308 @@ namespace Application.Services.Attendances
                 if (!string.IsNullOrEmpty(x.ApprovedBy) && approvedByNameMap.TryGetValue(x.ApprovedBy, out var name))
                     dto.ApprovedByName = name;
 
+                if (!string.IsNullOrEmpty(x.ShiftId) && shiftMap.TryGetValue(x.ShiftId, out var rowShift))
+                    ApplyShiftInfo(dto, rowShift);
+
                 list.Add(dto);
             }
 
             return list;
         }
 
+        private static void ApplyShiftInfo(AttendanceRegularizationDto dto, Shift? shift)
+        {
+            if (shift == null) return;
+
+            dto.ShiftName = shift.Name;
+            dto.ScheduledIn = DateTime.Today.Add(shift.StartTime).ToString("hh:mm tt");
+            dto.ScheduledOut = DateTime.Today.Add(shift.EndTime).ToString("hh:mm tt");
+        }
+
+        #endregion
+
+        #region Policy / Notification Helpers
+
+        // Active AttendancePolicy for the employee's tenant/company (same
+        // resolution as AttendancePolicyService.GetActiveForTenantAsync:
+        // company-specific first, then the tenant-wide default). Null when
+        // the tenant has no active policy - rules then fall back to "no
+        // limit / attachment optional".
+        private async Task<AttendancePolicy?> GetActivePolicyAsync(Employee employee)
+        {
+            var today = DateTime.UtcNow.Date;
+            var tenantId = employee.TenantId;
+
+            var query = _context.AttendancePolicies
+                .AsNoTracking()
+                .Where(x => x.TenantId == tenantId && x.IsActive && x.EffectiveFrom.Date <= today);
+
+            AttendancePolicy? policy = null;
+
+            if (!string.IsNullOrWhiteSpace(employee.CompanyId))
+            {
+                policy = await query
+                    .Where(x => x.CompanyId == employee.CompanyId)
+                    .OrderByDescending(x => x.EffectiveFrom)
+                    .FirstOrDefaultAsync();
+            }
+
+            policy ??= await query
+                .Where(x => x.CompanyId == null)
+                .OrderByDescending(x => x.EffectiveFrom)
+                .FirstOrDefaultAsync();
+
+            return policy;
+        }
+
+        private async Task<bool> IsAdminOrHrAsync(string? userId, string? roleName)
+        {
+            if (!string.IsNullOrEmpty(roleName) && roleName.Contains("admin", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            return await IsHrApproverAsync(userId);
+        }
+
+        private async Task<List<string>> GetUserIdsForEmployeeAsync(string? employeeId)
+        {
+            if (string.IsNullOrEmpty(employeeId))
+                return new List<string>();
+
+            return await _context.Users
+                .Where(u => u.EmployeeId == employeeId)
+                .Select(u => u.Id)
+                .ToListAsync();
+        }
+
+        private async Task<List<string>> GetHrApproverUserIdsAsync()
+        {
+            return await (
+                from ur in _context.UserRoles
+                join rp in _context.RolePermissions.Where(x => x.IsAllowed) on ur.RoleId equals rp.RoleId
+                join p in _context.Permissions.Where(x =>
+                        x.FeatureId == AppFeatureConstants.ATTENDANCE_REGULARIZATION && x.Action == Actions.Approve)
+                    on rp.PermissionId equals p.Id
+                select ur.UserId
+            ).Distinct().ToListAsync();
+        }
+
+        // The user account(s) that can act on the request at the given level.
+        private async Task<List<string>> ResolveApproverUserIdsAsync(AttendanceRegularization request, int level)
+        {
+            switch (level)
+            {
+                case 1:
+                    return await GetUserIdsForEmployeeAsync(request.Employee?.ReportingManagerId);
+                case 2:
+                    var headId = await GetDepartmentHeadIdAsync(request.Employee?.DepartmentId, request.EmployeeId);
+                    return await GetUserIdsForEmployeeAsync(headId);
+                default:
+                    return await GetHrApproverUserIdsAsync();
+            }
+        }
+
+        // Best-effort in-app notification: a notification problem must never
+        // break the (already committed) workflow step. severity is one of
+        // Info / Success / Warning / Error (what the Notification views use).
+        private async Task NotifyAsync(
+            IEnumerable<string> userIds,
+            string title,
+            string message,
+            string severity,
+            AttendanceRegularization request,
+            string? actorUserId)
+        {
+            foreach (var userId in userIds.Where(x => !string.IsNullOrEmpty(x)).Distinct())
+            {
+                try
+                {
+                    await _notificationService.CreateDirectAsync(
+                        userId,
+                        title,
+                        message,
+                        severity,
+                        redirectUrl: $"/AttendanceRegularization/Details/{request.Id}",
+                        featureId: AppFeatureConstants.ATTENDANCE_REGULARIZATION,
+                        referenceId: request.Id,
+                        tenantId: request.TenantId,
+                        createdBy: actorUserId ?? "System");
+                }
+                catch (Exception)
+                {
+                    // swallowed by design - see summary above
+                }
+            }
+        }
+
+        private string Describe(AttendanceRegularization r)
+            => $"{r.RequestNumber ?? "Request"} for {r.Date:dd-MMM-yyyy}";
+
+        // Next sequential number for the month: REG-yyyyMM-0001. A unique
+        // index on RequestNumber guards against a concurrent duplicate (the
+        // caller retries once on conflict).
+        private async Task<string> GenerateRequestNumberAsync(string? tenantId, DateTime forDate)
+        {
+            var prefix = $"REG-{forDate:yyyyMM}-";
+
+            var last = await _context.AttendanceRegularizations
+                .IgnoreQueryFilters()
+                .Where(x => x.RequestNumber != null && x.RequestNumber.StartsWith(prefix))
+                .OrderByDescending(x => x.RequestNumber)
+                .Select(x => x.RequestNumber)
+                .FirstOrDefaultAsync();
+
+            int next = 1;
+
+            if (last != null && int.TryParse(last.Substring(prefix.Length), out var n))
+                next = n + 1;
+
+            return prefix + next.ToString("0000");
+        }
+
         #endregion
 
         #region CRUD
 
+        // Everything that must be true before a request is accepted (new or
+        // resubmitted): own-attendance, type, past/in-window date, type-aware
+        // times against the shift, attachment policy, duplicate + overlapping
+        // requests and the monthly cap. Throws on the first violation with a
+        // message the UI shows verbatim.
+        private async Task ValidateRequestAsync(RequestRegularizationDto request, Employee applicant, string? existingRequestId)
+        {
+            if (string.IsNullOrEmpty(request.CreatedBy))
+                throw new UnauthorizedAccessException("The acting user could not be determined.");
+
+            // Rules 1 and 2 - enforced here, server side, from the acting
+            // user's own linked employee, never from client-supplied input.
+            var (actingEmployeeId, actingRoleName) = await GetActingContextAsync(request.CreatedBy);
+            bool actingIsPrivileged = await IsAdminOrHrAsync(request.CreatedBy, actingRoleName);
+
+            if (!AttendanceRegularizationRules.CanRequestFor(request.EmployeeId, actingEmployeeId, actingIsPrivileged))
+                throw new UnauthorizedAccessException("You can only request regularization for your own attendance.");
+
+            if (request.RegularizationType == null)
+                throw new InvalidOperationException("Please select a regularization type.");
+
+            var date = request.Date.Date;
+            var policy = await GetActivePolicyAsync(applicant);
+
+            var dateError = AttendanceRegularizationRules.ValidateDateEligibility(
+                date, DateTime.UtcNow.Date, policy?.RegularizationWindowDays ?? 0);
+            if (dateError != null) throw new InvalidOperationException(dateError);
+
+            var attendance = await _context.Attendances.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.EmployeeId == request.EmployeeId && x.Date.Date == date);
+
+            var shift = !string.IsNullOrEmpty(attendance?.ShiftId)
+                ? await _context.Shifts.AsNoTracking().FirstOrDefaultAsync(s => s.Id == attendance!.ShiftId)
+                : await ResolveShiftForDateAsync(applicant, date);
+
+            var timeError = AttendanceRegularizationRules.ValidateTimes(
+                request.RegularizationType.Value, date,
+                request.RequestedFirstIn, request.RequestedLastOut,
+                attendance?.FirstIn, attendance?.LastOut, shift);
+            if (timeError != null) throw new InvalidOperationException(timeError);
+
+            var attachmentError = AttendanceRegularizationRules.ValidateAttachment(
+                policy?.RegularizationAttachmentRequired ?? false, request.SupportingDocument);
+            if (attachmentError != null) throw new InvalidOperationException(attachmentError);
+
+            // Rules 6 and 7 - an employee/date can only have one live request.
+            var excludeId = existingRequestId ?? string.Empty;
+            var live = AttendanceRegularizationRules.ActiveStatuses;
+
+            bool duplicate = await _context.AttendanceRegularizations.AnyAsync(x =>
+                x.EmployeeId == request.EmployeeId &&
+                x.Date.Date == date &&
+                live.Contains(x.Status) &&
+                x.Id != excludeId);
+
+            if (duplicate)
+                throw new InvalidOperationException(
+                    "You already have a regularization request awaiting action for this date.");
+
+            // Overnight overlap: a live request on the adjacent day whose
+            // requested window intersects this one.
+            if (request.RequestedFirstIn.HasValue && request.RequestedLastOut.HasValue)
+            {
+                var rangeStart = date.AddDays(-1);
+                var rangeEnd = date.AddDays(1);
+
+                var neighbours = await _context.AttendanceRegularizations.AsNoTracking()
+                    .Where(x => x.EmployeeId == request.EmployeeId &&
+                                x.Date >= rangeStart && x.Date <= rangeEnd && x.Date != date &&
+                                live.Contains(x.Status) &&
+                                x.Id != excludeId &&
+                                x.RequestedFirstIn != null && x.RequestedLastOut != null)
+                    .ToListAsync();
+
+                bool overlaps = neighbours.Any(n =>
+                    request.RequestedFirstIn.Value < n.RequestedLastOut!.Value &&
+                    n.RequestedFirstIn!.Value < request.RequestedLastOut.Value);
+
+                if (overlaps)
+                    throw new InvalidOperationException(
+                        "This request overlaps another regularization request for an adjacent day.");
+            }
+
+            // Monthly cap from the attendance policy (0 = unlimited).
+            if ((policy?.MaxRegularizationRequestsPerMonth ?? 0) > 0)
+            {
+                var monthStart = new DateTime(date.Year, date.Month, 1);
+                var monthEnd = monthStart.AddMonths(1);
+
+                int countThisMonth = await _context.AttendanceRegularizations.CountAsync(x =>
+                    x.EmployeeId == request.EmployeeId &&
+                    x.Date >= monthStart && x.Date < monthEnd &&
+                    x.Status != ApprovalStatus.Cancelled &&
+                    x.Status != ApprovalStatus.Rejected &&
+                    x.Id != excludeId);
+
+                var limitError = AttendanceRegularizationRules.ValidateMonthlyLimit(
+                    policy!.MaxRegularizationRequestsPerMonth, countThisMonth);
+                if (limitError != null) throw new InvalidOperationException(limitError);
+            }
+        }
+
         public async Task<AttendanceRegularizationDto> CreateAsync(RequestRegularizationDto request)
         {
-            // An employee must wait for their current regularization request
-            // for this date to be approved/rejected/cancelled before they
-            // can submit another one for the same date - mirrors Leave's
-            // "already has a pending leave" guard.
-            bool hasPendingRequest = await _context.AttendanceRegularizations
-                .AnyAsync(x =>
-                    x.EmployeeId == request.EmployeeId &&
-                    x.Date.Date == request.Date.Date &&
-                    x.Status == ApprovalStatus.Pending);
-
-            if (hasPendingRequest)
-                throw new InvalidOperationException(
-                    "You already have a regularization request awaiting approval for this date.");
-
-            if (request.RequestedFirstIn == null && request.RequestedLastOut == null)
-                throw new InvalidOperationException(
-                    "Please provide a requested First In and/or Last Out time.");
-
             var applicant = await _context.Employees.FirstOrDefaultAsync(x => x.Id == request.EmployeeId);
 
             if (applicant == null)
-                throw new Exception("Employee not found.");
+                throw new InvalidOperationException("Employee not found.");
 
-            try
+            await ValidateRequestAsync(request, applicant, existingRequestId: null);
+
+            var date = request.Date.Date;
+
+            // Snapshot whatever Attendance already has for this date (null if
+            // the punch was fully missed and no Attendance row exists yet).
+            var existingAttendance = await _context.Attendances
+                .FirstOrDefaultAsync(x => x.EmployeeId == request.EmployeeId && x.Date.Date == date);
+
+            var shift = !string.IsNullOrEmpty(existingAttendance?.ShiftId)
+                ? await _context.Shifts.FirstOrDefaultAsync(s => s.Id == existingAttendance!.ShiftId)
+                : await ResolveShiftForDateAsync(applicant, date);
+
+            int startingLevel = await ResolveStartingLevelAsync(applicant);
+
+            AttendanceRegularization entity = null!;
+
+            for (int attempt = 0; ; attempt++)
             {
-                // Snapshot whatever Attendance already has for this date (for
-                // the Details screen / write-back reference) - null if the
-                // punch was fully missed and no Attendance row exists yet.
-                var existingAttendance = await _context.Attendances
-                    .FirstOrDefaultAsync(x =>
-                        x.EmployeeId == request.EmployeeId &&
-                        x.Date.Date == request.Date.Date);
-
-                int startingLevel = await ResolveStartingLevelAsync(applicant);
-
-                var entity = new AttendanceRegularization
+                entity = new AttendanceRegularization
                 {
                     Id = IDManager.GetNewId(new AttendanceRegularization()),
+                    TenantId = request.TenantId ?? applicant.TenantId,
+
+                    RequestNumber = await GenerateRequestNumberAsync(applicant.TenantId, date),
+                    RegularizationType = request.RegularizationType,
+                    ShiftId = shift?.Id,
+                    SupportingDocument = request.SupportingDocument,
 
                     EmployeeId = request.EmployeeId,
-                    Date = request.Date.Date,
+                    Date = date,
 
                     AttendanceId = existingAttendance?.Id,
                     OriginalFirstIn = existingAttendance?.FirstIn,
@@ -373,20 +647,39 @@ namespace Application.Services.Attendances
 
                 _context.AttendanceRegularizations.Add(entity);
 
-                await _context.SaveChangesAsync();
-
-                await CreateApprovalHistoryAsync(
-                    entity.Id,
-                    request.CreatedBy,
-                    ApprovalStatus.Pending,
-                    $"Regularization requested - awaiting {GetLevelName(startingLevel)} approval");
-
-                return await GetByIdAsync(entity.Id);
+                try
+                {
+                    await _context.SaveChangesAsync();
+                    break;
+                }
+                catch (DbUpdateException) when (attempt < 2)
+                {
+                    // Another request took the same RequestNumber at the same
+                    // moment (unique index) - drop this attempt and retry.
+                    _context.Entry(entity).State = EntityState.Detached;
+                }
             }
-            catch (Exception)
-            {
-                return null;
-            }
+
+            await CreateApprovalHistoryAsync(
+                entity.Id,
+                request.CreatedBy,
+                ApprovalStatus.Pending,
+                $"Regularization requested - awaiting {GetLevelName(startingLevel)} approval");
+
+            entity.Employee = applicant;
+
+            var approvers = await ResolveApproverUserIdsAsync(entity, startingLevel);
+            await NotifyAsync(approvers,
+                "Attendance regularization awaiting approval",
+                $"{applicant.FirstName} {applicant.LastName} submitted {Describe(entity)}.",
+                "Info", entity, request.CreatedBy);
+
+            await NotifyAsync(await GetUserIdsForEmployeeAsync(applicant.Id),
+                "Attendance regularization submitted",
+                $"{Describe(entity)} was submitted and is awaiting {GetLevelName(startingLevel)} approval.",
+                "Info", entity, request.CreatedBy);
+
+            return await GetByIdAsync(entity.Id);
         }
 
         public async Task<AttendanceRegularizationDto> GetByIdAsync(string id)
@@ -453,57 +746,116 @@ namespace Application.Services.Attendances
 
             var (actingEmployeeId, actingRoleName) = await GetActingContextAsync(request.ApprovedBy);
 
+            // Spec section 6: nobody approves their own request.
+            if (AttendanceRegularizationRules.IsSelfApproval(regularization.EmployeeId, actingEmployeeId))
+                throw new UnauthorizedAccessException("You cannot approve your own regularization request.");
+
             if (!await IsAuthorizedForLevelAsync(regularization, regularization.CurrentLevel, actingEmployeeId, actingRoleName, request.ApprovedBy))
                 throw new UnauthorizedAccessException(
                     $"You are not authorized to approve this request at the {GetLevelName(regularization.CurrentLevel)} level.");
 
-            try
+            if (regularization.CurrentLevel >= 3)
             {
-                if (regularization.CurrentLevel >= 3)
-                {
-                    // Final level - actually write the correction back into
-                    // Attendance/AttendanceLog.
-                    await ApplyRegularizationToAttendanceAsync(regularization, request.ApprovedBy);
-
-                    regularization.Status = ApprovalStatus.Approved;
-
-                    regularization.ApprovedBy = request.ApprovedBy;
-                    regularization.ApprovedDate = DateTime.UtcNow;
-
-                    regularization.ModifiedOn = DateTime.UtcNow;
-                    regularization.ModifiedBy = request.ApprovedBy;
-
-                    await _context.SaveChangesAsync();
-
-                    await CreateApprovalHistoryAsync(
-                        request.AttendanceRegularizationId,
-                        request.ApprovedBy,
-                        ApprovalStatus.Approved,
-                        request.Remarks ?? $"Approved by {GetLevelName(regularization.CurrentLevel)} - fully approved.");
-                }
-                else
-                {
-                    int approvedAtLevel = regularization.CurrentLevel;
-
-                    regularization.CurrentLevel = await ResolveNextLevelAsync(regularization.CurrentLevel, regularization.Employee);
-
-                    regularization.ModifiedOn = DateTime.UtcNow;
-                    regularization.ModifiedBy = request.ApprovedBy;
-
-                    await _context.SaveChangesAsync();
-
-                    await CreateApprovalHistoryAsync(
-                        request.AttendanceRegularizationId,
-                        request.ApprovedBy,
-                        ApprovalStatus.Approved,
-                        request.Remarks ?? $"Approved by {GetLevelName(approvedAtLevel)} - forwarded to {GetLevelName(regularization.CurrentLevel)}.");
-                }
-
+                await FinalApproveAndApplyAsync(regularization, request);
                 return true;
             }
-            catch (Exception)
+
+            int approvedAtLevel = regularization.CurrentLevel;
+
+            regularization.CurrentLevel = await ResolveNextLevelAsync(regularization.CurrentLevel, regularization.Employee);
+
+            regularization.ModifiedOn = DateTime.UtcNow;
+            regularization.ModifiedBy = request.ApprovedBy;
+
+            await _context.SaveChangesAsync();
+
+            await CreateApprovalHistoryAsync(
+                request.AttendanceRegularizationId,
+                request.ApprovedBy,
+                ApprovalStatus.Approved,
+                request.Remarks ?? $"Approved by {GetLevelName(approvedAtLevel)} - forwarded to {GetLevelName(regularization.CurrentLevel)}.");
+
+            await NotifyAsync(await ResolveApproverUserIdsAsync(regularization, regularization.CurrentLevel),
+                "Attendance regularization awaiting approval",
+                $"{Describe(regularization)} was approved by {GetLevelName(approvedAtLevel)} and now needs your approval.",
+                "Info", regularization, request.ApprovedBy);
+
+            await NotifyAsync(await GetUserIdsForEmployeeAsync(regularization.EmployeeId),
+                "Attendance regularization approved at one level",
+                $"{Describe(regularization)} was approved by {GetLevelName(approvedAtLevel)}; next: {GetLevelName(regularization.CurrentLevel)}.",
+                "Info", regularization, request.ApprovedBy);
+
+            return true;
+        }
+
+        // Final level: validates any approver-adjusted times, then in ONE
+        // transaction writes the correction to Attendance, records the audit
+        // row, marks the request Approved + applied and logs the history.
+        // Either everything is saved or nothing is (no "approved but not
+        // applied" or "applied but still pending" states).
+        private async Task FinalApproveAndApplyAsync(AttendanceRegularization regularization, ApproveRegularizationRequestDto request)
+        {
+            var approvedIn = request.ApprovedFirstIn ?? regularization.RequestedFirstIn;
+            var approvedOut = request.ApprovedLastOut ?? regularization.RequestedLastOut;
+
+            if (request.ApprovedFirstIn.HasValue || request.ApprovedLastOut.HasValue)
             {
-                return false;
+                var shift = !string.IsNullOrEmpty(regularization.ShiftId)
+                    ? await _context.Shifts.AsNoTracking().FirstOrDefaultAsync(s => s.Id == regularization.ShiftId)
+                    : null;
+
+                var timeError = AttendanceRegularizationRules.ValidateTimes(
+                    regularization.RegularizationType ?? RegularizationType.OtherAuthorizedReason,
+                    regularization.Date, approvedIn, approvedOut,
+                    regularization.OriginalFirstIn, regularization.OriginalLastOut, shift);
+
+                if (timeError != null)
+                    throw new InvalidOperationException("Approved times are not valid: " + timeError);
+            }
+
+            bool payrollAdjustment = false;
+
+            var strategy = _context.Database.CreateExecutionStrategy();
+
+            await strategy.ExecuteAsync(async () =>
+            {
+                await using var tx = await _context.Database.BeginTransactionAsync();
+
+                regularization.ApprovedFirstIn = approvedIn;
+                regularization.ApprovedLastOut = approvedOut;
+
+                payrollAdjustment = await ApplyRegularizationToAttendanceAsync(regularization, request.ApprovedBy);
+
+                regularization.Status = ApprovalStatus.Approved;
+                regularization.ApprovedBy = request.ApprovedBy;
+                regularization.ApprovedDate = DateTime.UtcNow;
+                regularization.AppliedDate = DateTime.UtcNow;
+                regularization.FinalApprovalRemarks = request.Remarks;
+                regularization.ModifiedOn = DateTime.UtcNow;
+                regularization.ModifiedBy = request.ApprovedBy;
+
+                await _context.SaveChangesAsync();
+
+                await CreateApprovalHistoryAsync(
+                    regularization.Id,
+                    request.ApprovedBy,
+                    ApprovalStatus.Approved,
+                    request.Remarks ?? $"Approved by {GetLevelName(regularization.CurrentLevel)} - fully approved and applied to attendance.");
+
+                await tx.CommitAsync();
+            });
+
+            await NotifyAsync(await GetUserIdsForEmployeeAsync(regularization.EmployeeId),
+                "Attendance correction applied",
+                $"{Describe(regularization)} was approved and your attendance has been updated.",
+                "Success", regularization, request.ApprovedBy);
+
+            if (payrollAdjustment)
+            {
+                await NotifyAsync(await GetHrApproverUserIdsAsync(),
+                    "Payroll adjustment required",
+                    $"{Describe(regularization)} was applied after payroll for {regularization.Date:MMM yyyy} was processed. Run a payroll adjustment for this employee.",
+                    "Warning", regularization, request.ApprovedBy);
             }
         }
 
@@ -547,6 +899,11 @@ namespace Application.Services.Attendances
                     request.RejectedBy,
                     ApprovalStatus.Rejected,
                     $"Rejected by {GetLevelName(rejectedAtLevel)}: {request.RejectedReason}");
+
+                await NotifyAsync(await GetUserIdsForEmployeeAsync(regularization.EmployeeId),
+                    "Attendance regularization rejected",
+                    $"{Describe(regularization)} was rejected by {GetLevelName(rejectedAtLevel)}: {request.RejectedReason}",
+                    "Error", regularization, request.RejectedBy);
 
                 return true;
             }
@@ -593,6 +950,11 @@ namespace Application.Services.Attendances
                     ApprovalStatus.ReturnedToEmployee,
                     $"Sent back by {GetLevelName(sentBackFromLevel)}: {request.SendBackReason}");
 
+                await NotifyAsync(await GetUserIdsForEmployeeAsync(regularization.EmployeeId),
+                    "Attendance regularization returned",
+                    $"{Describe(regularization)} was returned for clarification by {GetLevelName(sentBackFromLevel)}: {request.SendBackReason}",
+                    "Warning", regularization, request.ActionBy);
+
                 return true;
             }
             catch (Exception)
@@ -620,9 +982,9 @@ namespace Application.Services.Attendances
             if (regularization.EmployeeId != request.EmployeeId)
                 throw new UnauthorizedAccessException("You can only resubmit your own regularization request.");
 
-            if (request.RequestedFirstIn == null && request.RequestedLastOut == null)
-                throw new InvalidOperationException(
-                    "Please provide a requested First In and/or Last Out time.");
+            request.CreatedBy = resubmittedBy;
+
+            await ValidateRequestAsync(request, regularization.Employee, existingRequestId: id);
 
             try
             {
@@ -630,6 +992,8 @@ namespace Application.Services.Attendances
                 regularization.RequestedFirstIn = request.RequestedFirstIn;
                 regularization.RequestedLastOut = request.RequestedLastOut;
                 regularization.Reason = request.Reason;
+                regularization.RegularizationType = request.RegularizationType;
+                regularization.SupportingDocument = request.SupportingDocument ?? regularization.SupportingDocument;
 
                 var existingAttendance = await _context.Attendances
                     .FirstOrDefaultAsync(x =>
@@ -639,6 +1003,10 @@ namespace Application.Services.Attendances
                 regularization.AttendanceId = existingAttendance?.Id;
                 regularization.OriginalFirstIn = existingAttendance?.FirstIn;
                 regularization.OriginalLastOut = existingAttendance?.LastOut;
+
+                regularization.ShiftId = existingAttendance?.ShiftId
+                    ?? (await ResolveShiftForDateAsync(regularization.Employee, regularization.Date))?.Id
+                    ?? regularization.ShiftId;
 
                 regularization.Status = ApprovalStatus.Pending;
                 regularization.CurrentLevel = await ResolveStartingLevelAsync(regularization.Employee);
@@ -655,6 +1023,11 @@ namespace Application.Services.Attendances
                     ApprovalStatus.Pending,
                     $"Resubmitted by employee - awaiting {GetLevelName(regularization.CurrentLevel)} approval");
 
+                await NotifyAsync(await ResolveApproverUserIdsAsync(regularization, regularization.CurrentLevel),
+                    "Attendance regularization resubmitted",
+                    $"{Describe(regularization)} was resubmitted and is awaiting your approval.",
+                    "Info", regularization, resubmittedBy);
+
                 return await GetByIdAsync(regularization.Id);
             }
             catch (Exception)
@@ -665,37 +1038,48 @@ namespace Application.Services.Attendances
 
         public async Task<bool> CancelAsync(CancelRegularizationRequestDto request)
         {
-            try
-            {
-                var regularization =
-                    await _context.AttendanceRegularizations
-                        .FirstOrDefaultAsync(x => x.Id == request.AttendanceRegularizationId);
+            var regularization =
+                await _context.AttendanceRegularizations
+                    .Include(x => x.Employee)
+                    .FirstOrDefaultAsync(x => x.Id == request.AttendanceRegularizationId);
 
-                if (regularization == null)
-                    throw new Exception("Attendance regularization request not found.");
+            if (regularization == null)
+                throw new Exception("Attendance regularization request not found.");
 
-                if (regularization.Status == ApprovalStatus.Cancelled)
-                    throw new Exception("Request already cancelled.");
+            // An Approved request has already been applied to attendance, so
+            // it can no longer be cancelled (that would leave the corrected
+            // attendance with no live request behind it).
+            if (regularization.Status != ApprovalStatus.Pending &&
+                regularization.Status != ApprovalStatus.ReturnedToEmployee &&
+                regularization.Status != ApprovalStatus.ReSubmitted)
+                throw new InvalidOperationException("Only a pending or returned request can be cancelled.");
 
-                regularization.Status = ApprovalStatus.Cancelled;
+            // Only the requester (or admin/HR) may cancel.
+            var (actingEmployeeId, actingRoleName) = await GetActingContextAsync(request.CancelledBy);
+            bool privileged = await IsAdminOrHrAsync(request.CancelledBy, actingRoleName);
 
-                regularization.ModifiedOn = DateTime.UtcNow;
-                regularization.ModifiedBy = request.CancelledBy;
+            if (!AttendanceRegularizationRules.CanRequestFor(regularization.EmployeeId, actingEmployeeId, privileged))
+                throw new UnauthorizedAccessException("You can only cancel your own regularization request.");
 
-                await _context.SaveChangesAsync();
+            regularization.Status = ApprovalStatus.Cancelled;
 
-                await CreateApprovalHistoryAsync(
-                    request.AttendanceRegularizationId,
-                    request.CancelledBy,
-                    ApprovalStatus.Cancelled,
-                    "Regularization request cancelled");
+            regularization.ModifiedOn = DateTime.UtcNow;
+            regularization.ModifiedBy = request.CancelledBy;
 
-                return true;
-            }
-            catch (Exception)
-            {
-                return false;
-            }
+            await _context.SaveChangesAsync();
+
+            await CreateApprovalHistoryAsync(
+                request.AttendanceRegularizationId,
+                request.CancelledBy,
+                ApprovalStatus.Cancelled,
+                "Regularization request cancelled");
+
+            await NotifyAsync(await ResolveApproverUserIdsAsync(regularization, regularization.CurrentLevel),
+                "Attendance regularization cancelled",
+                $"{Describe(regularization)} was cancelled by the employee.",
+                "Info", regularization, request.CancelledBy);
+
+            return true;
         }
 
         #endregion
@@ -828,6 +1212,325 @@ namespace Application.Services.Attendances
             var deptMap = await BuildDepartmentSeniorityMapAsync();
 
             return await AssembleDtoList(entities, deptMap);
+        }
+
+        #endregion
+
+        #region Reports
+
+        private RegularizationReportRowDto ToReportRow(AttendanceRegularization x, Dictionary<string, string> approverNames)
+        {
+            return new RegularizationReportRowDto
+            {
+                RequestNumber = x.RequestNumber,
+                EmployeeCode = x.Employee?.EmployeeCode,
+                EmployeeName = x.Employee != null ? $"{x.Employee.FirstName} {x.Employee.LastName}".Trim() : null,
+                DepartmentName = x.Employee?.Department?.Name,
+                Date = x.Date,
+                RegularizationType = AttendanceRegularizationRules.GetTypeName(x.RegularizationType),
+                OriginalFirstIn = x.OriginalFirstIn,
+                OriginalLastOut = x.OriginalLastOut,
+                RequestedFirstIn = x.RequestedFirstIn,
+                RequestedLastOut = x.RequestedLastOut,
+                ApprovedFirstIn = x.ApprovedFirstIn,
+                ApprovedLastOut = x.ApprovedLastOut,
+                Status = x.Status == ApprovalStatus.Approved && x.AppliedDate.HasValue ? "Applied" : x.Status.ToString(),
+                Reason = x.Reason,
+                SubmittedOn = x.CreatedOn,
+                ApprovedByName = !string.IsNullOrEmpty(x.ApprovedBy) && approverNames.TryGetValue(x.ApprovedBy, out var n) ? n : null,
+                AppliedDate = x.AppliedDate
+            };
+        }
+
+        private static RegularizationReportSummaryRowDto AddCount(RegularizationReportSummaryRowDto row, ApprovalStatus status)
+        {
+            row.Total++;
+
+            switch (status)
+            {
+                case ApprovalStatus.Pending:
+                case ApprovalStatus.ReSubmitted:
+                case ApprovalStatus.PartiallyApproved:
+                    row.Pending++; break;
+                case ApprovalStatus.Approved:
+                    row.Approved++; break;
+                case ApprovalStatus.Rejected:
+                    row.Rejected++; break;
+                case ApprovalStatus.ReturnedToEmployee:
+                    row.Returned++; break;
+                case ApprovalStatus.Cancelled:
+                    row.Cancelled++; break;
+            }
+
+            return row;
+        }
+
+        public async Task<RegularizationReportDto> GetReportAsync(RegularizationReportRequestDto request)
+        {
+            var type = (request.ReportType ?? "employee").Trim().ToLowerInvariant();
+            var report = new RegularizationReportDto { ReportType = type };
+
+            var q = _context.AttendanceRegularizations
+                .AsNoTracking()
+                .Include(x => x.Employee).ThenInclude(e => e.Department)
+                .AsQueryable();
+
+            if (request.FromDate.HasValue) q = q.Where(x => x.Date >= request.FromDate.Value.Date);
+            if (request.ToDate.HasValue) q = q.Where(x => x.Date <= request.ToDate.Value.Date);
+            if (!string.IsNullOrEmpty(request.EmployeeId)) q = q.Where(x => x.EmployeeId == request.EmployeeId);
+            if (!string.IsNullOrEmpty(request.DepartmentId)) q = q.Where(x => x.Employee.DepartmentId == request.DepartmentId);
+            if (!string.IsNullOrEmpty(request.BranchId)) q = q.Where(x => x.Employee.BranchId == request.BranchId);
+            if (request.Status.HasValue) q = q.Where(x => x.Status == request.Status.Value);
+
+            switch (type)
+            {
+                case "pending":
+                    report.Title = "Pending Regularization Report";
+                    q = q.Where(x => x.Status == ApprovalStatus.Pending || x.Status == ApprovalStatus.ReturnedToEmployee);
+                    break;
+                case "approved":
+                    report.Title = "Approved Regularization Report";
+                    q = q.Where(x => x.Status == ApprovalStatus.Approved);
+                    break;
+                case "rejected":
+                    report.Title = "Rejected Regularization Report";
+                    q = q.Where(x => x.Status == ApprovalStatus.Rejected);
+                    break;
+                case "department":
+                    report.Title = "Department-wise Regularization Report";
+                    break;
+                case "history":
+                    report.Title = "Attendance Correction History";
+                    return await BuildHistoryReportAsync(report, request);
+                case "manager":
+                    report.Title = "Manager-wise Approval Report";
+                    return await BuildManagerReportAsync(report, request);
+                case "monthly":
+                    report.Title = "Monthly Regularization Summary";
+                    var monthly = await q.ToListAsync();
+                    report.Summary = monthly
+                        .GroupBy(x => new { x.Date.Year, x.Date.Month })
+                        .OrderBy(g => g.Key.Year).ThenBy(g => g.Key.Month)
+                        .Select(g =>
+                        {
+                            var row = new RegularizationReportSummaryRowDto { Group = new DateTime(g.Key.Year, g.Key.Month, 1).ToString("MMM yyyy") };
+                            foreach (var item in g) AddCount(row, item.Status);
+                            return row;
+                        })
+                        .ToList();
+                    return report;
+                default:
+                    report.ReportType = "employee";
+                    report.Title = "Employee-wise Regularization Report";
+                    break;
+            }
+
+            var entities = await q.ToListAsync();
+            var names = await BuildApprovedByNameMapAsync(entities);
+
+            var rows = entities.Select(x => ToReportRow(x, names));
+
+            report.Rows = (report.ReportType == "department")
+                ? rows.OrderBy(r => r.DepartmentName).ThenBy(r => r.EmployeeName).ThenBy(r => r.Date).ToList()
+                : rows.OrderBy(r => r.EmployeeName).ThenBy(r => r.Date).ToList();
+
+            return report;
+        }
+
+        // Applied corrections only: the before/after values from the audit
+        // table (never from the live Attendance row).
+        private async Task<RegularizationReportDto> BuildHistoryReportAsync(RegularizationReportDto report, RegularizationReportRequestDto request)
+        {
+            var q = _context.AttendanceRegularizationAudits
+                .AsNoTracking()
+                .Include(a => a.AttendanceRegularization).ThenInclude(r => r.Employee).ThenInclude(e => e.Department)
+                .AsQueryable();
+
+            if (request.FromDate.HasValue) q = q.Where(a => a.AttendanceDate >= request.FromDate.Value.Date);
+            if (request.ToDate.HasValue) q = q.Where(a => a.AttendanceDate <= request.ToDate.Value.Date);
+            if (!string.IsNullOrEmpty(request.EmployeeId)) q = q.Where(a => a.EmployeeId == request.EmployeeId);
+            if (!string.IsNullOrEmpty(request.DepartmentId)) q = q.Where(a => a.AttendanceRegularization.Employee.DepartmentId == request.DepartmentId);
+            if (!string.IsNullOrEmpty(request.BranchId)) q = q.Where(a => a.AttendanceRegularization.Employee.BranchId == request.BranchId);
+
+            var audits = await q.OrderByDescending(a => a.AppliedDate).ToListAsync();
+
+            var userIds = audits.Select(a => a.AppliedBy).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
+            var users = userIds.Count == 0
+                ? new Dictionary<string, string>()
+                : (await _context.Users.Include(u => u.Employee).Where(u => userIds.Contains(u.Id)).ToListAsync())
+                    .ToDictionary(u => u.Id, u => u.Employee != null ? $"{u.Employee.FirstName} {u.Employee.LastName}".Trim() : u.Username);
+
+            report.Rows = audits.Select(a =>
+            {
+                var r = a.AttendanceRegularization;
+
+                return new RegularizationReportRowDto
+                {
+                    RequestNumber = r?.RequestNumber,
+                    EmployeeCode = r?.Employee?.EmployeeCode,
+                    EmployeeName = r?.Employee != null ? $"{r.Employee.FirstName} {r.Employee.LastName}".Trim() : null,
+                    DepartmentName = r?.Employee?.Department?.Name,
+                    Date = a.AttendanceDate,
+                    RegularizationType = AttendanceRegularizationRules.GetTypeName(r?.RegularizationType),
+                    OriginalFirstIn = a.OriginalFirstIn,
+                    OriginalLastOut = a.OriginalLastOut,
+                    ApprovedFirstIn = a.CorrectedFirstIn,
+                    ApprovedLastOut = a.CorrectedLastOut,
+                    RequestedFirstIn = r?.RequestedFirstIn,
+                    RequestedLastOut = r?.RequestedLastOut,
+                    Status = "Applied",
+                    Reason = a.ChangeReason,
+                    SubmittedOn = r?.CreatedOn ?? a.AppliedDate,
+                    ApprovedByName = users.TryGetValue(a.AppliedBy, out var n) ? n : null,
+                    AppliedDate = a.AppliedDate,
+                    OriginalStatus = a.OriginalStatus.ToString(),
+                    CorrectedStatus = a.CorrectedStatus.ToString(),
+                    OriginalWorkingHours = a.OriginalWorkingHours,
+                    CorrectedWorkingHours = a.CorrectedWorkingHours,
+                    PayrollAdjustmentRequired = a.PayrollAdjustmentRequired
+                };
+            }).ToList();
+
+            return report;
+        }
+
+        // Approvals/rejections/returns per acting user, from the approval
+        // history (every action a manager or HR user took).
+        private async Task<RegularizationReportDto> BuildManagerReportAsync(RegularizationReportDto report, RegularizationReportRequestDto request)
+        {
+            var q = _context.AttendanceRegularizationApprovalHistories
+                .AsNoTracking()
+                .Where(h => h.Action == ApprovalStatus.Approved
+                         || h.Action == ApprovalStatus.Rejected
+                         || h.Action == ApprovalStatus.ReturnedToEmployee);
+
+            if (request.FromDate.HasValue) q = q.Where(h => h.ActionDate >= request.FromDate.Value.Date);
+            if (request.ToDate.HasValue) q = q.Where(h => h.ActionDate < request.ToDate.Value.Date.AddDays(1));
+            if (!string.IsNullOrEmpty(request.DepartmentId))
+                q = q.Where(h => h.AttendanceRegularization.Employee.DepartmentId == request.DepartmentId);
+            if (!string.IsNullOrEmpty(request.BranchId))
+                q = q.Where(h => h.AttendanceRegularization.Employee.BranchId == request.BranchId);
+
+            var history = await q.ToListAsync();
+
+            var userIds = history.Select(h => h.ActionBy).Distinct().ToList();
+            var users = userIds.Count == 0
+                ? new Dictionary<string, string>()
+                : (await _context.Users.Include(u => u.Employee).Where(u => userIds.Contains(u.Id)).ToListAsync())
+                    .ToDictionary(u => u.Id, u => u.Employee != null ? $"{u.Employee.FirstName} {u.Employee.LastName}".Trim() : u.Username);
+
+            report.Summary = history
+                .GroupBy(h => h.ActionBy)
+                .Select(g =>
+                {
+                    var row = new RegularizationReportSummaryRowDto { Group = users.TryGetValue(g.Key, out var n) ? n : g.Key };
+                    foreach (var h in g) AddCount(row, h.Action);
+                    return row;
+                })
+                .OrderByDescending(r => r.Total)
+                .ToList();
+
+            return report;
+        }
+
+        #endregion
+
+        #region Punch Logs
+
+        public async Task<List<RegularizationPunchLogDto>> GetPunchLogsAsync(string requestId)
+        {
+            var request = await _context.AttendanceRegularizations
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == requestId);
+
+            if (request == null)
+                return new List<RegularizationPunchLogDto>();
+
+            // The request may predate the attendance row; fall back to the
+            // employee/date match.
+            var attendanceId = request.AttendanceId ??
+                await _context.Attendances.AsNoTracking()
+                    .Where(a => a.EmployeeId == request.EmployeeId && a.Date.Date == request.Date.Date)
+                    .Select(a => a.Id)
+                    .FirstOrDefaultAsync();
+
+            if (string.IsNullOrEmpty(attendanceId))
+                return new List<RegularizationPunchLogDto>();
+
+            var logs = await _context.AttendanceLogs
+                .AsNoTracking()
+                .Where(l => l.AttendanceId == attendanceId)
+                .OrderBy(l => l.PunchTime)
+                .ToListAsync();
+
+            return logs.Select(l => new RegularizationPunchLogDto
+            {
+                PunchTime = l.PunchTime,
+                PunchType = l.PunchType.ToString(),
+                Source = l.DeviceType == "Regularization" ? "Regularization"
+                       : l.BiometricAttendanceLogId != null ? "Biometric"
+                       : l.IsManual ? "Manual"
+                       : "Device",
+                DeviceId = l.DeviceId
+            }).ToList();
+        }
+
+        #endregion
+
+        #region Access Control
+
+        public async Task<(string? EmployeeId, bool IsPrivileged)> GetCallerScopeAsync(string? userId)
+        {
+            if (string.IsNullOrEmpty(userId))
+                return (null, false);
+
+            var (employeeId, roleName) = await GetActingContextAsync(userId);
+
+            return (employeeId, await IsAdminOrHrAsync(userId, roleName));
+        }
+
+        public async Task<bool> CanViewEmployeeAsync(string? userId, string employeeId)
+        {
+            var (actingEmployeeId, privileged) = await GetCallerScopeAsync(userId);
+
+            if (privileged)
+                return true;
+
+            if (string.IsNullOrEmpty(actingEmployeeId))
+                return false;
+
+            if (actingEmployeeId == employeeId)
+                return true;
+
+            var employee = await _context.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId);
+
+            if (employee == null)
+                return false;
+
+            if (employee.ReportingManagerId == actingEmployeeId)
+                return true;
+
+            var headId = await GetDepartmentHeadIdAsync(employee.DepartmentId, employee.Id);
+
+            return !string.IsNullOrEmpty(headId) && headId == actingEmployeeId;
+        }
+
+        public async Task<bool> CanViewRequestAsync(string? userId, string requestId)
+        {
+            var request = await _context.AttendanceRegularizations
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == requestId);
+
+            if (request == null)
+                return false;
+
+            if (await CanViewEmployeeAsync(userId, request.EmployeeId))
+                return true;
+
+            // Anyone who already acted on the request (e.g. a delegate).
+            return !string.IsNullOrEmpty(userId) &&
+                   await _context.AttendanceRegularizationApprovalHistories
+                       .AnyAsync(h => h.AttendanceRegularizationId == requestId && h.ActionBy == userId);
         }
 
         #endregion
@@ -1027,7 +1730,7 @@ namespace Application.Services.Attendances
         // a completed punch pair (see AttendanceService.PunchInAsync /
         // PunchOutAsync / CalculateWorkingHours / CalculateBreakHours) -
         // not an approximation of them.
-        private async Task ApplyRegularizationToAttendanceAsync(AttendanceRegularization regularization, string approvedBy)
+        private async Task<bool> ApplyRegularizationToAttendanceAsync(AttendanceRegularization regularization, string approvedBy)
         {
             var employee = regularization.Employee ??
                 await _context.Employees
@@ -1047,6 +1750,7 @@ namespace Application.Services.Attendances
                     x.Date.Date == date);
 
             Shift? shift;
+            bool created = false;
 
             if (attendance != null)
             {
@@ -1061,6 +1765,8 @@ namespace Application.Services.Attendances
             }
             else
             {
+                created = true;
+
                 shift = await ResolveShiftForDateAsync(employee, date);
 
                 if (shift == null)
@@ -1092,12 +1798,19 @@ namespace Application.Services.Attendances
                 _context.Attendances.Add(attendance);
             }
 
-            // Only overwrite the punch(es) that were actually requested -
+            // Values BEFORE the correction, for the audit row. (A brand-new
+            // Attendance row has no original punches.)
+            var originalFirstIn = created ? null : attendance.FirstIn;
+            var originalLastOut = created ? null : attendance.LastOut;
+            var originalStatus = created ? AttendanceStatus.None : attendance.Status;
+            var originalHours = created ? 0m : attendance.TotalWorkingHours;
+
+            // Only overwrite the punch(es) that were actually approved -
             // never null out an existing correct value that wasn't part of
             // this request.
-            if (regularization.RequestedFirstIn.HasValue)
+            if (regularization.ApprovedFirstIn.HasValue)
             {
-                attendance.FirstIn = regularization.RequestedFirstIn;
+                attendance.FirstIn = regularization.ApprovedFirstIn;
 
                 attendance.Logs.Add(new AttendanceLog
                 {
@@ -1106,19 +1819,20 @@ namespace Application.Services.Attendances
                     AttendanceId = attendance.Id,
                     EmployeeId = employee.Id,
 
-                    PunchTime = regularization.RequestedFirstIn.Value,
+                    PunchTime = regularization.ApprovedFirstIn.Value,
                     PunchType = PunchType.In,
 
                     IsManual = true,
+                    DeviceType = "Regularization",
 
                     CreatedBy = approvedBy,
                     TenantId = employee.TenantId
                 });
             }
 
-            if (regularization.RequestedLastOut.HasValue)
+            if (regularization.ApprovedLastOut.HasValue)
             {
-                attendance.LastOut = regularization.RequestedLastOut;
+                attendance.LastOut = regularization.ApprovedLastOut;
 
                 attendance.Logs.Add(new AttendanceLog
                 {
@@ -1127,10 +1841,11 @@ namespace Application.Services.Attendances
                     AttendanceId = attendance.Id,
                     EmployeeId = employee.Id,
 
-                    PunchTime = regularization.RequestedLastOut.Value,
+                    PunchTime = regularization.ApprovedLastOut.Value,
                     PunchType = PunchType.Out,
 
                     IsManual = true,
+                    DeviceType = "Regularization",
 
                     CreatedBy = approvedBy,
                     TenantId = employee.TenantId
@@ -1148,7 +1863,54 @@ namespace Application.Services.Attendances
 
             regularization.AttendanceId = attendance.Id;
 
+            // Payroll already Processed/Paid for this month? The correction
+            // still stands (attendance must be right) but payroll is never
+            // reopened here - flag it so HR runs a normal payroll adjustment.
+            var payrollStatuses = await _context.Payrolls
+                .AsNoTracking()
+                .Where(p => p.EmployeeId == regularization.EmployeeId &&
+                            p.SalaryYear == date.Year && p.SalaryMonth == date.Month)
+                .Select(p => p.Status)
+                .ToListAsync();
+
+            bool payrollAdjustment = payrollStatuses.Any(AttendanceRegularizationRules.IsPayrollFinalized);
+
+            _context.AttendanceRegularizationAudits.Add(new AttendanceRegularizationAudit
+            {
+                Id = IDManager.GetNewId(new AttendanceRegularizationAudit()),
+                TenantId = employee.TenantId,
+
+                AttendanceRegularizationId = regularization.Id,
+                AttendanceId = attendance.Id,
+                EmployeeId = employee.Id,
+                AttendanceDate = date,
+
+                OriginalFirstIn = originalFirstIn,
+                OriginalLastOut = originalLastOut,
+                CorrectedFirstIn = attendance.FirstIn,
+                CorrectedLastOut = attendance.LastOut,
+
+                OriginalStatus = originalStatus,
+                CorrectedStatus = attendance.Status,
+
+                OriginalWorkingHours = originalHours,
+                CorrectedWorkingHours = attendance.TotalWorkingHours,
+
+                AttendanceCreated = created,
+                Source = "Regularization",
+                PayrollAdjustmentRequired = payrollAdjustment,
+
+                AppliedBy = approvedBy,
+                AppliedDate = DateTime.UtcNow,
+                ChangeReason = regularization.Reason,
+
+                CreatedBy = approvedBy,
+                CreatedOn = DateTime.UtcNow
+            });
+
             await _context.SaveChangesAsync();
+
+            return payrollAdjustment;
         }
 
         // Resolves the Shift that applies to the employee on the given date

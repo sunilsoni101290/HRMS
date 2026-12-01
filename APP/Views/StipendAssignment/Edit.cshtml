@@ -1,0 +1,40 @@
+@using APP.Models.DTOs
+@model StipendAssignmentFormVm
+@{
+    ViewData["Title"] = "Edit Stipend Assignment";
+    var a = Model.Current!;
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "open";
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+<div class="cp-page">
+    <div class="cp-head"><div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span> <a asp-action="Index">Stipend Assignment</a> <span>/</span> <b>Edit</b></div>
+        <div class="cp-head-main"><h4 class="cp-title"><i class="bi bi-pencil-square"></i> Edit Assignment - @a.EmployeeCode @a.EmployeeName</h4></div></div></div>
+
+    <div class="cp-note info"><i class="bi bi-info-circle-fill"></i><div><b>@a.StructureCode v@(a.StructureVersion)</b>, @a.RateText, @Dt(a.EffectiveFrom) to @Dt(a.EffectiveTo). The amount, structure and start date cannot be edited; use <a asp-action="Revise" asp-route-id="@a.Id">Revise Stipend</a> to change them.</div></div>
+
+    <form asp-action="UpdateDetails" asp-route-id="@a.Id" method="post" novalidate>
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-credit-card"></i> Payment Details</h5></div><div class="cp-card-b"><div class="cp-grid">
+            <div class="cp-f c3"><label>Payment Method</label>
+                <select name="PaymentMethod" class="form-control no-search">
+                    <option value="BankTransfer" selected="@(a.PaymentMethod == "BankTransfer")">Bank Transfer</option><option value="Cash" selected="@(a.PaymentMethod == "Cash")">Cash</option>
+                    <option value="Cheque" selected="@(a.PaymentMethod == "Cheque")">Cheque</option><option value="UPI" selected="@(a.PaymentMethod == "UPI")">UPI</option></select></div>
+            <div class="cp-f c3"><label>Bank Account</label>
+                <select name="BankAccountId" class="form-control no-search"><option value="">Primary account</option>
+                    @foreach (var b in Model.Banks) { <option value="@b.Id" selected="@(b.Id == a.BankAccountId)">@b.Reference@(b.IsPrimary ? " (primary)" : "")</option> }</select></div>
+            <div class="cp-f c2" style="flex-basis:50%;max-width:50%"><label>Remarks</label><input name="Remarks" class="form-control" maxlength="500" value="@a.Remarks" /></div>
+        </div></div></div>
+        <div class="cp-foot"><div class="cp-foot-btns"><a asp-action="Details" asp-route-id="@a.Id" class="cp-btn">Cancel</a><button type="submit" class="cp-btn primary"><i class="bi bi-save"></i> Save</button></div></div>
+        @Html.AntiForgeryToken()
+    </form>
+
+    <form asp-action="EndAssignment" asp-route-id="@a.Id" method="post" novalidate>
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-calendar-x"></i> End Assignment</h5></div><div class="cp-card-b"><div class="cp-grid">
+            <div class="cp-f c3"><label>End Date <span class="req">*</span></label><input name="EndDate" type="date" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+            <div class="cp-f c2" style="flex-basis:50%;max-width:50%"><label>Remarks</label><input name="Remarks" class="form-control" maxlength="400" placeholder="e.g. Internship completed" /></div>
+            <div class="cp-f c3"><label>&nbsp;</label><button type="submit" class="cp-btn danger"><i class="bi bi-slash-circle"></i> End Assignment</button></div>
+        </div><div class="stp-sub">Ending keeps all history. The end date cannot extend the assignment.</div></div></div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>

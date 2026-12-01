@@ -13,6 +13,12 @@ namespace API.Controllers
     {
         private readonly IAttendanceRegularizationService _attendanceRegularizationService;
 
+        // Identity always comes from the validated JWT - never from the
+        // request body - so a caller cannot act as, or on behalf of, someone
+        // else by posting a different user/employee id.
+        private string? ActingUserId => User.FindFirst("UserId")?.Value;
+        private string? TenantId => User.FindFirst("TenantId")?.Value;
+
         public AttendanceRegularizationController(IAttendanceRegularizationService attendanceRegularizationService)
         {
             _attendanceRegularizationService = attendanceRegularizationService;
@@ -30,6 +36,9 @@ namespace API.Controllers
         [HttpGet("{id}")]
         public async Task<IActionResult> GetById(string id)
         {
+            if (!await _attendanceRegularizationService.CanViewRequestAsync(ActingUserId, id))
+                return StatusCode(403, new { Message = "You are not allowed to view this request." });
+
             var data = await _attendanceRegularizationService.GetByIdAsync(id);
 
             if (data == null)
@@ -41,6 +50,12 @@ namespace API.Controllers
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] RequestRegularizationDto request)
         {
+            if (string.IsNullOrEmpty(ActingUserId))
+                return Unauthorized();
+
+            request.CreatedBy = ActingUserId;
+            request.TenantId = TenantId ?? request.TenantId;
+
             try
             {
                 var result = await _attendanceRegularizationService.CreateAsync(request);
@@ -49,6 +64,10 @@ namespace API.Controllers
                     return BadRequest(new { Message = "Unable to submit regularization request." });
 
                 return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new { Message = ex.Message });
             }
             catch (Exception ex)
             {
@@ -66,16 +85,36 @@ namespace API.Controllers
         [HttpPost("request")]
         public async Task<IActionResult> Request([FromBody] RequestRegularizationDto request)
         {
-            var result =
-                await _attendanceRegularizationService
-                    .RequestRegularizationAsync(request);
+            if (string.IsNullOrEmpty(ActingUserId))
+                return Unauthorized();
 
-            return Ok(result);
+            request.CreatedBy = ActingUserId;
+            request.TenantId = TenantId ?? request.TenantId;
+
+            try
+            {
+                var result =
+                    await _attendanceRegularizationService
+                        .RequestRegularizationAsync(request);
+
+                return Ok(result);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return StatusCode(403, new { Message = ex.Message });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { Message = ex.Message });
+            }
         }
 
         [HttpPost("approve")]
         public async Task<IActionResult> Approve([FromBody] ApproveRegularizationRequestDto request)
         {
+            request.ApprovedBy = ActingUserId ?? string.Empty;
+            request.CreatedBy = ActingUserId;
+
             try
             {
                 var result = await _attendanceRegularizationService.ApproveAsync(request);
@@ -94,6 +133,8 @@ namespace API.Controllers
         [HttpPost("reject")]
         public async Task<IActionResult> Reject([FromBody] RejectRegularizationRequestDto request)
         {
+            request.RejectedBy = ActingUserId ?? string.Empty;
+
             try
             {
                 var result = await _attendanceRegularizationService.RejectAsync(request);
@@ -112,6 +153,8 @@ namespace API.Controllers
         [HttpPost("send-back")]
         public async Task<IActionResult> SendBack([FromBody] SendBackRegularizationRequestDto request)
         {
+            request.ActionBy = ActingUserId ?? string.Empty;
+
             try
             {
                 var result = await _attendanceRegularizationService.SendBackAsync(request);
@@ -132,6 +175,7 @@ namespace API.Controllers
         {
             try
             {
+                resubmittedBy = ActingUserId ?? resubmittedBy;
                 var result = await _attendanceRegularizationService.ResubmitAsync(id, request, resubmittedBy);
 
                 if (result == null)
@@ -152,6 +196,8 @@ namespace API.Controllers
         [HttpPost("cancel")]
         public async Task<IActionResult> Cancel([FromBody] CancelRegularizationRequestDto request)
         {
+            request.CancelledBy = ActingUserId ?? string.Empty;
+
             try
             {
                 var result = await _attendanceRegularizationService.CancelAsync(request);
@@ -167,9 +213,33 @@ namespace API.Controllers
 
         #region Queries
 
+        [HttpPost("report")]
+        public async Task<IActionResult> Report([FromBody] RegularizationReportRequestDto request)
+        {
+            // Organisation-wide data: admin/HR only.
+            var (_, isPrivileged) = await _attendanceRegularizationService.GetCallerScopeAsync(ActingUserId);
+
+            if (!isPrivileged)
+                return StatusCode(403, new { Message = "Only HR/administrators can run regularization reports." });
+
+            return Ok(await _attendanceRegularizationService.GetReportAsync(request));
+        }
+
+        [HttpGet("{id}/punch-logs")]
+        public async Task<IActionResult> GetPunchLogs(string id)
+        {
+            if (!await _attendanceRegularizationService.CanViewRequestAsync(ActingUserId, id))
+                return StatusCode(403, new { Message = "You are not allowed to view this request." });
+
+            return Ok(await _attendanceRegularizationService.GetPunchLogsAsync(id));
+        }
+
         [HttpGet("employee/{employeeId}")]
         public async Task<IActionResult> GetEmployeeRequests(string employeeId)
         {
+            if (!await _attendanceRegularizationService.CanViewEmployeeAsync(ActingUserId, employeeId))
+                return StatusCode(403, new { Message = "You are not allowed to view this employee's requests." });
+
             var data =
                 await _attendanceRegularizationService
                     .GetEmployeeRequestsAsync(employeeId);
@@ -190,9 +260,13 @@ namespace API.Controllers
         [HttpGet("pending-for-approver")]
         public async Task<IActionResult> GetPendingForApprover([FromQuery] string? employeeId, [FromQuery] string? userId)
         {
+            // Always the caller's own queue - query-string ids are ignored so
+            // nobody can read another approver's pending list.
+            var (callerEmployeeId, _) = await _attendanceRegularizationService.GetCallerScopeAsync(ActingUserId);
+
             var data =
                 await _attendanceRegularizationService
-                    .GetPendingForApproverAsync(employeeId, userId);
+                    .GetPendingForApproverAsync(callerEmployeeId, ActingUserId);
 
             return Ok(data);
         }
@@ -204,7 +278,7 @@ namespace API.Controllers
         [HttpGet("is-hr-approver")]
         public async Task<IActionResult> IsHrApprover([FromQuery] string? userId)
         {
-            var result = await _attendanceRegularizationService.IsHrApproverAsync(userId);
+            var result = await _attendanceRegularizationService.IsHrApproverAsync(ActingUserId);
             return Ok(result);
         }
 
@@ -241,6 +315,18 @@ namespace API.Controllers
         [HttpPost("filter")]
         public async Task<IActionResult> Filter([FromBody] AttendanceRegularizationFilterRequestDto request)
         {
+            // Non-admin/HR callers can only ever filter their own requests,
+            // whatever EmployeeId the body carries.
+            var (callerEmployeeId, isPrivileged) = await _attendanceRegularizationService.GetCallerScopeAsync(ActingUserId);
+
+            if (!isPrivileged)
+            {
+                if (string.IsNullOrEmpty(callerEmployeeId))
+                    return Ok(new List<AttendanceRegularizationDto>());
+
+                request.EmployeeId = callerEmployeeId;
+            }
+
             var data =
                 await _attendanceRegularizationService
                     .GetFilteredAsync(request);

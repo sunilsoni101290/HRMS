@@ -1,0 +1,153 @@
+@using APP.Models.DTOs
+@model StipendEditorVm
+@* One editor for BOTH Create and Edit. Editing an approved/inactive structure never overwrites it: saving creates the next version as a draft. *@
+@{
+    var s = Model.S;
+    ViewData["Title"] = Model.IsEdit ? "Edit Stipend Structure" : "Create Stipend Structure";
+    string B(string name, bool v, string label, string? tip = null)
+    {
+        var chk = v ? "checked" : "";
+        var t = tip == null ? "" : " title='" + tip + "'";
+        return "<label class='stp-chk' style='font-weight:400;display:block;margin:0 0 5px'" + t + "><input type='checkbox' name='" + name + "' value='true' " + chk + " /><input type='hidden' name='" + name + "' value='false' /> " + label + "</label>";
+    }
+    string Sel(string name, string cur, params (string v, string t)[] opts)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.Append("<select id='" + name + "' name='" + name + "' class='form-control no-search'>");
+        foreach (var o in opts) { sb.Append("<option value='" + o.v + "'" + (o.v == cur ? " selected" : "") + ">" + o.t + "</option>"); }
+        sb.Append("</select>");
+        return sb.ToString();
+    }
+    string N(decimal? d) => d.HasValue ? d.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
+    var freq = new (string, string)[] { ("Monthly", "Monthly"), ("Weekly", "Weekly"), ("BiWeekly", "Bi-weekly"), ("Daily", "Daily"), ("OneTime", "One time") };
+    string saveText = Model.CreatesRevision ? "Save New Version" : "Save as Draft";
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+
+<div class="cp-page">
+    <div class="cp-head"><div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span>
+            <a asp-action="Index">Stipend Salary Structure</a> <span>/</span> <b>@(Model.IsEdit ? (s.StructureCode ?? "Edit") : "Create")</b></div>
+        <div class="cp-head-main"><h4 class="cp-title"><i class="bi bi-mortarboard"></i> @ViewData["Title"]</h4>
+            @if (Model.IsEdit) { <partial name="_StipendBadge" model="s.DisplayStatus" /><span class="cp-chip">Code: <b>@s.StructureCode</b></span><span class="cp-chip">Version: <b>v@(s.Version)</b></span> }
+            else { <partial name="_StipendBadge" model="@("Draft")" /> }
+        </div></div></div>
+
+    @if (Model.CreatesRevision)
+    {
+        <div class="cp-note warn"><i class="bi bi-exclamation-triangle-fill"></i><div><b>Important:</b> this structure is @s.StatusText.ToLower(). It cannot be edited directly; saving creates version @(s.Version + 1) as a draft and leaves the current version unchanged.</div></div>
+    }
+    <div class="cp-note info"><i class="bi bi-info-circle-fill"></i><div>PF, ESI and gratuity are <b>not</b> applied to stipends. Enable a deduction below only when it has been reviewed for this stipend category.</div></div>
+    <div id="stpResult"></div>
+
+    <form asp-action="Save" method="post" id="stpForm" novalidate>
+        <input type="hidden" name="Id" value="@s.Id" />
+        <input type="hidden" name="StructureCode" value="@s.StructureCode" />
+        <input type="hidden" name="Version" value="@s.Version" />
+        <input type="hidden" name="Status" value="@s.Status" />
+        <input type="hidden" name="CompanyId" value="@s.CompanyId" />
+        <input type="hidden" id="submitAfter" name="submitAfter" value="false" />
+
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-info-square"></i> A. Basic Information</h5><small><span style="color:#c0392b">*</span> Mandatory Fields</small></div><div class="cp-card-b"><div class="cp-grid">
+            <div class="cp-f c3"><label>Structure Name <span class="req">*</span></label><input name="Name" class="form-control" maxlength="150" value="@s.Name" placeholder="e.g. Internship Stipend - Standard" /></div>
+            <div class="cp-f c3"><label>Structure Code</label><input class="form-control" disabled value="@(string.IsNullOrEmpty(s.StructureCode) ? "Auto-generated on save" : s.StructureCode)" /></div>
+            <div class="cp-f c3"><label>Stipend Category <span class="req">*</span></label>@Html.Raw(Sel("StipendType", s.StipendType, ("Internship", "Internship"), ("Trainee", "Trainee"), ("Apprentice", "Apprentice"), ("Other", "Other")))</div>
+            <div class="cp-f c3"><label>Status</label><input class="form-control" disabled value="@(Model.IsEdit ? s.StatusText : "Draft")" /></div>
+            <div class="cp-f c3"><label>Effective From <span class="req">*</span></label><input name="EffectiveFrom" type="date" class="form-control" value="@s.EffectiveFrom.ToString("yyyy-MM-dd")" /></div>
+            <div class="cp-f c3"><label>Effective To</label><input name="EffectiveTo" type="date" class="form-control" value="@(s.EffectiveTo?.ToString("yyyy-MM-dd"))" /></div>
+            <div class="cp-f c3" style="flex-basis:33.333%;max-width:33.333%"><label>Description</label><input name="Description" class="form-control" maxlength="500" value="@s.Description" placeholder="e.g. Standard stipend for summer interns" /></div>
+        </div></div></div>
+
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-cash-coin"></i> B. Stipend Configuration</h5></div><div class="cp-card-b"><div class="cp-grid">
+            <div class="cp-f c3"><label>Calculation Method <span class="req">*</span></label>
+                <select id="CalculationMethod" name="CalculationMethod" class="form-control no-search">
+                    <option value="1" selected="@(s.CalculationMethod == 1)">Fixed Monthly Amount</option>
+                    <option value="2" selected="@(s.CalculationMethod == 2)">Daily Rate</option>
+                    <option value="3" selected="@(s.CalculationMethod == 3)">Hourly Rate</option>
+                    <option value="4" selected="@(s.CalculationMethod == 4)">Custom Configured Calculation</option></select></div>
+            <div class="cp-f c3 m-monthly"><label>Monthly Stipend Amount (&#8377;) <span class="req">*</span></label><input name="MonthlyAmount" type="number" step="0.01" min="0" class="form-control" value="@N(s.MonthlyAmount)" placeholder="e.g. 15000" /></div>
+            <div class="cp-f c3 m-daily"><label>Daily Stipend Amount (&#8377;)</label><input name="DailyRate" type="number" step="0.01" min="0" class="form-control" value="@N(s.DailyRate)" placeholder="e.g. 600" /></div>
+            <div class="cp-f c3 m-hourly"><label>Hourly Stipend Amount (&#8377;)</label><input name="HourlyRate" type="number" step="0.01" min="0" class="form-control" value="@N(s.HourlyRate)" placeholder="e.g. 80" /></div>
+            <div class="cp-f c3"><label>Payment Frequency <span class="req">*</span></label>@Html.Raw(Sel("PaymentFrequency", s.PaymentFrequency, freq))</div>
+            <div class="cp-f c3"><label>Currency</label><input name="Currency" class="form-control" maxlength="3" value="@s.Currency" /></div>
+            <div class="cp-f c3"><label>Minimum Amount (&#8377;)</label><input name="MinAmount" type="number" step="0.01" min="0" class="form-control" value="@N(s.MinAmount)" placeholder="optional" /></div>
+            <div class="cp-f c3"><label>Maximum Amount (&#8377;)</label><input name="MaxAmount" type="number" step="0.01" min="0" class="form-control" value="@N(s.MaxAmount)" placeholder="optional" /></div>
+            <div class="cp-f c3"><label>Rounding Rule</label>@Html.Raw(Sel("RoundingRule", s.RoundingRule, ("None", "No rounding (2 decimals)"), ("Nearest", "Round to nearest"), ("Up", "Round up"), ("Down", "Round down")))</div>
+            <div class="cp-f c3"><label>Round To (&#8377;)</label>@Html.Raw(Sel("RoundingPrecision", s.RoundingPrecision.ToString(), ("1", "1"), ("5", "5"), ("10", "10"), ("50", "50"), ("100", "100")))</div>
+        </div></div></div>
+
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-calendar-check"></i> C. Payment Configuration</h5></div><div class="cp-card-b"><div class="cp-grid">
+            <div class="cp-f c3"><label>Payment Cycle</label>@Html.Raw(Sel("PaymentCycle", s.PaymentCycle, freq))</div>
+            <div class="cp-f c3"><label>Payment Day (1-31, 0 = month end)</label><input name="PaymentDay" type="number" min="0" max="31" class="form-control" value="@s.PaymentDay" /></div>
+            <div class="cp-f c3"><label>Proration Basis</label>@Html.Raw(Sel("ProrationBasis", s.ProrationBasis, ("CalendarDays", "Calendar days"), ("WorkingDays", "Working days"), ("Fixed30", "Fixed 30 days")))</div>
+            <div class="cp-f c3"><label>Holidays &amp; Weekly Off</label>@Html.Raw(Sel("HolidayTreatment", s.HolidayTreatment, ("PaidHolidaysAndWeeklyOff", "Paid"), ("ExcludeHolidaysAndWeeklyOff", "Excluded from payable days")))</div>
+            <div class="cp-f c3 stp-checks">@Html.Raw(B("ProrationApplicable", s.ProrationApplicable, "Proration applicable"))@Html.Raw(B("AttendanceBased", s.AttendanceBased, "Attendance-based calculation"))@Html.Raw(B("UnpaidAbsenceDeduction", s.UnpaidAbsenceDeduction, "Unpaid absence deduction"))</div>
+            <div class="cp-f c3 stp-checks">@Html.Raw(B("JoiningDateProration", s.JoiningDateProration, "Joining-date proration"))@Html.Raw(B("ExitDateProration", s.ExitDateProration, "Exit-date proration"))</div>
+        </div></div></div>
+
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-dash-circle"></i> D. Deduction Configuration</h5></div><div class="cp-card-b">
+            <p class="stp-sub">Each deduction is applied only when ticked. Do not enable a statutory deduction unless its treatment for this stipend category has been reviewed.</p>
+            <div class="cp-grid"><div class="cp-f c3 stp-checks">@Html.Raw(B("PtApplicable", s.PtApplicable, "Professional Tax"))@Html.Raw(B("TdsApplicable", s.TdsApplicable, "TDS"))@Html.Raw(B("OtherDeductionsApplicable", s.OtherDeductionsApplicable, "Other deductions"))</div>
+            <div class="cp-f c3 stp-checks">@Html.Raw(B("RecoveryApplicable", s.RecoveryApplicable, "Recovery"))@Html.Raw(B("AdvanceAdjustmentApplicable", s.AdvanceAdjustmentApplicable, "Advance adjustment"))</div></div>
+        </div></div>
+
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-shield-check"></i> E. Approval Configuration</h5></div><div class="cp-card-b"><div class="cp-grid">
+            <div class="cp-f c3 stp-checks"><label>&nbsp;</label>@Html.Raw(B("ApprovalRequired", s.ApprovalRequired, "Approval required"))</div>
+            <div class="cp-f c3"><label>Approval Authority</label><input name="ApprovalAuthority" class="form-control" maxlength="60" value="@s.ApprovalAuthority" placeholder="e.g. HR Manager" /></div>
+            <div class="cp-f c3"><label>Approval Level</label>@Html.Raw(Sel("ApprovalLevel", s.ApprovalLevel.ToString(), ("1", "Level 1"), ("2", "Level 2"), ("3", "Level 3")))</div>
+            <div class="cp-f c3"><label>Effective Date Validation</label><input class="form-control" disabled value="Checked on save / submit" /></div>
+        </div></div></div>
+
+        <div class="cp-foot"><div class="cp-foot-btns">
+            <a asp-action="Index" class="cp-btn">Cancel</a>
+            <button type="button" class="cp-btn" id="stpValidate"><i class="bi bi-check2-square"></i> Validate</button>
+            <button type="submit" class="cp-btn" id="stpSave"><i class="bi bi-save"></i> @saveText</button>
+            <button type="button" class="cp-btn primary" id="stpSubmit"><i class="bi bi-send"></i> Submit for Approval</button>
+        </div></div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+    (function () {
+        var f = document.getElementById('stpForm');
+        function method() { return parseInt(document.getElementById('CalculationMethod').value, 10); }
+        function toggle() {
+            var m = method();
+            var show = { monthly: m === 1 || m === 4, daily: m === 2, hourly: m === 3 };
+            ['monthly', 'daily', 'hourly'].forEach(function (k) {
+                var el = f.querySelector('.m-' + k); if (!el) return;
+                el.style.display = show[k] ? '' : 'none';
+            });
+        }
+        document.getElementById('CalculationMethod').addEventListener('change', toggle); toggle();
+
+        function box(kind, items) {
+            var el = document.getElementById('stpResult'); el.innerHTML = '';
+            if (!items.length) return;
+            var d = document.createElement('div'); d.className = 'cp-note ' + (kind === 'err' ? 'warn' : 'info') + ' stp-msg';
+            d.innerHTML = '<i class="bi bi-' + (kind === 'err' ? 'x-octagon-fill' : 'exclamation-circle-fill') + '"></i><div></div>';
+            var ul = document.createElement('ul');
+            items.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); });
+            d.lastChild.appendChild(ul); el.appendChild(d); el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        document.getElementById('stpValidate').addEventListener('click', function () {
+            fetch('@Url.Action("Validate")', { method: 'POST', body: new FormData(f), credentials: 'same-origin' })
+                .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+                .then(function (x) {
+                    if (!x.ok) { box('err', [x.j.message || x.j.Message || 'Validation failed.']); return; }
+                    var errs = x.j.errors || x.j.Errors || [], warns = x.j.warnings || x.j.Warnings || [];
+                    if (errs.length) box('err', errs);
+                    else if (warns.length) box('warn', ['Valid. Please review: '].concat(warns));
+                    else box('warn', ['All checks passed. The structure can be submitted for approval.']);
+                })
+                .catch(function () { box('err', ['Validation service is not reachable.']); });
+        });
+        document.getElementById('stpSubmit').addEventListener('click', function () {
+            document.getElementById('submitAfter').value = 'true'; f.submit();
+        });
+    })();
+    </script>
+}

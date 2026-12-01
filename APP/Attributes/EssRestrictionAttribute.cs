@@ -1,4 +1,4 @@
-using APP.Helpers;
+﻿using APP.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -49,6 +49,9 @@ namespace APP.Attributes
             "AssetCategory",
             "Asset",
             "AttendanceLog",
+            // OT policy configuration is HR/Admin only. OvertimeRequest, WeeklyWorkingHours and
+            // OvertimeReport stay reachable by self-service users (own data only - the API scopes them).
+            "OvertimePolicy",
             // Attendance Policy master data, org-wide Attendance Summary
             // (with department filter + Excel export), and the org-wide
             // Attendance Dashboard KPIs are Admin/HR only - the self-service

@@ -16,5 +16,10 @@ namespace Application.Interfaces.Company
         Task<CompanyDto?> UpdateAsync(string id, CompanyDto dto);
 
         Task<bool> DeleteAsync(string id);
+
+        Task<bool> SetStatusAsync(string id, bool isActive, string? userId);
+
+        // null = can be deleted, otherwise the reason it cannot
+        Task<string?> GetDeleteBlockReasonAsync(string id);
     }
 }

@@ -75,6 +75,18 @@
                     </div>
                     <div class="col-md-4">
                         <div class="form-group">
+                            <label asp-for="RegularizationWindowDays"></label>
+                            <input asp-for="RegularizationWindowDays" type="number" min="0" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label asp-for="RegularizationAttachmentRequired"></label>
+                            <div class="checkbox"><label><input asp-for="RegularizationAttachmentRequired" type="checkbox" /> Require a supporting document</label></div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
                             <label asp-for="LateMarkGraceCount"></label>
                             <input asp-for="LateMarkGraceCount" type="number" min="0" class="form-control" />
                             <span class="help-block">Number of late-marks allowed before the penalty applies.</span>

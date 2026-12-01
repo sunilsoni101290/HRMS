@@ -296,6 +296,26 @@ namespace Domain.Helper
         public const string SHORT_LEAVE_REQUEST_CONTROLLER = "ShortLeaveRequest";
         public const string SHORT_LEAVE_REQUEST_ACTION = ACTION_INDEX;
 
+        // Overtime (OT) management - employee pre-approval requests, manager/
+        // HR approval, weekly working-hours dashboard, OT reports and OT
+        // policy. See Domain/Entities/OvertimeRequest.cs and
+        // Application/Services/Overtime/.
+        public const string OVERTIME_MANAGEMENT = "OVERTIME_MANAGEMENT";
+        public const string OVERTIME_REQUEST = "OVERTIME_REQUEST";
+        public const string OVERTIME_REQUEST_CONTROLLER = "OvertimeRequest";
+        public const string OVERTIME_REQUEST_ACTION = ACTION_INDEX;
+        public const string OVERTIME_APPROVAL = "OVERTIME_APPROVAL";
+        public const string OVERTIME_APPROVAL_ACTION = "PendingApprovals";
+        public const string WEEKLY_WORKING_HOURS = "WEEKLY_WORKING_HOURS";
+        public const string WEEKLY_WORKING_HOURS_CONTROLLER = "WeeklyWorkingHours";
+        public const string WEEKLY_WORKING_HOURS_ACTION = ACTION_INDEX;
+        public const string OVERTIME_REPORT = "OVERTIME_REPORT";
+        public const string OVERTIME_REPORT_CONTROLLER = "OvertimeReport";
+        public const string OVERTIME_REPORT_ACTION = ACTION_INDEX;
+        public const string OVERTIME_POLICY = "OVERTIME_POLICY";
+        public const string OVERTIME_POLICY_CONTROLLER = "OvertimePolicy";
+        public const string OVERTIME_POLICY_ACTION = ACTION_INDEX;
+
         // Comp Off ("System-detected, HR-approved") - candidates are
         // auto-created by API/BackgroundServices/CompOffDetectionService.cs
         // (a background job, never a user action) when an employee works
@@ -352,6 +372,28 @@ namespace Domain.Helper
         public const string SALARY_COMPONENT = "SALARY_COMPONENT";
         public const string SALARY_COMPONENT_CONTROLLER = "SalaryComponent";
         public const string SALARY_COMPONENT_ACTION = ACTION_INDEX;
+
+        // CTC Salary Policies (versioned CTC -> salary breakup rules, with approval workflow)
+        public const string CTC_POLICY = "CTC_POLICY";
+        public const string CTC_POLICY_CONTROLLER = "CtcSalary";
+        public const string CTC_POLICY_ACTION = "Policies";
+
+        // Stipend Salary Management (interns / trainees / apprentices) - separate from regular payroll
+        public const string STIPEND_STRUCTURE = "STIPEND_STRUCTURE";
+        public const string STIPEND_STRUCTURE_CONTROLLER = "StipendStructure";
+        public const string STIPEND_STRUCTURE_ACTION = ACTION_INDEX;
+
+        public const string STIPEND_ASSIGNMENT = "STIPEND_ASSIGNMENT";
+        public const string STIPEND_ASSIGNMENT_CONTROLLER = "StipendAssignment";
+        public const string STIPEND_ASSIGNMENT_ACTION = ACTION_INDEX;
+
+        public const string STIPEND_PROCESSING = "STIPEND_PROCESSING";
+        public const string STIPEND_PROCESSING_CONTROLLER = "StipendProcessing";
+        public const string STIPEND_PROCESSING_ACTION = ACTION_INDEX;
+
+        public const string STIPEND_PAYSLIP = "STIPEND_PAYSLIP";
+        public const string STIPEND_PAYSLIP_CONTROLLER = "StipendPayslip";
+        public const string STIPEND_PAYSLIP_ACTION = ACTION_INDEX;
 
         public const string SALARY_STRUCTURE = "SALARY_STRUCTURE";
         public const string SALARY_STRUCTURE_CONTROLLER = "SalaryStructure";

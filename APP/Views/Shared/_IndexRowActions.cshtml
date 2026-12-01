@@ -1,0 +1,48 @@
+@model APP.Models.UI.RowActionsModel
+@* Standard row actions: ONE three-dots menu - View, Edit, module extras, then Delete (soft delete, with SweetAlert
+   confirmation). Pages that still use the old per-icon markup are converted to this same menu by enterprise-index.js. *@
+@{
+    var ctl = Model.Controller ?? (string)ViewContext.RouteData.Values["controller"]!;
+    var extras = Model.Extras.Where(e => e.Visible).ToList();
+    var msg = System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(Model.DeleteMessage);
+}
+<div class="dropdown ei-menu ei-rowactions">
+    <button type="button" class="btn btn-default btn-icon ei-dots" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Row actions">&#8942;</button>
+    <ul class="dropdown-menu dropdown-menu-right">
+        @if (Model.CanView) { <li class="ei-mi"><a asp-controller="@ctl" asp-action="Details" asp-route-id="@Model.Id" class="ei-mi-item"><i class="icon-eye"></i><span class="ei-mi-text">View</span></a></li> }
+        @if (Model.CanEdit) { <li class="ei-mi"><a asp-controller="@ctl" asp-action="Edit" asp-route-id="@Model.Id" class="ei-mi-item"><i class="icon-pencil7"></i><span class="ei-mi-text">Edit</span></a></li> }
+        @foreach (var e in extras)
+        {
+            if (e.PostFields != null)
+            {
+                <li class="ei-mi @(e.Danger ? "ei-mi-danger" : "")">
+                    <form action="@e.Url" method="post" class="ei-inline ei-mi-item">
+                        @Html.AntiForgeryToken()
+                        @foreach (var f in e.PostFields) { <input type="hidden" name="@f.Key" value="@f.Value" /> }
+                        <button type="submit"><span class="ei-mi-text">@e.Text</span></button>
+                    </form>
+                </li>
+            }
+            else { <li class="ei-mi @(e.Danger ? "ei-mi-danger" : "")"><a href="@e.Url" class="ei-mi-item"><span class="ei-mi-text">@e.Text</span></a></li> }
+        }
+        @if (Model.CanDelete)
+        {
+            <li class="divider"></li>
+            <li class="ei-mi ei-mi-danger">
+                @if (Model.DeleteAsPost)
+                {
+                    <form asp-controller="@ctl" asp-action="Delete" method="post" class="ei-inline ei-mi-item"
+                          onsubmit="return confirmSweetDeleteForm(event, this, '@Html.Raw(msg)');">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button type="submit"><i class="icon-trash"></i><span class="ei-mi-text">Delete</span></button>
+                    </form>
+                }
+                else
+                {
+                    <a asp-controller="@ctl" asp-action="Delete" asp-route-id="@Model.Id" class="ei-mi-item"
+                       onclick="return confirmSweetDelete(event, this, '@Html.Raw(msg)');"><i class="icon-trash"></i><span class="ei-mi-text">Delete</span></a>
+                }
+            </li>
+        }
+    </ul>
+</div>

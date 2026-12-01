@@ -51,16 +51,22 @@ namespace EsslIntegration.Tests.Integration
             dataSourceMock
                 .Setup(x => x.IsEnabledAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
-            dataSourceMock
-                .Setup(x => x.DiscoverDeviceLogTablesAsync(
-                    It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<string> { "DeviceLogs" });
-            dataSourceMock
-                .Setup(x => x.GetDeviceLogsAsync(
-                    It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
-                    It.IsAny<EsslDeviceLogCursor?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((string _, IReadOnlyList<string> _, DateTime _, DateTime _, EsslDeviceLogCursor? cursor, int _, CancellationToken _) =>
-                    cursor == null ? (rowsToReturn ?? new List<EsslDeviceLogRaw>()) : new List<EsslDeviceLogRaw>());
+
+            // dbo.AttenInfo is the ONLY punch source: the mock behaves like the real
+            // data source (srno watermark + optional LogDateTime window + batch size).
+            var attenInfoMock = new Mock<IAttenInfoDataSource>();
+            attenInfoMock
+                .Setup(x => x.GetPunchesAsync(
+                    It.IsAny<string>(), It.IsAny<int>(), It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                    It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((string _, int afterSrno, DateTime? from, DateTime? to, int batchSize, CancellationToken _) =>
+                    (rowsToReturn ?? new List<EsslDeviceLogRaw>())
+                        .Where(r => r.DeviceLogId > afterSrno
+                                    && (from == null || r.LogDate >= from)
+                                    && (to == null || r.LogDate < to))
+                        .OrderBy(r => r.DeviceLogId)
+                        .Take(batchSize)
+                        .ToList());
 
             var processorMock = new Mock<IAttendanceProcessorService>();
             processorMock
@@ -83,6 +89,7 @@ namespace EsslIntegration.Tests.Integration
             return new EsslAttendanceSyncService(
                 db,
                 dataSourceMock.Object,
+                attenInfoMock.Object,
                 processorMock.Object,
                 errorLogMock.Object,
                 BuildConfig(),

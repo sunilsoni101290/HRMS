@@ -17,6 +17,14 @@
 
         <div class="heading-elements">
 
+            @if (ViewBag.IsAdmin ?? false)
+            {
+                <a asp-action="Report" class="btn btn-default">
+                    <i class="icon-stats-bars2"></i>
+                    Reports
+                </a>
+            }
+
             <a asp-action="MyApprovals" class="btn btn-default">
                 <i class="icon-checkmark4"></i>
                 Pending My Approval
@@ -29,6 +37,31 @@
 
         </div>
 
+    </div>
+
+    @{
+        var rows = Model?.ToList() ?? new List<AttendanceRegularizationDto>();
+        string? meEmployeeId = ViewBag.CurrentEmployeeId as string;
+        bool meIsHr = ViewBag.IsHR ?? false;
+
+        int totalPending = rows.Count(x => x.Status == EnumExtensions.ApprovalStatus.Pending);
+        int pendingMine = rows.Count(x =>
+            x.Status == EnumExtensions.ApprovalStatus.Pending &&
+            ((x.CurrentLevel == 3 && meIsHr) ||
+             (x.CurrentLevel != 3 && !string.IsNullOrEmpty(x.CurrentApproverEmployeeId) && x.CurrentApproverEmployeeId == meEmployeeId)));
+        int approvedCount = rows.Count(x => x.Status == EnumExtensions.ApprovalStatus.Approved);
+        int rejectedCount = rows.Count(x => x.Status == EnumExtensions.ApprovalStatus.Rejected);
+        int returnedCount = rows.Count(x => x.Status == EnumExtensions.ApprovalStatus.ReturnedToEmployee);
+    }
+
+    <div class="panel-body" style="padding-bottom:0">
+        <div class="row">
+            <div class="col-sm-2 col-xs-6"><div class="well well-sm text-center"><h4 class="no-margin">@totalPending</h4><small class="text-muted">Total Pending</small></div></div>
+            <div class="col-sm-2 col-xs-6"><div class="well well-sm text-center"><h4 class="no-margin">@pendingMine</h4><small class="text-muted">Pending My Approval</small></div></div>
+            <div class="col-sm-2 col-xs-6"><div class="well well-sm text-center"><h4 class="no-margin">@approvedCount</h4><small class="text-muted">Approved</small></div></div>
+            <div class="col-sm-2 col-xs-6"><div class="well well-sm text-center"><h4 class="no-margin">@rejectedCount</h4><small class="text-muted">Rejected</small></div></div>
+            <div class="col-sm-2 col-xs-6"><div class="well well-sm text-center"><h4 class="no-margin">@returnedCount</h4><small class="text-muted">Returned</small></div></div>
+        </div>
     </div>
 
     <div class="panel-body">

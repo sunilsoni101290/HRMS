@@ -1,0 +1,13 @@
+@{
+    Layout = "~/Views/Shared/_EmbedLayout.cshtml";
+}
+<div class="text-center" style="padding:40px 10px;">
+    <i class="icon-checkmark-circle" style="font-size:48px;color:#2fa96a;"></i>
+    <h5 style="margin-top:12px;">Correction request submitted</h5>
+    <p class="text-muted">It has been sent for approval.</p>
+</div>
+@section Scripts {
+    <script>
+        try { window.parent.postMessage({ type: 'regularization-submitted' }, window.location.origin); } catch (e) { }
+    </script>
+}

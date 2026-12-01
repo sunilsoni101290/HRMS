@@ -2,6 +2,8 @@
 
 @{
     ViewData["Title"] = "Request Correction";
+    bool embed = ViewBag.Embed ?? false;
+    if (embed) { Layout = "~/Views/Shared/_EmbedLayout.cshtml"; }
     bool isAdmin = ViewBag.IsAdmin ?? true;
     bool noEmployeeProfile = ViewBag.NoEmployeeProfile ?? false;
     string employeeDisplayName = ViewBag.EmployeeDisplayName ?? "";
@@ -31,7 +33,9 @@
     <div class="panel-body">
 
         <form asp-action="Create"
-              method="post">
+              method="post" enctype="multipart/form-data">
+
+            <input type="hidden" name="embed" value="@(embed ? "true" : "false")" />
 
             <div asp-validation-summary="ModelOnly"
                  class="alert alert-danger"></div>
@@ -113,6 +117,10 @@
 
             <!-- Requested Times -->
 
+            <partial name="_RegularizationTypeSelect" model="Model" />
+
+            <p id="regTypeHint" class="text-muted"></p>
+
             <fieldset>
 
                 <legend class="text-semibold">
@@ -122,7 +130,7 @@
 
                 <div class="row">
 
-                    <div class="col-md-6">
+                    <div class="col-md-6 reg-col-in">
 
                         <div class="form-group">
 
@@ -138,7 +146,7 @@
 
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-6 reg-col-out">
 
                         <div class="form-group">
 
@@ -184,6 +192,21 @@
 
             </fieldset>
 
+            <fieldset>
+
+                <legend class="text-semibold">
+                    <i class="icon-attachment"></i>
+                    Supporting Document
+                </legend>
+
+                <div class="form-group">
+                    <input type="file" name="UploadDocument" class="form-control"
+                           accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" />
+                    <small class="text-muted">Optional unless your policy requires it. PDF, image or Word, up to 5 MB.</small>
+                </div>
+
+            </fieldset>
+
             <hr />
 
             <div class="text-right">
@@ -214,6 +237,8 @@
 </div>
 
 @section Scripts {
+
+    <script src="~/js/attendance-regularization.js" asp-append-version="true"></script>
 
     <partial name="_ValidationScriptsPartial" />
 
@@ -276,8 +301,14 @@
                         ? new Date(response.lastOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                         : '-';
 
+                    var extra = '';
+
+                    if (response.status) extra += ' &middot; Status: <strong>' + response.status + '</strong>';
+                    if (response.workingHours != null) extra += ' &middot; Hours: <strong>' + response.workingHours + '</strong>';
+                    if (response.shift) extra += ' &middot; Shift: <strong>' + response.shift + '</strong>';
+
                     $("#originalAttendanceInfo").html(
-                        'Current Attendance on record : <strong>First In ' + firstIn + ' / Last Out ' + lastOut + '</strong>'
+                        'Current Attendance on record : <strong>First In ' + firstIn + ' / Last Out ' + lastOut + '</strong>' + extra
                     );
                 },
 

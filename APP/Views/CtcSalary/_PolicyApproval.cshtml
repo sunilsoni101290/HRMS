@@ -1,0 +1,38 @@
+@model APP.Models.DTOs.CtcPolicyVm
+@* Approval history built from the policy's recorded submit / approve / reject fields - nothing is invented. *@
+@{
+    string T(DateTime? d) => d.HasValue ? d.Value.ToLocalTime().ToString("dd-MMM-yyyy hh:mm tt") : "";
+    bool any = Model.SubmittedOn.HasValue || Model.ApprovedOn.HasValue || Model.RejectedOn.HasValue;
+}
+<div class="cp-card">
+    <div class="cp-card-h"><h5><i class="bi bi-people"></i> Approval History</h5></div>
+    <div class="cp-card-b">
+        @if (!any)
+        {
+            <p class="text-muted" style="margin:0">@(Model.PolicyStatus == 1 ? "Not submitted for approval yet." : "No approval activity recorded.")</p>
+        }
+        else
+        {
+            <ul class="cp-appr">
+                @if (Model.SubmittedOn.HasValue)
+                {
+                    <li><b>Submitted for Approval</b><small>by @(Model.SubmittedByName ?? "-")</small><small>@T(Model.SubmittedOn)</small></li>
+                }
+                @if (Model.RejectedOn.HasValue)
+                {
+                    <li class="rej"><b>Rejected</b><small>by @(Model.RejectedByName ?? "-")</small><small>@T(Model.RejectedOn)</small>
+                        @if (!string.IsNullOrEmpty(Model.ApprovalRemarks)) { <small>Remarks: @Model.ApprovalRemarks</small> }</li>
+                }
+                @if (Model.ApprovedOn.HasValue)
+                {
+                    <li><b>Approved</b><small>by @(Model.ApprovedByName ?? "-")</small><small>@T(Model.ApprovedOn)</small>
+                        @if (!string.IsNullOrEmpty(Model.ApprovalRemarks)) { <small>Remarks: @Model.ApprovalRemarks</small> }</li>
+                }
+                @if (Model.PolicyStatus == 4)
+                {
+                    <li class="pend"><b>Awaiting approval</b><small>Pending HR decision</small></li>
+                }
+            </ul>
+        }
+    </div>
+</div>

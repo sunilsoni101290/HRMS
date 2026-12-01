@@ -23,7 +23,7 @@
     <div class="panel-body">
         <div class="row">
             <div class="col-md-4">
-                <input type="text" id="searchInput" class="form-control" placeholder="Search employee, type, number..." />
+                <input type="text" id="searchInput" class="form-control" placeholder="Search employee code, name, type, number..." />
             </div>
         </div>
     </div>
@@ -33,6 +33,7 @@
             <thead>
                 <tr>
                     <th width="50">#</th>
+                    <th>Emp. Code</th>
                     <th>Employee</th>
                     <th>Type</th>
                     <th>Number</th>
@@ -52,6 +53,7 @@
                         bool expiringSoon = item.ExpiryDate.HasValue && item.ExpiryDate.Value.Date >= today && item.ExpiryDate.Value.Date <= today.AddDays(30);
                         <tr>
                             <td>@sr</td>
+                            <td><span class="text-semibold">@(item.EmployeeCode ?? "-")</span></td>
                             <td><strong>@item.EmployeeName</strong></td>
                             <td><span class="label bg-primary">@(item.DocumentTypeText ?? item.DocumentType.ToString())</span></td>
                             <td>@(item.DocumentNumber ?? "-")</td>

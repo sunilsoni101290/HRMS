@@ -1,0 +1,93 @@
+@using Application.DTOs.Overtime
+@model APP.Models.WeeklyHoursViewModel
+@{
+    ViewData["Title"] = "Weekly Working Hours";
+    string Hrs(decimal v) => v.ToString("0.00");
+    var first = Model.Weeks.FirstOrDefault();
+    var wsDate = first?.WeekStartDate ?? Model.Date;
+    var weDate = first?.WeekEndDate ?? Model.Date.AddDays(6);
+    bool weekEnded = weDate < DateTime.Today;
+    var weeks = Model.Weeks;
+}
+<partial name="_OvertimeStyles" />
+
+<div class="ot-head">
+    <div class="ot-title"><span class="ot-ico"><i class="bi bi-calendar-week"></i></span>
+        <div><h1>Weekly Working Hours</h1>
+        <p>@wsDate.ToString("ddd, dd MMM yyyy") – @weDate.ToString("ddd, dd MMM yyyy") · standard @Model.Policy.WeeklyStandardHours.ToString("0.##") hrs/week</p></div></div>
+    <div class="pt-page-actions">
+        <a class="btn btn-default" asp-route-date="@wsDate.AddDays(-7).ToString("yyyy-MM-dd")" asp-route-departmentId="@Model.DepartmentId" asp-route-search="@Model.Search" asp-route-employeeId="@Model.EmployeeId"><i class="bi bi-chevron-left"></i> Previous week</a>
+        <a class="btn btn-default" asp-route-date="@wsDate.AddDays(7).ToString("yyyy-MM-dd")" asp-route-departmentId="@Model.DepartmentId" asp-route-search="@Model.Search" asp-route-employeeId="@Model.EmployeeId">Next week <i class="bi bi-chevron-right"></i></a>
+    </div>
+</div>
+
+<div class="ot-cards">
+    <div class="ot-card blue"><span class="ot-card-ico"><i class="bi bi-people"></i></span><div><div class="lbl">Employees</div><div class="val">@weeks.Count</div></div></div>
+    <div class="ot-card green"><span class="ot-card-ico"><i class="bi bi-stopwatch"></i></span><div><div class="lbl">Actual worked</div><div class="val">@Hrs(weeks.Sum(x => x.ActualWorkedHours)) <small>hrs</small></div></div></div>
+    <div class="ot-card red"><span class="ot-card-ico"><i class="bi bi-graph-up-arrow"></i></span><div><div class="lbl">Weekly excess (&gt; @Model.Policy.WeeklyStandardHours.ToString("0.##"))</div><div class="val">@Hrs(weeks.Sum(x => x.WeeklyOtExcess)) <small>hrs</small></div></div></div>
+    <div class="ot-card purple"><span class="ot-card-ico"><i class="bi bi-hourglass-split"></i></span><div><div class="lbl">Pending OT</div><div class="val">@Hrs(weeks.Sum(x => x.PendingOt)) <small>hrs</small></div></div></div>
+    <div class="ot-card amber"><span class="ot-card-ico"><i class="bi bi-cash-coin"></i></span><div><div class="lbl">Payable OT</div><div class="val">@Hrs(weeks.Sum(x => x.PayableOt)) <small>hrs</small></div></div></div>
+</div>
+
+<div class="panel panel-flat">
+    <form method="get" class="ot-filter">
+        <div class="fg"><label>Any date in week</label><input type="date" name="date" value="@Model.Date.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        @if (Model.IsAdmin)
+        {
+            <div class="fg"><label>Department</label><select name="departmentId" asp-items="Model.Departments" class="form-control"><option value="">All Departments</option></select></div>
+            <div class="fg" style="flex:2 1 220px"><label>Employee</label><input name="search" value="@Model.Search" class="form-control" placeholder="Code or name" /></div>
+        }
+        <div><button class="btn bg-primary"><i class="bi bi-search"></i> Show</button>
+            @if (Model.IsAdmin) { <button name="refresh" value="true" class="btn btn-default" title="Recalculate from attendance and save the weekly summary">Recalculate &amp; save</button> }</div>
+    </form>
+    @if (Model.IsAdmin && weekEnded)
+    {
+        <form asp-controller="OvertimeRequest" asp-action="FinalizeWeek" method="post" style="padding:0 20px 14px" onsubmit="return confirm('Finalise verified payable OT for this week? Finalised hours are locked for payroll.');">
+            <input type="hidden" name="weekStartDate" value="@wsDate.ToString("yyyy-MM-dd")" />
+            <button class="btn bg-success"><i class="bi bi-lock"></i> Finalise week for payroll</button>
+            <span class="ot-note">Locks verified payable OT of this Monday–Sunday week; pending/unverified OT is never included.</span>
+        </form>
+    }
+    <div class="table-responsive">
+        <table class="table ot-table">
+            <thead><tr><th>Employee</th><th>Department</th><th class="num">Scheduled</th><th class="num">Worked</th><th class="num">Std</th><th class="num">Weekly excess</th>
+                <th class="num">Daily OT cand.</th><th class="num">Requested</th><th class="num">Approved</th><th class="num">Actual OT</th><th class="num">Payable</th><th class="num">Pending</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var w in weeks)
+            {
+                var id = "d_" + w.EmployeeId;
+                <tr>
+                    <td><strong>@w.EmployeeCode</strong> - @w.EmployeeName @if (w.IsFinalized) { <i class="bi bi-lock-fill text-muted" title="Finalised"></i> }</td>
+                    <td>@(w.DepartmentName ?? "-")</td>
+                    <td class="num">@Hrs(w.ScheduledWorkingHours)</td>
+                    <td class="num">@Hrs(w.ActualWorkedHours)</td>
+                    <td class="num">@Hrs(w.WeeklyStandardHours)</td>
+                    <td class="num">@Hrs(w.WeeklyOtExcess)</td>
+                    <td class="num">@Hrs(w.DailyOtCandidate)</td>
+                    <td class="num">@Hrs(w.RequestedOt)</td>
+                    <td class="num">@Hrs(w.ApprovedOt)</td>
+                    <td class="num">@Hrs(w.ActualOt)</td>
+                    <td class="num"><strong>@Hrs(w.PayableOt)</strong></td>
+                    <td class="num">@Hrs(w.PendingOt)</td>
+                    <td class="ot-act"><button type="button" onclick="$('#@id').toggle()" title="Daily breakdown"><i class="bi bi-chevron-down"></i></button></td>
+                </tr>
+                <tr id="@id" style="display:none; background:#FAFBFE"><td colspan="13">
+                    <div class="ot-note" style="margin-bottom:6px">@w.ReconciliationNote</div>
+                    <table class="table table-condensed">
+                        <thead><tr><th>Date</th><th>Day</th><th>In</th><th>Out</th><th class="num">Sched.</th><th class="num">Break</th><th class="num">Worked</th><th class="num">OT cand.</th><th class="num">Req.</th><th class="num">Appr.</th><th class="num">Payable</th><th>Note</th></tr></thead>
+                        <tbody>
+                        @foreach (var d in w.Days)
+                        {
+                            <tr><td>@d.Date.ToString("ddd dd MMM")</td><td>@d.DayTypeName</td><td>@(d.FirstIn?.ToString("HH:mm") ?? "-")</td><td>@(d.LastOut?.ToString("HH:mm") ?? "-")</td>
+                                <td class="num">@Hrs(d.ScheduledWorkingHours)</td><td class="num">@Hrs(d.UnpaidBreakHours)</td><td class="num">@Hrs(d.ActualWorkedHours)</td>
+                                <td class="num">@Hrs(d.DailyOtCandidateHours)</td><td class="num">@Hrs(d.RequestedOtHours)</td><td class="num">@Hrs(d.ApprovedOtHours)</td><td class="num">@Hrs(d.PayableOtHours)</td>
+                                <td class="ot-note">@d.Note</td></tr>
+                        }
+                        </tbody>
+                    </table></td></tr>
+            }
+            </tbody>
+        </table>
+        @if (!weeks.Any()) { <div class="pt-empty"><i class="bi bi-inbox"></i>No attendance or OT data for this week.</div> }
+    </div>
+</div>

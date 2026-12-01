@@ -1,0 +1,26 @@
+@model bool
+@* Calculation tables (Earnings / Employee Deductions / Employer Contributions + summary). Filled by ctc-policy.js from the
+   calculation ENGINE response - no amount is computed here or in the browser. Model = wide (3 columns, details page) or stacked (editor side panel). *@
+<div class="cp-errs" data-cp="errs" style="display:none"></div>
+<div class="cp-warns" data-cp="warns" style="display:none"></div>
+<div class="row cp-calc">
+    <div class="@(Model ? "col-md-4" : "col-xs-12")">
+        <div class="cp-tbl-wrap"><table class="cp-tbl"><thead><tr><th>@(Model ? "Earnings (Pay Components)" : "A. Gross Salary (Earnings)")</th><th class="n">Monthly (&#8377;)</th><th class="n">Annual (&#8377;)</th></tr></thead>
+            <tbody data-cp="earn"></tbody><tfoot data-cp="earnTot"></tfoot></table></div>
+    </div>
+    <div class="@(Model ? "col-md-4" : "col-xs-12")" style="@(Model ? "" : "margin-top:10px")">
+        <div class="cp-tbl-wrap"><table class="cp-tbl"><thead><tr><th>@(Model ? "Employee Deductions" : "B. Employee Deductions")</th><th class="n">Monthly (&#8377;)</th><th class="n">Annual (&#8377;)</th></tr></thead>
+            <tbody data-cp="ded"></tbody><tfoot data-cp="dedTot"></tfoot></table></div>
+    </div>
+    <div class="@(Model ? "col-md-4" : "col-xs-12")" style="@(Model ? "" : "margin-top:10px")">
+        <div class="cp-tbl-wrap"><table class="cp-tbl"><thead><tr><th>@(Model ? "Employer Contributions" : "C. Employer Benefits")</th><th class="n">Monthly (&#8377;)</th><th class="n">Annual (&#8377;)</th></tr></thead>
+            <tbody data-cp="er"></tbody><tfoot data-cp="erTot"></tfoot></table></div>
+    </div>
+</div>
+<div class="cp-tbl-wrap" style="margin-top:10px"><table class="cp-tbl"><tbody><tr class="net"><td>Net Take-Home (A &minus; B)</td><td class="n" data-cp="netM">-</td><td class="n" data-cp="netA">-</td></tr></tbody></table></div>
+<div class="cp-sum-strip">
+    <div class="cp-sum-box"><small>Annual Gross Salary (A)</small><b data-cp="sumGross">-</b></div><span class="cp-sum-op">+</span>
+    <div class="cp-sum-box"><small>Annual Employer Benefits (C)</small><b data-cp="sumEr">-</b></div><span class="cp-sum-op">=</span>
+    <div class="cp-sum-box"><small>Calculated Annual CTC</small><b data-cp="sumCtc">-</b></div>
+</div>
+<div class="cp-reco idle" data-cp="reco"><span>CTC Reconciliation</span><span data-cp="recoText">Enter an Annual CTC to preview</span></div>

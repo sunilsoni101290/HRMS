@@ -30,6 +30,12 @@ namespace APP.Models.DTOs
         [Display(Name = "Max Correction Requests / Month")]
         public int MaxRegularizationRequestsPerMonth { get; set; }
 
+        [Display(Name = "Regularization Window (days, 0 = no limit)")]
+        public int RegularizationWindowDays { get; set; }
+
+        [Display(Name = "Supporting Document Mandatory")]
+        public bool RegularizationAttachmentRequired { get; set; }
+
         [Display(Name = "Max WFH Days / Month")]
         public int MaxWfhDaysPerMonth { get; set; }
 

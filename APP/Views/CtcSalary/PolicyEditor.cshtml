@@ -1,0 +1,125 @@
+@using APP.Models.DTOs
+@model CtcPolicyEditorVm
+@* One editor for BOTH Create and Edit (same component form, statutory form and live calculation panel).
+   Edit of an approved policy never overwrites it: saving creates a new Draft revision (version + 1). *@
+@{
+    var p = Model.Policy;
+    ViewData["Title"] = Model.IsEdit ? "Edit CTC Salary Policy" : "Create CTC Salary Policy";
+    var header = new CtcPolicyHeaderVm
+    {
+        Title = ViewData["Title"]!.ToString()!,
+        Icon = Model.IsEdit ? "bi bi-pencil-square" : "bi bi-coin",
+        CrumbLast = Model.IsEdit ? (string.IsNullOrEmpty(p.Name) ? "Edit" : p.Name) : "Create CTC Salary Policy",
+        StatusText = Model.IsEdit ? p.StatusText : "Draft"
+    };
+    if (Model.IsEdit)
+    {
+        header.Chips.Add(("Policy Code", p.PolicyCode ?? "-"));
+        header.Chips.Add(("Version", p.VersionText));
+        header.Chips.Add(("Last Updated", (p.ModifiedOn ?? p.CreatedOn).ToLocalTime().ToString("dd-MMM-yyyy HH:mm") + " by " + (p.ModifiedByName ?? p.CreatedByName ?? "-")));
+    }
+    var saveText = Model.CreatesRevision ? "Save Revision" : (Model.IsEdit ? "Save Draft" : "Save as Draft");
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+
+<div class="cp-page">
+    <div class="cp-head"><partial name="_PolicyHeader" model="header" /></div>
+
+    @if (Model.IsEdit && Model.CreatesRevision)
+    {
+        <div class="cp-note warn"><i class="bi bi-exclamation-triangle-fill"></i><div><b>Important:</b> Updating this policy will create a new effective-dated revision. It will not overwrite existing policy versions or affect historical payroll calculations.</div></div>
+    }
+    else if (!Model.IsEdit)
+    {
+        <div class="cp-note warn"><i class="bi bi-exclamation-triangle-fill"></i><div>Basic and HRA rules are not assumed. Define salary component rules below and submit for HR approval. An approved policy is read-only; create a new version for changes.</div></div>
+    }
+    else
+    {
+        <div class="cp-note info"><i class="bi bi-info-circle-fill"></i><div>This policy is a @p.StatusText.ToLower() version. Changes are saved on this version until it is submitted for approval.</div></div>
+    }
+
+    <form asp-controller="CtcSalary" asp-action="SavePolicy" method="post" id="cpForm" data-base="@Url.Content("~/CtcSalary/")" novalidate>
+        <input type="hidden" name="Id" value="@p.Id" />
+        <input type="hidden" name="PolicyCode" value="@p.PolicyCode" />
+        <input type="hidden" name="Version" value="@p.Version" />
+        <input type="hidden" name="PolicyStatus" value="@p.PolicyStatus" />
+
+        <div class="cp-layout">
+            <div class="cp-main">
+                <div class="cp-card">
+                    <div class="cp-card-h"><h5><i class="bi bi-gear"></i> CTC Salary Policy Details</h5><small><span style="color:#c0392b">*</span> Mandatory Fields</small></div>
+                    <div class="cp-card-b">
+                        <div class="cp-grid">
+                            <div class="cp-f c3"><label for="Name">Policy Name <span class="req">*</span></label><input id="Name" name="Name" class="form-control" maxlength="150" value="@p.Name" placeholder="e.g. Standard CTC Policy" /><div class="cp-field-err"></div></div>
+                            <div class="cp-f c3"><label for="EffectiveFrom">Effective From <span class="req">*</span></label><input id="EffectiveFrom" name="EffectiveFrom" type="date" class="form-control" value="@p.EffectiveFrom.ToString("yyyy-MM-dd")" /><div class="cp-field-err"></div></div>
+                            <div class="cp-f c3"><label for="Description">Description</label><input id="Description" name="Description" class="form-control" maxlength="500" value="@p.Description" placeholder="e.g. Standard CTC structure for corporate employees" /></div>
+                        </div>
+                    </div>
+                </div>
+
+                <partial name="_PolicyComponentRules" model="p" />
+                <partial name="_PolicyStatutory" model="p" />
+
+                <div class="cp-note info"><i class="bi bi-info-circle-fill"></i><div>
+                    Other Allowance is automatically calculated to match the entered Annual CTC.<br />
+                    ESI is calculated on Basic and is applicable only if monthly Basic is up to the ESI Basic Limit (<span id="cpEsiNote">-</span>).</div></div>
+
+                <div class="cp-foot">
+                    @if (Model.IsEdit)
+                    {
+                        <div class="cp-audit-line"><b>Audit Info:</b> Created On: @p.CreatedOn.ToLocalTime().ToString("dd-MMM-yyyy HH:mm") &nbsp;|&nbsp; Created By: @(p.CreatedByName ?? "-") &nbsp;|&nbsp; Current Version: @p.VersionText (@p.StatusText)</div>
+                    }
+                    <div class="cp-foot-btns">
+                        @if (Model.IsEdit)
+                        {
+                            <button type="button" class="cp-btn" id="cpPreviewBtn"><i class="bi bi-eye"></i> Preview Changes</button>
+                            if (Model.CanDeactivate)
+                            {
+                                <button type="button" class="cp-btn danger" onclick="CtcPolicy.act('DeactivatePolicy','@p.Id',{ title:'Deactivate this policy?', text:'Existing salary structures keep their saved values.', remarks:true, confirm:'Deactivate' })"><i class="bi bi-slash-circle"></i> Deactivate Policy</button>
+                            }
+                        }
+                        <a class="cp-btn" href="@(Model.IsEdit && !string.IsNullOrEmpty(p.Id) ? Url.Action("PolicyDetails", new { id = p.Id }) : Url.Action("Policies"))">Cancel</a>
+                        @if (!Model.IsEdit) { <button type="button" class="cp-btn" id="cpValidateBtn"><i class="bi bi-check-circle"></i> Validate Policy</button> }
+                        <button type="submit" class="cp-btn primary" id="cpSaveBtn"><i class="bi bi-save"></i> @saveText</button>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="cp-side">
+                @if (Model.IsEdit)
+                {
+                    <div class="cp-card">
+                        <div class="cp-card-h"><h5><i class="bi bi-bar-chart"></i> Change Impact</h5></div>
+                        <div class="cp-card-b" style="font-size:12.5px">
+                            <ul class="list-unstyled" style="margin:0">
+                                @if (Model.CreatesRevision)
+                                {
+                                    <li style="margin-bottom:6px"><i class="bi bi-check-circle-fill text-success"></i> A new policy revision (<b>v@(p.Version + 1).0</b>) will be created from <b id="cpImpactDate">@p.EffectiveFrom.ToString("dd-MMM-yyyy")</b>, saved as Draft.</li>
+                                    <li style="margin-bottom:6px"><i class="bi bi-check-circle-fill text-success"></i> Existing payroll and past calculations remain unchanged.</li>
+                                    <li><i class="bi bi-check-circle-fill text-success"></i> The new version applies to new salary structures only after it is approved.</li>
+                                }
+                                else
+                                {
+                                    <li style="margin-bottom:6px"><i class="bi bi-check-circle-fill text-success"></i> This <b>@p.StatusText</b> version (@p.VersionText) is updated in place.</li>
+                                    <li><i class="bi bi-check-circle-fill text-success"></i> It has no effect on payroll until it is submitted and approved.</li>
+                                }
+                            </ul>
+                        </div>
+                    </div>
+                }
+                <partial name="_PolicyCalcSummary" />
+            </aside>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/ctc-policy.js" asp-append-version="true"></script>
+    <script>
+        CtcPolicy.initEditor({
+            form: '#cpForm',
+            previewUrl: '@Url.Action("PreviewCalculation", "CtcSalary")',
+            validateUrl: '@Url.Action("ValidatePolicy", "CtcSalary")'
+        });
+    </script>
+}

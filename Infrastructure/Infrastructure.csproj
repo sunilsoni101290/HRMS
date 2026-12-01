@@ -12,6 +12,11 @@
     <None Remove="Identity\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Remove="Migrations\20261012102606_Initial_Migration.cs" />
+    <Compile Remove="Migrations\20261012102606_Initial_Migration.Designer.cs" />
+  </ItemGroup>
+
   <!--
     Infrastructure is a plain class library (Microsoft.NET.Sdk), so it
     doesn't get ASP.NET Core's shared-framework assemblies automatically.

@@ -1,0 +1,57 @@
+@model APP.Models.DTOs.CtcPolicyVm
+@* Statutory & other configuration - shared by Create and Edit. Defaults are the approved statutory selection (PF 12%, ESI 0.75/3.25 on Rs.21,000 gross, gratuity 4.81%); all editable. *@
+@{
+    string N(decimal d) => d.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="cp-card">
+    <div class="cp-card-b">
+        <h5 class="cp-sec-title"><i class="bi bi-bank"></i> Statutory Configuration</h5>
+        <p class="cp-sec-sub">Define statutory contribution rates and limits as per company policy.</p>
+        <div class="cp-grid">
+            <input type="hidden" name="EmployeePfMax" id="EmployeePfMax" value="@N(Model.EmployeePfMax)" /><input type="hidden" name="EmployerPfMax" id="EmployerPfMax" value="@N(Model.EmployerPfMax)" />
+            <div class="cp-f c4"><label>PF Basic Ceiling (&#8377;)</label><input name="PfBasicCeiling" id="PfBasicCeiling" type="number" step="any" min="0" class="form-control" value="@N(Model.PfBasicCeiling)" />
+                <div class="text-muted" style="font-size:11.5px;margin-top:3px">PF is capped once Basic reaches this amount. 0 = no cap (PF on actual Basic). Max PF amounts are calculated automatically.</div></div>
+            <div class="cp-f c4"><label>Employee PF % <span class="req">*</span></label><input name="EmployeePfRate" id="EmployeePfRate" type="number" step="any" min="0" max="100" class="form-control" value="@N(Model.EmployeePfRate)" /></div>
+            <div class="cp-f c4"><label>Employer PF % <span class="req">*</span></label><input name="EmployerPfRate" id="EmployerPfRate" type="number" step="any" min="0" max="100" class="form-control" value="@N(Model.EmployerPfRate)" /></div>
+            <div class="cp-f c4"><label>Employee ESI % <span class="req">*</span></label><input name="EmployeeEsiRate" type="number" step="any" min="0" max="100" class="form-control" value="@N(Model.EmployeeEsiRate)" /></div>
+            <div class="cp-f c4"><label>Employer ESI % <span class="req">*</span></label><input name="EmployerEsiRate" type="number" step="any" min="0" max="100" class="form-control" value="@N(Model.EmployerEsiRate)" /></div>
+            <div class="cp-f c4"><label>ESI Basic Limit (&#8377;) <span class="req">*</span></label><input name="EsiGrossLimit" id="EsiGrossLimit" type="number" step="any" min="0" class="form-control" value="@N(Model.EsiGrossLimit)" /></div>
+            <div class="cp-f c4"><label>Gratuity % of Basic <span class="req">*</span></label><input name="GratuityRate" type="number" step="any" min="0" max="100" class="form-control" value="@N(Model.GratuityRate)" /></div>
+            <div class="cp-f c4"><label>Other Employer Benefits / Month (&#8377;)</label><input name="OtherEmployerBenefitsMonthly" type="number" step="any" min="0" class="form-control" value="@N(Model.OtherEmployerBenefitsMonthly)" /></div>
+            <div class="cp-f c4"><label>Rounding Tolerance (&#8377;)</label><input name="RoundingTolerance" type="number" step="any" min="0" class="form-control" value="@N(Model.RoundingTolerance)" /></div>
+            <div class="cp-f c4"><label>TDS Method</label>
+                <select name="TdsMethod" class="form-control">
+                    <option value="AsPerTaxRules" selected="@(Model.TdsMethod != "Manual")">As per Tax Rules</option>
+                    <option value="Manual" selected="@(Model.TdsMethod == "Manual")">Manual entry per structure</option></select></div>
+            <div class="cp-f c4"><label>Professional Tax / Month</label>
+                <input class="form-control" disabled value="Location based" />
+                <div class="text-muted" style="font-size:11.5px;margin-top:3px">Per state - <a asp-action="PtRules">PT Rules</a></div></div>
+            <div class="cp-f c4"><label>&nbsp;</label>
+                <label style="font-weight:400;margin:0"><input type="checkbox" name="PfEnabled" value="true" checked="@Model.PfEnabled" /><input type="hidden" name="PfEnabled" value="false" /> PF applicable</label>
+                <label style="font-weight:400;margin:0;display:block"><input type="checkbox" name="EsiEnabled" value="true" checked="@Model.EsiEnabled" /><input type="hidden" name="EsiEnabled" value="false" /> ESI applicable</label></div>
+            <div class="cp-f c4"><label>&nbsp;</label>
+                <label style="font-weight:400;margin:0" title="Pick ESI when gross is exactly at the limit"><input type="checkbox" name="PreferEsiAtBoundary" value="true" checked="@Model.PreferEsiAtBoundary" /><input type="hidden" name="PreferEsiAtBoundary" value="false" /> Prefer ESI at boundary</label>
+                <label style="font-weight:400;margin:0;display:block" title="Allow Other Allowance to go below zero"><input type="checkbox" name="AllowNegativeOtherAllowance" value="true" checked="@Model.AllowNegativeOtherAllowance" /><input type="hidden" name="AllowNegativeOtherAllowance" value="false" /> Allow negative balancing</label>
+                <label style="font-weight:400;margin:0;display:block" title="Employer pays Professional Tax inside CTC, so Gross is reduced by it"><input type="checkbox" name="EmployerPtInCtc" value="true" checked="@Model.EmployerPtInCtc" /><input type="hidden" name="EmployerPtInCtc" value="false" /> PT included in CTC</label></div>
+        </div>
+    </div>
+</div>
+<script>
+(function () {
+    function syncPfMax() {
+        var c = parseFloat((document.getElementById('PfBasicCeiling') || {}).value) || 0;
+        var ee = parseFloat((document.getElementById('EmployeePfRate') || {}).value) || 0;
+        var er = parseFloat((document.getElementById('EmployerPfRate') || {}).value) || 0;
+        var a = document.getElementById('EmployeePfMax'), b = document.getElementById('EmployerPfMax');
+        if (a) a.value = c > 0 ? (Math.round(c * ee) / 100).toFixed(2) : '0';
+        if (b) b.value = c > 0 ? (Math.round(c * er) / 100).toFixed(2) : '0';
+    }
+    ['PfBasicCeiling', 'EmployeePfRate', 'EmployerPfRate'].forEach(function (id) {
+        var e = document.getElementById(id);
+        if (e) { e.addEventListener('input', syncPfMax); e.addEventListener('change', syncPfMax); }
+    });
+    var f = document.getElementById('cpForm');
+    if (f) f.addEventListener('submit', syncPfMax, true);
+    syncPfMax();
+})();
+</script>

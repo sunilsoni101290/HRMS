@@ -7,7 +7,6 @@
 <form asp-action="@(string.IsNullOrEmpty(Model?.Id) ? "Create" : "Edit")"
       method="post">
 
-    ```
     <input asp-for="Id" type="hidden" />
     <input asp-for="CreatedBy" type="hidden" />
     <input asp-for="ModifiedBy" type="hidden" />
@@ -248,7 +247,6 @@
         </div>
 
     </div>
-    ```
 
 </form>
 
