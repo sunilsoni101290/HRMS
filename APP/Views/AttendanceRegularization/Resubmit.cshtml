@@ -40,7 +40,7 @@
 
         <form asp-action="Resubmit"
               asp-route-id="@Model.Id"
-              method="post">
+              method="post" enctype="multipart/form-data">
 
             <div asp-validation-summary="ModelOnly"
                  class="alert alert-danger"></div>
@@ -89,6 +89,10 @@
 
             <!-- Requested Times -->
 
+            <partial name="_RegularizationTypeSelect" model="Model" />
+
+            <p id="regTypeHint" class="text-muted"></p>
+
             <fieldset>
 
                 <legend class="text-semibold">
@@ -98,7 +102,7 @@
 
                 <div class="row">
 
-                    <div class="col-md-6">
+                    <div class="col-md-6 reg-col-in">
 
                         <div class="form-group">
 
@@ -112,7 +116,7 @@
 
                     </div>
 
-                    <div class="col-md-6">
+                    <div class="col-md-6 reg-col-out">
 
                         <div class="form-group">
 
@@ -155,6 +159,21 @@
 
             </fieldset>
 
+            <fieldset>
+
+                <legend class="text-semibold">
+                    <i class="icon-attachment"></i>
+                    Supporting Document
+                </legend>
+
+                <div class="form-group">
+                    <input type="file" name="UploadDocument" class="form-control"
+                           accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" />
+                    <small class="text-muted">Leave empty to keep the document already attached. PDF, image or Word, up to 5 MB.</small>
+                </div>
+
+            </fieldset>
+
             <hr />
 
             <div class="text-right">
@@ -183,6 +202,8 @@
 </div>
 
 @section Scripts {
+
+    <script src="~/js/attendance-regularization.js" asp-append-version="true"></script>
 
     <partial name="_ValidationScriptsPartial" />
 

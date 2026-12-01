@@ -1,0 +1,2 @@
+@model (string Label, string? Value)
+<div><div class="k">@Model.Label</div><div class="v">@(string.IsNullOrWhiteSpace(Model.Value) ? "-" : Model.Value)</div></div>

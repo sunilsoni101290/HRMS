@@ -1,297 +1,340 @@
-@model PayrollDto
+@model PayslipDto
+@using System.Globalization
 
 @{
     ViewData["Title"] = "Payslip";
     bool isAdmin = ViewBag.IsAdmin ?? true;
 
-    var earnings = Model.Details.Where(x => x.IsEarning).ToList();
-    var deductions = Model.Details.Where(x => !x.IsEarning).ToList();
-    int rows = Math.Max(earnings.Count, deductions.Count);
+    var inr = new CultureInfo("en-IN");
+    string Money(decimal v) => "₹ " + v.ToString("N2", inr);
+    string Amt(decimal v) => v.ToString("N2", inr);
+    string Days(decimal? v) => v.HasValue ? v.Value.ToString("0.#", inr) : "-";
+    string Val(string? v) => string.IsNullOrWhiteSpace(v) ? "-" : v!;
+
+    // Download file name: Payslip_EmpCode_Month_Year (characters invalid in file names removed).
+    string SafeName(string? v) => string.Concat((v ?? "").Trim().Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_'));
+    var pdfFileName = $"Payslip_{SafeName(Model.Employee.EmployeeCode)}_{SafeName(Model.MonthName)}_{Model.SalaryYear}";
+
+    // Display-only sums of values already on the DTO (no new calculation / persistence).
+    bool showLeave = Model.LeaveBalances != null && Model.LeaveBalances.Any();
+    decimal? leavesTakenThisPeriod =
+        (Model.AttendanceSummary.PaidLeaveDays ?? Model.AttendanceSummary.UnpaidLeaveDays) != null
+            ? (Model.AttendanceSummary.PaidLeaveDays ?? 0) + (Model.AttendanceSummary.UnpaidLeaveDays ?? 0)
+            : (decimal?)null;
+    decimal? totalLeavesTaken = showLeave ? Model.LeaveBalances.Sum(x => x.Used) : (decimal?)null;
+    decimal? balanceLeaves = showLeave ? Model.LeaveBalances.Sum(x => x.Balance) : (decimal?)null;
+
+    string companyName = string.IsNullOrWhiteSpace(Model.Company.Name) ? "Company Name" : Model.Company.Name!;
+    string signCompany = string.IsNullOrWhiteSpace(Model.SignatoryCompanyName) ? companyName : Model.SignatoryCompanyName!;
+
+    // Earnings / deductions are rendered side by side in ONE table so row heights stay aligned
+    // however many components exist; short sides are padded with blank rows (minimum 4 rows).
+    int edRows = Math.Max(Math.Max(Model.Earnings.Count, Model.Deductions.Count), 4);
+    bool dense = edRows > 9;
+
+    var remarks = (Model.Remarks != null && Model.Remarks.Any())
+        ? Model.Remarks
+        : new List<string> {
+            "This is a computer generated payslip and does not require a signature.",
+            "Salary has been processed as per company policies.",
+            "For any discrepancies, please contact the HR department." };
+
+    // Inline SVG icons (self-contained so they render identically in preview, print and PDF).
+    string Ico(string n, int s = 16, string c = "currentColor")
+    {
+        string fill(string d) => "<path fill='" + c + "' fill-rule='evenodd' d='" + d + "'/>";
+        string stroke(string d) => "<g fill='none' stroke='" + c + "' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + d + "</g>";
+        string body = n switch
+        {
+            "pin" => fill("M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"),
+            "phone" => fill("M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11 11 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"),
+            "mail" => fill("M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"),
+            "globe" => stroke("<circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/>"),
+            "person" => fill("M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"),
+            "bank" => fill("M12 2 2 7v2h20V7L12 2zM4 11v7H2v3h20v-3h-2v-7h-3v7h-2v-7h-4v7H9v-7H4z"),
+            "briefcase" => fill("M10 3h4a2 2 0 0 1 2 2v1h4a2 2 0 0 1 2 2v3H2V8a2 2 0 0 1 2-2h4V5a2 2 0 0 1 2-2zm0 2v1h4V5h-4zM2 13h7v1.5h6V13h7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"),
+            "calendar" => fill("M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zM5 10h14v10H5V10zm2 2v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2zm-8 4v2h2v-2H7zm4 0v2h2v-2h-2z"),
+            "coins" => fill("M12 3C7.6 3 4 4.3 4 6s3.6 3 8 3 8-1.3 8-3-3.6-3-8-3zM4 8.5V12c0 1.7 3.6 3 8 3s8-1.3 8-3V8.5C18.6 9.7 15.5 10.5 12 10.5S5.4 9.7 4 8.5zm0 6V18c0 1.7 3.6 3 8 3s8-1.3 8-3v-3.5c-1.4 1.2-4.5 2-8 2s-6.600-.8-8-2z"),
+            "pie" => fill("M11 2.05V13h10.95A10 10 0 0 0 11 2.05zM9 4.1A10 10 0 1 0 19.9 15H9V4.1z"),
+            "bag" => fill("M9 2h6l-1.5 3h-3L9 2zm3 4c-4 0-7 4-7 8.5C5 18.5 7.7 22 12 22s7-3.5 7-7.5C19 10 16 6 12 6zm-.6 3h1.2v.9c.9.2 1.5.8 1.6 1.700h-1.200c0-.4-.4-.7-1-.7s-1 .3-1 .7c0 1 3.200.5 3.200 2.600 0 .9-.7 1.600-1.800 1.800V17h-1.200v-.9c-1-.2-1.700-.9-1.800-1.800h1.200c0 .5.5.8 1.100.8s1.100-.3 1.100-.7c0-1-3.200-.5-3.200-2.600 0-.9.7-1.600 1.700-1.800V9z"),
+            "percent" => stroke("<circle cx='7.5' cy='7.5' r='3'/><circle cx='16.5' cy='16.5' r='3'/><path d='M19 5 5 19'/>"),
+            "wallet" => fill("M3 6a2 2 0 0 1 2-2h13v3h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6zm15 6a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3z"),
+            "doc" => fill("M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.500V9h5.500L13 3.500zM8 13h8v1.500H8V13zm0 3.500h8V18H8v-1.500z"),
+            "shield" => fill("M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3zm-1.500 14.500-3.500-3.500 1.400-1.400 2.100 2.100 5.100-5.100 1.400 1.400-6.500 6.500z"),
+            "link" => stroke("<path d='M10 13a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1'/><path d='M14 11a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 19.700l1-1'/>"),
+            _ => ""
+        };
+        return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='" + s + "' height='" + s + "'>" + body + "</svg>";
+    }
 }
 
-<style>
-    .payslip-toolbar {
-        display: flex;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-bottom: 16px;
-    }
+<link rel="stylesheet" href="~/css/payslip-v3.css" asp-append-version="true" />
 
-    .payslip-doc {
-        max-width: 900px;
-        margin: 0 auto;
-        background: #fff;
-        border: 1px solid #d8dce6;
-        border-radius: 6px;
-        padding: 28px 32px;
-        color: #22283a;
-        font-size: 13px;
-    }
-
-    .payslip-letterhead {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        border-bottom: 2px solid #1b2a4a;
-        padding-bottom: 14px;
-        margin-bottom: 18px;
-    }
-
-    .payslip-logo-box {
-        width: 64px;
-        height: 64px;
-        flex-shrink: 0;
-        border: 1px solid #9aa5b8;
-        border-radius: 4px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-        background: #f7f8fb;
-    }
-
-    .payslip-logo-box img {
-        max-width: 100%;
-        max-height: 100%;
-        object-fit: contain;
-    }
-
-    .payslip-logo-box span {
-        font-size: 10px;
-        letter-spacing: .5px;
-        color: #8b93a6;
-        font-weight: 600;
-    }
-
-    .payslip-company-name {
-        font-size: 20px;
-        font-weight: 700;
-        color: #1b2a4a;
-        margin: 0;
-    }
-
-    .payslip-company-address {
-        font-size: 12px;
-        color: #6b7386;
-        margin: 2px 0 0;
-    }
-
-    .payslip-title {
-        font-size: 15px;
-        font-weight: 700;
-        margin: 0 0 14px;
-    }
-
-    .payslip-info-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-bottom: 18px;
-    }
-
-    .payslip-info-table td {
-        border: 1px solid #d8dce6;
-        padding: 7px 12px;
-        font-size: 12.5px;
-        vertical-align: top;
-    }
-
-    .payslip-info-table td.label {
-        background: #f4f5f8;
-        font-weight: 600;
-        color: #4b5568;
-        width: 100%;
-    }
-
-    .payslip-info-table td.value {
-        width: 32%;
-    }
-
-    .payslip-earnings-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-bottom: 16px;
-    }
-
-    .payslip-earnings-table th,
-    .payslip-earnings-table td {
-        border: 1px solid #d8dce6;
-        padding: 7px 12px;
-        font-size: 12.5px;
-    }
-
-    .payslip-earnings-table th {
-        background: #dce7f5;
-        color: #1b2a4a;
-        text-align: left;
-        font-weight: 700;
-    }
-
-    .payslip-earnings-table th.amount,
-    .payslip-earnings-table td.amount {
-        text-align: right;
-        width: 16%;
-    }
-
-    .payslip-earnings-table tr.payslip-total td {
-        background: #eef0dd;
-        font-weight: 700;
-    }
-
-    .payslip-earnings-table tr.payslip-netpay td {
-        background: #e2e6c8;
-        font-weight: 700;
-        font-size: 13.5px;
-    }
-
-    .payslip-words {
-        font-size: 12.5px;
-        margin-bottom: 22px;
-    }
-
-    .payslip-footer-note {
-        font-size: 11.5px;
-        font-style: italic;
-        color: #6b7386;
-        text-align: center;
-    }
-
-    @@media print {
-        .hidden-print, .sidebar, .navbar, .page-header, .breadcrumb-line, .footer {
-            display: none !important;
-        }
-
-        .content-wrapper, .content, .page-content {
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-
-        .payslip-doc {
-            border: none;
-            max-width: 100%;
-            padding: 0;
-        }
-    }
-</style>
-
-<div class="payslip-toolbar hidden-print">
+<div class="pv3-bg">
+<div class="pv3-toolbar hidden-print">
     <button onclick="window.print()" class="btn bg-primary">
-        <i class="icon-printer"></i> Print
+        <i class="icon-printer position-left"></i> Print
     </button>
 
-    <button onclick="window.print()" class="btn btn-default" title="Choose &quot;Save as PDF&quot; in the print dialog to download">
-        <i class="icon-file-download"></i> Download PDF
+    <button type="button" id="btnDownloadPdf" class="btn btn-default"
+            data-file-name="@pdfFileName" title="Download this payslip as a PDF">
+        <i class="icon-file-download position-left"></i> <span class="pys-dl-text">Download PDF</span>
+    </button>
+
+    <button type="button" class="btn btn-default" id="btnEmailPayslip" data-toggle="modal" data-target="#emailPayslipModal">
+        <i class="icon-envelop position-left"></i> Email Payslip
     </button>
 
     @if (isAdmin)
     {
-        <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left13"></i> Back</a>
+        <a asp-action="Details" asp-route-id="@Model.PayrollId" class="btn btn-default"><i class="icon-arrow-left13 position-left"></i> Back</a>
     }
     else
     {
-        <a asp-action="MyPayslips" class="btn btn-default"><i class="icon-arrow-left13"></i> Back</a>
+        <a asp-action="MyPayslips" class="btn btn-default"><i class="icon-arrow-left13 position-left"></i> Back</a>
     }
 </div>
 
-<div class="payslip-doc" id="payslip">
+<div class="pv3-stage" id="pv3Stage">
+<div class="pv3-doc" id="payslip">
 
-    <div class="payslip-letterhead">
+<!-- ======================= SINGLE PAGE ======================= -->
+<div class="pv3-page">
 
-        <div class="payslip-logo-box">
-            @if (!string.IsNullOrWhiteSpace(Model.CompanyLogoUrl))
-            {
-                <img src="@Model.CompanyLogoUrl" alt="@Model.CompanyName" />
-            }
-            else
-            {
-                <span>LOGO</span>
-            }
+    <div class="pv3-header">
+        <div class="pv3-logo">
+            @if (!string.IsNullOrWhiteSpace(Model.Company.LogoUrl)) { <img src="@Model.Company.LogoUrl" alt="@companyName" crossorigin="anonymous" /> }
+            else { <span>LOGO</span> }
         </div>
-
-        <div>
-            <p class="payslip-company-name">@(string.IsNullOrWhiteSpace(Model.CompanyName) ? "Company Name" : Model.CompanyName)</p>
-            @if (!string.IsNullOrWhiteSpace(Model.CompanyAddress))
-            {
-                <p class="payslip-company-address">@Model.CompanyAddress</p>
-            }
+        <div class="pv3-co">
+            <p class="pv3-co-name">@companyName</p>
+            <div class="pv3-contact">
+                @if (!string.IsNullOrWhiteSpace(Model.Company.Address)) { <span>@Html.Raw(Ico("pin", 14))@Model.Company.Address</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.Company.Phone)) { <span>@Html.Raw(Ico("phone", 14))@Model.Company.Phone</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.Company.Email)) { <span>@Html.Raw(Ico("mail", 14))@Model.Company.Email</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.Company.Website)) { <span>@Html.Raw(Ico("globe", 14))@Model.Company.Website</span> }
+            </div>
         </div>
-
     </div>
 
-    <p class="payslip-title">Salary Slip - @Model.MonthName @Model.SalaryYear</p>
+    <div class="pv3-titlebar">
+        <div>
+            <p class="pv3-doc-title">Payslip</p>
+            <p class="pv3-doc-sub">Salary for the month of @Model.MonthName @Model.SalaryYear</p>
+        </div>
+        <div class="pv3-period">
+            <div><span class="k">Pay Period</span><span>:</span><span>@Model.PayPeriodStart.ToString("dd-MMM-yyyy") to @Model.PayPeriodEnd.ToString("dd-MMM-yyyy")</span></div>
+            <div><span class="k">Payment Date</span><span>:</span><span>@Model.SalaryDate.ToString("dd-MMM-yyyy")</span></div>
+        </div>
+    </div>
 
-    <table class="payslip-info-table">
-        <tr>
-            <td class="label">Employee Name</td>
-            <td class="value">@Model.EmployeeName</td>
-            <td class="label">Employee ID</td>
-            <td class="value">@Model.EmployeeCode</td>
-        </tr>
-        <tr>
-            <td class="label">Department</td>
-            <td class="value">@(Model.DepartmentName ?? "-")</td>
-            <td class="label">Designation</td>
-            <td class="value">@(Model.DesignationName ?? "-")</td>
-        </tr>
-        <tr>
-            <td class="label">PAN</td>
-            <td class="value">@(Model.PAN ?? "-")</td>
-            <td class="label">UAN</td>
-            <td class="value">@(Model.UAN ?? "-")</td>
-        </tr>
-        <tr>
-            <td class="label">Bank A/C</td>
-            <td class="value">@(Model.BankAccountMasked ?? "-")</td>
-            <td class="label">Pay Date</td>
-            <td class="value">@Model.SalaryDate.ToString("dd-MMM-yyyy")</td>
-        </tr>
-    </table>
+    @if (Model.RecalculatedCount > 0)
+    {
+        <p class="pv3-recalc">This payroll has been recalculated @Model.RecalculatedCount time(s) since it was first generated.</p>
+    }
 
-    <table class="payslip-earnings-table">
+    <div class="pv3-card pv3-emp">
+        <div class="pv3-card-head">Employee Information</div>
+        <div class="pv3-emp-grid">
+                <div class="pv3-kv"><span class="k">Employee Name</span><span>:</span><span class="v">@Val(Model.Employee.EmployeeName)</span></div>
+                <div class="pv3-kv"><span class="k">Employee Code</span><span>:</span><span class="v">@Val(Model.Employee.EmployeeCode)</span></div>
+                <div class="pv3-kv"><span class="k">Designation</span><span>:</span><span class="v">@Val(Model.Employee.DesignationName)</span></div>
+                <div class="pv3-kv"><span class="k">Department</span><span>:</span><span class="v">@Val(Model.Employee.DepartmentName)</span></div>
+                <div class="pv3-kv"><span class="k">Date of Joining</span><span>:</span><span class="v">@(Model.Employment.DateOfJoining?.ToString("dd-MMM-yyyy") ?? "-")</span></div>
+                <div class="pv3-kv"><span class="k">PAN</span><span>:</span><span class="v">@Val(Model.Employment.PAN)</span></div>
+                <div class="pv3-kv"><span class="k">UAN No.</span><span>:</span><span class="v">@Val(Model.Employment.UAN)</span></div>
+                <div class="pv3-kv"><span class="k">ESIC IP No.</span><span>:</span><span class="v">@Val(Model.Employment.ESICNumber)</span></div>
+                <div class="pv3-kv"><span class="k">Aadhar No.</span><span>:</span><span class="v">@Val(Model.Employment.AadhaarNumber)</span></div>
+                <div class="pv3-kv"><span class="k">Total Working Days</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.TotalDays)</span></div>
+                <div class="pv3-kv"><span class="k">Days Attended</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.PresentDays)</span></div>
+                <div class="pv3-kv"><span class="k">Leave Taken</span><span>:</span><span class="v">@Days(leavesTakenThisPeriod)</span></div>
+                <div class="pv3-kv"><span class="k">Total Leaves Taken</span><span>:</span><span class="v">@Days(totalLeavesTaken)</span></div>
+                <div class="pv3-kv"><span class="k">Balance Leaves</span><span>:</span><span class="v">@Days(balanceLeaves)</span></div>
+                <div class="pv3-kv"><span class="k">LOP Days</span><span>:</span><span class="v">@Days(Model.TaxInfo.LopDays)</span></div>
+        </div>
+    </div>
 
-        <thead>
-            <tr>
-                <th>Earnings</th>
-                <th class="amount">Amount (&#8377;)</th>
-                <th>Deductions</th>
-                <th class="amount">Amount (&#8377;)</th>
-            </tr>
-        </thead>
+    <div class="pv3-pair pv3-pair-one">
+        <div class="pv3-card">
+            <div class="pv3-card-head">Bank Details</div>
+            <div class="pv3-pair-grid">
+                <div class="pv3-kv"><span class="k">Bank Name</span><span>:</span><span class="v">@Val(Model.BankDetails?.BankName)</span></div>
+                <div class="pv3-kv"><span class="k">Account No.</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountNumberMasked)</span></div>
+                <div class="pv3-kv"><span class="k">IFSC Code</span><span>:</span><span class="v">@Val(Model.BankDetails?.IFSCCode)</span></div>
+                <div class="pv3-kv"><span class="k">Account Type</span><span>:</span><span class="v">@Val(Model.BankDetails?.AccountTypeName)</span></div>
+            </div>
+        </div>
+    </div>
 
-        <tbody>
+    <div class="pv3-ed @(dense ? "dense" : "")">
+        <div class="pv3-tbl-wrap">
+            <table class="pv3-tbl">
+                <thead>
+                    <tr class="band"><th colspan="2">Earnings (Income)</th></tr>
+                    <tr class="cols"><th>Particulars</th><th class="num">Amount (₹)</th></tr>
+                </thead>
+                <tbody>
+                    @for (int r = 0; r < edRows; r++)
+                    {
+                        if (r < Model.Earnings.Count)
+                        {
+                            var e = Model.Earnings[r];
+                            <tr><td>@e.ComponentName</td><td class="num">@Amt(e.Amount)</td></tr>
+                        }
+                        else { <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr> }
+                    }
+                </tbody>
+                <tfoot><tr><td>Total Earnings (A)</td><td class="num">@Amt(Model.GrossEarnings)</td></tr></tfoot>
+            </table>
+        </div>
+        <div class="pv3-tbl-wrap">
+            <table class="pv3-tbl">
+                <thead>
+                    <tr class="band"><th colspan="2">Deductions</th></tr>
+                    <tr class="cols"><th>Particulars</th><th class="num">Amount (₹)</th></tr>
+                </thead>
+                <tbody>
+                    @for (int r = 0; r < edRows; r++)
+                    {
+                        if (r < Model.Deductions.Count)
+                        {
+                            var d = Model.Deductions[r];
+                            <tr><td>@d.ComponentName</td><td class="num">@Amt(d.Amount)</td></tr>
+                        }
+                        else { <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr> }
+                    }
+                </tbody>
+                <tfoot><tr><td>Total Deductions (B)</td><td class="num">@Amt(Model.TotalDeductions)</td></tr></tfoot>
+            </table>
+        </div>
+    </div>
 
-            @for (int i = 0; i < rows; i++)
-            {
-                <tr>
-                    <td>@(i < earnings.Count ? earnings[i].SalaryComponentName : "")</td>
-                    <td class="amount">@(i < earnings.Count ? earnings[i].Amount.ToString("N0") : "")</td>
-                    <td>@(i < deductions.Count ? deductions[i].SalaryComponentName : "")</td>
-                    <td class="amount">@(i < deductions.Count ? deductions[i].Amount.ToString("N0") : "")</td>
-                </tr>
-            }
+    <div class="pv3-net">
+        <div>
+            <div class="l">Net Salary (A - B)</div>
+            <div class="w">(@Model.NetSalaryInWords)</div>
+        </div>
+        <div class="r">@Money(Model.NetSalary)</div>
+    </div>
 
-            <tr class="payslip-total">
-                <td>Gross Earnings</td>
-                <td class="amount">@Model.TotalEarnings.ToString("N0")</td>
-                <td>Total Deductions</td>
-                <td class="amount">@Model.TotalDeductions.ToString("N0")</td>
-            </tr>
+    <div class="pv3-rem">
+        <div class="l">
+            <h4>Remarks:</h4>
+            <ul>@foreach (var rm in remarks) { <li>@rm</li> }</ul>
+        </div>
+        <div class="pv3-sign">
+            <div class="co">For @signCompany</div>
+            <div class="sg">@if (!string.IsNullOrEmpty(Model.SignatoryImageUrl)) { <img src="@Model.SignatoryImageUrl" alt="Signature" crossorigin="anonymous" /> }</div>
+            <div class="lb">Authorised Signatory</div>
+        </div>
+    </div>
 
-            <tr class="payslip-netpay">
-                <td colspan="2"></td>
-                <td>Net Pay</td>
-                <td class="amount">@Model.NetSalary.ToString("N0")</td>
-            </tr>
+    <div class="pv3-verify pv3-verify-sm">
+        <div class="pv3-v-left">
+            <div class="pv3-qr">
+                @if (!string.IsNullOrEmpty(Model.VerificationQrCodeDataUri)) { <img src="@Model.VerificationQrCodeDataUri" alt="Scan to verify" /> }
+                else { <span>QR unavailable</span> }
+            </div>
+            <div style="min-width:0">
+                <div class="pv3-v-title">Scan to Verify Payslip</div>
+                <div class="pv3-v-sub">Use the QR code or visit the link below to verify the authenticity of this payslip.</div>
+                <div class="pv3-v-url">@Html.Raw(Ico("link", 14, "#5b6676"))<span>@(string.IsNullOrEmpty(Model.VerificationUrl) ? "Verification link unavailable." : Model.VerificationUrl)</span></div>
+            </div>
+        </div>
+    </div>
 
-        </tbody>
-
-    </table>
-
-    <p class="payslip-words">
-        <strong>Net Pay (in words):</strong> @Model.NetPayInWords
-    </p>
-
-    <p class="payslip-footer-note">
-        This is a system-generated payslip and does not require a signature.
-    </p>
+    <div class="pv3-foot"><span>Generated On : @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</span><span>@companyName</span></div>
+</div>
 
 </div>
+</div>
+</div>
+
+<div class="modal fade hidden-print" id="emailPayslipModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <form asp-action="EmailPayslip" method="post">
+            <input type="hidden" name="id" value="@Model.PayrollId" />
+            <input type="hidden" name="verificationUrl" value="@Model.VerificationUrl" />
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h5 class="modal-title">Email Payslip</h5>
+                </div>
+                <div class="modal-body">
+                    <p>This emails a summary of this payslip (Net Pay, amount in words, and the verification link) to <strong>@Model.Employee.EmployeeName</strong>'s email on file.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn bg-primary"><i class="icon-envelop"></i> Send</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/html2pdf/html2pdf.bundle.min.js"></script>
+    <script>
+        // Fit the fixed A4 document to the viewport (preview only; print/PDF are unscaled).
+        (function () {
+            var st = document.getElementById('pv3Stage'), doc = document.getElementById('payslip');
+            function fit() {
+                var avail = st.parentElement.clientWidth - 24;
+                var s = Math.min(1, avail / 794);
+                doc.style.transform = s < 1 ? 'scale(' + s + ')' : '';
+                st.style.width = (794 * s) + 'px';
+                st.style.height = (doc.offsetHeight * s) + 'px';
+            }
+            window.pv3Fit = fit;
+            window.addEventListener('resize', fit);
+            window.addEventListener('load', fit);
+            fit();
+        })();
+
+        // Direct PDF download (no print dialog): Payslip_EmpCode_Month_Year.pdf, 1 x A4 portrait.
+        $(function () {
+            var $btn = $('#btnDownloadPdf');
+            $btn.on('click', function () {
+                var el = document.getElementById('payslip');
+                var name = ($btn.attr('data-file-name') || 'Payslip') + '.pdf';
+                if (!window.html2pdf) {
+                    swal({ title: 'Download unavailable', text: 'The PDF component could not be loaded. Please refresh the page and try again.', type: 'error' });
+                    return;
+                }
+                var $t = $btn.find('.pys-dl-text'), old = $t.text();
+                $btn.prop('disabled', true); $t.text('Preparing...');
+                window.scrollTo(0, 0);
+                el.style.transform = '';               // capture unscaled
+                el.classList.add('pv3-exporting');
+
+                function restore() {
+                    el.classList.remove('pv3-exporting');
+                    if (window.pv3Fit) window.pv3Fit();
+                    $btn.prop('disabled', false); $t.text(old);
+                }
+
+                window.html2pdf().set({
+                    margin: 0,
+                    filename: name,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                    pagebreak: { mode: [] }             // pages are already exactly A4 tall
+                }).from(el).toPdf().get('pdf').then(function (pdf) {
+                    var n = pdf.internal.getNumberOfPages();   // drop any rounding-induced extra blank page
+                    while (n > 1) { pdf.deletePage(n); n--; }
+                }).save().catch(function () {
+                    swal({ title: 'Download failed', text: 'The PDF could not be generated. Please try again.', type: 'error' });
+                }).then(restore);
+            });
+        });
+    </script>
+    @if (TempData["Success"] != null)
+    {
+        <script>$(function(){ swal({ title:"Success", text:"@TempData["Success"]", type:"success" }); });</script>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <script>$(function(){ swal({ title:"Error", text:"@TempData["Error"]", type:"error" }); });</script>
+    }
+}

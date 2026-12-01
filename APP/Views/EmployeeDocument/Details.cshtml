@@ -30,7 +30,7 @@
     </div>
     <div class="panel-body">
         <table class="table table-striped">
-            <tr><th style="width:220px;">Employee</th><td>@Model.EmployeeName</td></tr>
+            <tr><th style="width:220px;">Employee</th><td>@(string.IsNullOrEmpty(Model.EmployeeCode) ? "" : Model.EmployeeCode + " - ")@Model.EmployeeName</td></tr>
             <tr><th>Document Type</th><td>@(Model.DocumentTypeText ?? Model.DocumentType.ToString())</td></tr>
             <tr><th>Document Number</th><td>@(Model.DocumentNumber ?? "-")</td></tr>
             <tr><th>Document Name</th><td>@(Model.DocumentName ?? "-")</td></tr>

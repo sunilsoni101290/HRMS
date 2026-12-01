@@ -107,6 +107,9 @@ builder.Services.Configure<AppSettings>(
 // one hand-rolling its own ClosedXML workbook code.
 builder.Services.AddScoped<IExcelEngine, ExcelEngine>();
 
+// Current user's Feature+Action permissions (central RBAC engine, via the API).
+builder.Services.AddScoped<APP.Services.Interfaces.IPermissionContext, APP.Services.Implementations.PermissionContext>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

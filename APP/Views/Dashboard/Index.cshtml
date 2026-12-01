@@ -1,481 +1,123 @@
-
-@using APP.Models;
-@model DashboardKpiDto
-
+@using APP.Models
+@model DashboardPageModel
 @{
     ViewBag.Title = "Dashboard";
-
-    var currentHour = DateTime.Now.Hour;
-    string greeting;
-    if (currentHour < 12) { greeting = "Good Morning"; }
-    else if (currentHour < 17) { greeting = "Good Afternoon"; }
-    else { greeting = "Good Evening"; }
-
-    var fullName = SessionHelper.GetActiveFullName;
+    var firstName = (Model.FullName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
 }
 
-<!-- ================= Welcome / Overview strip ================= -->
-<div class="ent-welcome-strip">
-    <div class="ent-welcome-text">
-        <h4>@greeting@(string.IsNullOrWhiteSpace(fullName) ? "" : ", " + fullName.Split(' ')[0])</h4>
-        <p>@DateTime.Now.ToString("dddd, dd MMMM yyyy") &bull; Here's what's happening across your organization today.</p>
-    </div>
-    <div class="ent-welcome-chips">
-        <div class="ent-chip">
-            <span class="ent-chip-value">@Model.TotalCompanies</span>
-            <span class="ent-chip-label">Companies</span>
-        </div>
-        <div class="ent-chip">
-            <span class="ent-chip-value">@Model.TotalBranches</span>
-            <span class="ent-chip-label">Branches</span>
-        </div>
-        <div class="ent-chip">
-            <span class="ent-chip-value">@(Model.TodayBirthdays + Model.TodayWorkAnniversaries)</span>
-            <span class="ent-chip-label">Celebrations Today</span>
-        </div>
-    </div>
-</div>
+<link rel="stylesheet" href="~/css/hr-dashboard.css" asp-append-version="true" />
 
-<!-- ================= KPI Cards ================= -->
-<div class="row ent-kpi-row">
+<div class="hrd" id="hrd" data-widget-url="@Url.Action("Widget", "Dashboard")" data-base="@Url.Content("~/")">
 
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-blue"><i class="icon-users"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.TotalEmployees</h3>
-                <span>Total Employees</span>
-            </div>
-        </div>
-    </div>
+    <div class="hrd-grid">
+        <div class="hrd-main">
 
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-green"><i class="icon-user-check"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.ActiveEmployees</h3>
-                <span>Active Employees</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-indigo"><i class="icon-user-plus"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.NewJoiners</h3>
-                <span>New Joiners</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-red"><i class="icon-user-minus"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.ResignedEmployees</h3>
-                <span>Resigned</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-teal"><i class="icon-checkmark-circle"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.PresentToday</h3>
-                <span>Present Today</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-orange"><i class="icon-cross2"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.AbsentToday</h3>
-                <span>Absent Today</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-purple"><i class="icon-calendar3"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.OnLeaveToday</h3>
-                <span>On Leave</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-pink"><i class="icon-hour-glass"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.PendingApprovals</h3>
-                <span>Pending Approvals</span>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 col-sm-6">
-        <div class="ent-kpi-card">
-            <div class="ent-kpi-icon ent-icon-gold"><i class="icon-flag3"></i></div>
-            <div class="ent-kpi-body">
-                <h3>@Model.HolidayCount</h3>
-                <span>Upcoming Holidays</span>
-            </div>
-        </div>
-    </div>
-
-</div>
-
-<!-- ================= Main Body: 2 column ================= -->
-<div class="row">
-
-    <!-- ===== LEFT COLUMN ===== -->
-    <div class="col-lg-8">
-
-        <!-- Headcount by Department -->
-        <div class="panel panel-flat ent-panel">
-            <div class="panel-heading">
-                <h6 class="panel-title"><i class="icon-users4 position-left"></i> Headcount by Department</h6>
-                <div class="heading-elements">
-                    <span class="badge bg-primary">@Model.DepartmentDashboard?.TotalEmployees Employees</span>
+            <!-- Welcome -->
+            <section class="hrd-welcome">
+                <div>
+                    <h2>@(Model.Greeting + (string.IsNullOrEmpty(firstName) ? "" : ", " + Model.FullName))</h2>
+                    <p>Here's what's happening in your organization today.</p>
                 </div>
-            </div>
-            <div class="panel-body">
-                <div class="row">
-                    <div class="col-md-5">
-                        <canvas id="deptChart" height="220"></canvas>
+                <div class="hrd-brand">
+                    @if (!string.IsNullOrWhiteSpace(Model.CompanyName)) { <strong>@Model.CompanyName</strong> }
+                    <span>Your People, Our Priority</span>
+                </div>
+            </section>
+
+            <!-- KPI cards -->
+            <section id="hrdKpis" data-widget="kpis" aria-live="polite">
+                <div class="hrd-kpis" id="hrdKpisBody"></div>
+            </section>
+
+            <div class="hrd-row2">
+                <section class="hrd-card" data-widget="employee-trend">
+                    <div class="hrd-head">
+                        <h3 class="hrd-title"><i class="bi bi-people-fill"></i> Employee Trend</h3>
+                        <select class="hrd-select" id="hrdYear" aria-label="Year"></select>
                     </div>
-                    <div class="col-md-7">
-                        <div class="ent-dept-legend">
-                            @if (Model.DepartmentDashboard != null && Model.DepartmentDashboard.Departments.Any())
-                            {
-                                foreach (var item in Model.DepartmentDashboard.Departments)
-                                {
-                                    <div class="ent-dept-row">
-                                        <div class="ent-dept-label">
-                                            <span class="ent-dot bg-@item.Color"></span>
-                                            @item.DepartmentName
-                                        </div>
-                                        <div class="ent-dept-progress">
-                                            <div class="progress">
-                                                <div class="progress-bar bg-@item.Color" style="width:@item.Percentage%"></div>
-                                            </div>
-                                        </div>
-                                        <div class="ent-dept-count">@item.EmployeeCount <small>(@item.Percentage.ToString("0.#")%)</small></div>
-                                    </div>
-                                }
-                            }
-                            else
-                            {
-                                <p class="text-muted">No department data available.</p>
-                            }
+                    <div class="hrd-body"><div class="hrd-chart"><canvas id="hrdTrend" role="img" aria-label="Employee trend by month"></canvas></div></div>
+                </section>
+
+                <section class="hrd-card" data-widget="departments">
+                    <div class="hrd-head">
+                        <h3 class="hrd-title"><i class="bi bi-pie-chart-fill"></i> Department Wise Employees</h3>
+                        <a class="hrd-link" id="hrdDeptAll" href="#">View All &rarr;</a>
+                    </div>
+                    <div class="hrd-body">
+                        <div class="hrd-dept">
+                            <div class="hrd-chart"><canvas id="hrdDept" role="img" aria-label="Employees by department"></canvas><div class="hrd-center"><b id="hrdDeptTotal">0</b><span>Total</span></div></div>
+                            <div class="hrd-legend" id="hrdDeptLegend"></div>
                         </div>
                     </div>
-                </div>
+                </section>
+            </div>
+
+            <div class="hrd-row2b">
+                <section class="hrd-card" data-widget="activities">
+                    <div class="hrd-head"><h3 class="hrd-title"><i class="bi bi-clock-history"></i> Recent Activities</h3></div>
+                    <div class="hrd-body"><ul class="hrd-list" id="hrdActs"></ul><button type="button" class="hrd-more" id="hrdActsMore" hidden>Load more</button></div>
+                </section>
+
+                <section class="hrd-card" data-widget="attendance">
+                    <div class="hrd-head">
+                        <h3 class="hrd-title"><i class="bi bi-bar-chart-fill"></i> Attendance Overview</h3>
+                        <select class="hrd-select" id="hrdRange" aria-label="Date range">
+                            <option value="thisweek">This Week</option><option value="lastweek">Last Week</option>
+                            <option value="last7">Last 7 Days</option><option value="thismonth">This Month</option>
+                        </select>
+                    </div>
+                    <div class="hrd-body"><div class="hrd-chart"><canvas id="hrdAtt" role="img" aria-label="Attendance overview"></canvas></div></div>
+                </section>
+            </div>
+
+            <div class="hrd-row3">
+                <section class="hrd-card" data-widget="leave-today">
+                    <div class="hrd-head"><h3 class="hrd-title"><i class="bi bi-calendar-x"></i> Today's Leave</h3></div>
+                    <div class="hrd-body"><ul class="hrd-list" id="hrdLeave"></ul></div>
+                </section>
+                <section class="hrd-card" data-widget="birthdays">
+                    <div class="hrd-head"><h3 class="hrd-title"><i class="bi bi-gift-fill"></i> Upcoming Birthdays</h3></div>
+                    <div class="hrd-body"><ul class="hrd-list" id="hrdBirthdays"></ul></div>
+                </section>
+                <section class="hrd-card" data-widget="announcements">
+                    <div class="hrd-head"><h3 class="hrd-title"><i class="bi bi-megaphone-fill"></i> Announcements</h3></div>
+                    <div class="hrd-body"><ul class="hrd-list" id="hrdAnn"></ul></div>
+                </section>
             </div>
         </div>
-        <!-- /Headcount -->
 
-        <!-- Recent Leave Requests -->
-        <div class="panel panel-flat ent-panel">
-            <div class="panel-heading">
-                <h6 class="panel-title"><i class="icon-airplane3 position-left"></i> Recent Leave Requests</h6>
-                <div class="heading-elements">
-                    <span class="badge bg-warning">@Model.PendingRequests Pending</span>
-                </div>
-            </div>
+        <aside class="hrd-side">
+            <section class="hrd-card">
+                <div class="hrd-date"><i class="bi bi-calendar3" style="font-size:22px;color:var(--hrd-header);"></i>
+                    <div><div class="d" id="hrdDate"></div><div class="t" id="hrdTime"></div></div></div>
+            </section>
 
-            <div class="ent-stat-strip">
-                <div class="ent-stat"><h5>@Model.TotalRequests</h5><span>Total</span></div>
-                <div class="ent-stat text-success"><h5>@Model.ApprovedRequests</h5><span>Approved</span></div>
-                <div class="ent-stat text-danger"><h5>@Model.RejectedRequests</h5><span>Rejected</span></div>
-                <div class="ent-stat text-warning"><h5>@Model.PendingRequests</h5><span>Pending</span></div>
-            </div>
-
-            <div class="table-responsive">
-                <table class="table table-hover text-nowrap datatable-basic">
-                    <thead>
-                        <tr>
-                            <th style="width:70px">Date</th>
-                            <th>Employee</th>
-                            <th>Leave Type</th>
-                            <th>Duration</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @if (Model.RecentLeaveRequests != null && Model.RecentLeaveRequests.Any())
+            <section class="hrd-card">
+                <div class="hrd-head"><h3 class="hrd-title"><i class="bi bi-lightning-charge-fill"></i> Quick Access</h3></div>
+                @if (Model.Tiles.Count == 0)
+                {
+                    <div class="hrd-state">No quick actions are available for your account.</div>
+                }
+                else
+                {
+                    <div class="hrd-tiles">
+                        @foreach (var t in Model.Tiles)
                         {
-                            foreach (var item in Model.RecentLeaveRequests)
-                            {
-                                <tr>
-                                    <td>
-                                        <h6 class="no-margin">
-                                            @item.FromDate.ToString("dd")
-                                            <small class="display-block">@item.FromDate.ToString("MMM").ToUpper()</small>
-                                        </h6>
-                                    </td>
-                                    <td>
-                                        <span class="text-semibold">@item.EmployeeName</span>
-                                        <div class="text-muted text-size-small">@item.Designation</div>
-                                    </td>
-                                    <td>@item.LeaveType</td>
-                                    <td>@item.TotalDays Day@(item.TotalDays > 1 ? "s" : "")</td>
-                                    <td>
-                                        @switch (item.Status)
-                                        {
-                                            case EnumExtensions.ApprovalStatus.Pending:
-                                                <span class="label bg-warning">Pending</span>
-                                                break;
-                                            case EnumExtensions.ApprovalStatus.Approved:
-                                                <span class="label bg-success">Approved</span>
-                                                break;
-                                            case EnumExtensions.ApprovalStatus.Rejected:
-                                                <span class="label bg-danger">Rejected</span>
-                                                break;
-                                            case EnumExtensions.ApprovalStatus.OnHold:
-                                                <span class="label bg-info">On Hold</span>
-                                                break;
-                                        }
-                                    </td>
-                                </tr>
-                            }
+                            <a class="hrd-tile @t.Accent" href="@t.Url"><i class="bi @t.Icon"></i><span>@t.Label</span></a>
                         }
-                        else
-                        {
-                            <tr><td colspan="5" class="text-center text-muted" style="padding:20px;">No recent leave requests.</td></tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        <!-- /Recent Leave Requests -->
+                    </div>
+                }
+            </section>
 
+            <section class="hrd-card" data-widget="pending-approvals">
+                <div class="hrd-head"><h3 class="hrd-title"><i class="bi bi-hourglass-split"></i> Pending Approvals</h3></div>
+                <div class="hrd-body"><ul class="hrd-list" id="hrdApprovals"></ul></div>
+            </section>
+        </aside>
     </div>
-    <!-- ===== /LEFT COLUMN ===== -->
-
-    <!-- ===== RIGHT COLUMN ===== -->
-    <div class="col-lg-4">
-
-        <!-- Announcements -->
-        <div class="panel panel-flat ent-panel">
-            <div class="panel-heading">
-                <h6 class="panel-title"><i class="icon-megaphone position-left"></i> Announcements</h6>
-                <div class="heading-elements">
-                    <span class="badge bg-primary">@Model.AnnouncementDashboard?.ActiveAnnouncements</span>
-                </div>
-            </div>
-            <ul class="ent-feed-list">
-                @if (Model.AnnouncementDashboard != null && Model.AnnouncementDashboard.Announcements.Any())
-                {
-                    foreach (var item in Model.AnnouncementDashboard.Announcements.Take(5))
-                    {
-                        <li>
-                            <span class="ent-feed-icon bg-@item.Color"><i class="@item.Icon"></i></span>
-                            <div class="ent-feed-body">
-                                <div class="text-semibold">@item.Title</div>
-                                <span class="text-muted text-size-small">@item.Description</span>
-                            </div>
-                        </li>
-                    }
-                }
-                else
-                {
-                    <li class="text-muted text-center" style="padding:15px 0;">No active announcements.</li>
-                }
-            </ul>
-            <div class="panel-footer text-center">
-                <a asp-controller="Announcement" asp-action="Index">View All Announcements</a>
-            </div>
-        </div>
-
-        <!-- Upcoming Events -->
-        <div class="panel panel-flat ent-panel">
-            <div class="panel-heading">
-                <h6 class="panel-title"><i class="icon-calendar3 position-left"></i> Upcoming Events</h6>
-                <div class="heading-elements">
-                    <span class="badge bg-info">@Model.UpcomingEvents?.TotalUpcomingEvents</span>
-                </div>
-            </div>
-            <ul class="ent-feed-list">
-                @if (Model.UpcomingEvents != null && Model.UpcomingEvents.Events.Any())
-                {
-                    foreach (var item in Model.UpcomingEvents.Events.Take(5))
-                    {
-                        <li>
-                            <span class="ent-feed-icon bg-@item.Color"><i class="@item.Icon"></i></span>
-                            <div class="ent-feed-body">
-                                <div class="text-semibold">@item.Title</div>
-                                <span class="text-muted text-size-small">
-                                    @item.EventDate.ToString("dd MMM") &bull; @(string.IsNullOrWhiteSpace(item.Department) ? item.EventType : item.Department)
-                                </span>
-                            </div>
-                        </li>
-                    }
-                }
-                else
-                {
-                    <li class="text-muted text-center" style="padding:15px 0;">No upcoming events.</li>
-                }
-            </ul>
-            <div class="panel-footer text-center">
-                <a asp-controller="Event" asp-action="Index">View Calendar</a>
-            </div>
-        </div>
-
-        <!-- Upcoming Holidays -->
-        <div class="panel panel-flat ent-panel">
-            <div class="panel-heading">
-                <h6 class="panel-title"><i class="icon-flag3 position-left"></i> Upcoming Holidays</h6>
-                <div class="heading-elements">
-                    <span class="badge bg-warning">@Model.HolidayCount</span>
-                </div>
-            </div>
-            <ul class="ent-feed-list">
-                @if (Model.UpcomingHolidays != null && Model.UpcomingHolidays.Any())
-                {
-                    foreach (var item in Model.UpcomingHolidays)
-                    {
-                        <li>
-                            <span class="ent-feed-icon bg-danger"><i class="icon-flag3"></i></span>
-                            <div class="ent-feed-body">
-                                <div class="text-semibold">@item.Name</div>
-                                <span class="text-muted text-size-small">@item.Date.ToString("dd MMM yyyy") &bull; @item.Date.ToString("dddd")</span>
-                            </div>
-                        </li>
-                    }
-                }
-                else
-                {
-                    <li class="text-muted text-center" style="padding:15px 0;">No upcoming holidays in the next 30 days.</li>
-                }
-            </ul>
-            <div class="panel-footer text-center">
-                <a asp-controller="HolidayGroup" asp-action="Index">Manage Holiday Groups</a>
-            </div>
-        </div>
-
-        <!-- Upcoming Birthdays -->
-        <div class="panel panel-flat ent-panel">
-            <div class="panel-heading">
-                <h6 class="panel-title"><i class="icon-gift position-left"></i> Upcoming Birthdays</h6>
-                <div class="heading-elements">
-                    <span class="badge bg-success">@Model.BirthdayDashboard?.BirthdaysThisMonth</span>
-                </div>
-            </div>
-            <ul class="ent-feed-list">
-                @if (Model.BirthdayDashboard != null && Model.BirthdayDashboard.Birthdays.Any())
-                {
-                    foreach (var item in Model.BirthdayDashboard.Birthdays.Take(5))
-                    {
-                        <li>
-                            <img src="@(string.IsNullOrWhiteSpace(item.Photo) ? Url.Content("~/global_assets/images/placeholders/placeholder.jpg") : item.Photo)"
-                                 class="img-circle ent-feed-avatar" alt="@item.EmployeeName" />
-                            <div class="ent-feed-body">
-                                <div class="text-semibold">@item.EmployeeName</div>
-                                <span class="text-muted text-size-small">@item.Designation</span>
-                            </div>
-                            <span class="ent-feed-right">
-                                @if (item.DaysLeft == 0)
-                                {
-                                    <span class="label bg-success">Today</span>
-                                }
-                                else if (item.DaysLeft == 1)
-                                {
-                                    <span class="label bg-primary">Tomorrow</span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted text-size-small">@item.DaysLeft days</span>
-                                }
-                            </span>
-                        </li>
-                    }
-                }
-                else
-                {
-                    <li class="text-muted text-center" style="padding:15px 0;">No upcoming birthdays.</li>
-                }
-            </ul>
-        </div>
-
-    </div>
-    <!-- ===== /RIGHT COLUMN ===== -->
-
 </div>
-
-@* Page-local styling removed - these "ent-*" classes now live in the
-   shared wwwroot/css/design-system.css (loaded once in _LayoutMain.cshtml)
-   so every dashboard/module can reuse the exact same KPI cards, panels,
-   feed lists, etc. instead of each page redeclaring its own copy. No
-   visual change: the selectors and rules are identical, just centralized. *@
 
 @section Scripts {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
-    <script>
-        (function () {
-            var labels = [];
-            var values = [];
-            var colorMap = {
-                primary: '#4e9cff', success: '#4cd39b', danger: '#ff6b6b', warning: '#ffb04e',
-                info: '#3ecbc8', indigo: '#8a7bff', purple: '#c084fc', pink: '#ff7bb0',
-                teal: '#1f9d9a', orange: '#e08b1f', slate: '#8896ad', default: '#8896ad'
-            };
-            var colors = [];
-
-            @if (Model.DepartmentDashboard != null && Model.DepartmentDashboard.Departments.Any())
-            {
-                foreach (var item in Model.DepartmentDashboard.Departments)
-                {
-                    @:labels.push(@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(item.DepartmentName)));
-                    @:values.push(@item.EmployeeCount);
-                    @:colors.push(colorMap[@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(item.Color))] || colorMap.default);
-                }
-            }
-
-            var ctx = document.getElementById('deptChart');
-            if (ctx && labels.length > 0) {
-                new Chart(ctx, {
-                    type: 'doughnut',
-                    data: {
-                        labels: labels,
-                        datasets: [{ data: values, backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: true,
-                        plugins: { legend: { display: false } },
-                        cutout: '62%'
-                    }
-                });
-            }
-        })();
-    </script>
-
-    <script>
-        // Auto-added: client-side pagination for this Index page's listing
-        // table (DataTables). Safe to run even if this page already
-        // initializes '.datatable-basic' itself above - 'retrieve: true'
-        // makes DataTables return the existing instance instead of
-        // re-initializing (and throwing) when that's the case.
-        $(document).ready(function () {
-            if ($.fn.DataTable) {
-                var __indexDataTable = $('.datatable-basic').DataTable({
-                    autoWidth: false,
-                    paging: true,
-                    ordering: true,
-                    searching: true,
-                    pageLength: 10,
-                    lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
-                    language: { search: "_INPUT_", searchPlaceholder: "Search..." },
-                    retrieve: true
-                });
-            }
-        });
-    </script>
+    <script src="~/js/hr-dashboard.js" asp-append-version="true"></script>
 }

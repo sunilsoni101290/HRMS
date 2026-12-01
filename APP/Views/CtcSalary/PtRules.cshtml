@@ -1,0 +1,62 @@
+@using APP.Models.DTOs
+@model List<CtcPtRuleVm>
+@* Professional Tax is location based: one monthly amount per state, effective-dated. A state with no rule has no PT.
+   Rules are append-only - to change an amount add a new rule with a later effective date. *@
+@{
+    ViewData["Title"] = "Professional Tax Rules";
+    bool canEdit = (bool)(ViewBag.CanEdit ?? false);
+    var inr = new System.Globalization.CultureInfo("en-IN");
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<div class="cp-page">
+    <div class="cp-head">
+        <div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+            <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span>
+                <a asp-action="Policies">CTC Salary Policies</a> <span>/</span> <b>Professional Tax Rules</b></div>
+            <h4 class="cp-title"><i class="bi bi-receipt"></i> Professional Tax Rules</h4>
+        </div>
+        <div class="cp-head-actions"><a class="cp-btn" asp-action="Policies"><i class="bi bi-arrow-left"></i> Back to Policies</a></div>
+    </div>
+
+    <div class="cp-layout">
+        <div class="cp-main">
+            <div class="cp-card">
+                <div class="cp-card-h"><h5><i class="bi bi-list-ul"></i> Configured rules</h5></div>
+                <div class="cp-card-b">
+                    <div class="cp-tbl-wrap">
+                    <table class="cp-tbl">
+                        <thead><tr><th>State</th><th class="n">Monthly PT (&#8377;)</th><th>Effective From</th><th>Remarks</th></tr></thead>
+                        <tbody>
+                        @if (Model.Count == 0) { <tr><td colspan="4" class="text-muted">No Professional Tax rules configured. Salary breakups will show PT as 0.</td></tr> }
+                        @foreach (var r in Model)
+                        {
+                            <tr><td>@r.StateName</td><td class="n">@r.MonthlyAmount.ToString("#,##0.00", inr)</td><td>@r.EffectiveFrom.ToString("dd-MMM-yyyy")</td><td>@r.Remarks</td></tr>
+                        }
+                        </tbody>
+                    </table></div>
+                </div>
+            </div>
+        </div>
+        @if (canEdit)
+        {
+            <aside class="cp-side">
+                <div class="cp-card">
+                    <div class="cp-card-h"><h5><i class="bi bi-plus-circle"></i> Add rule</h5></div>
+                    <div class="cp-card-b">
+                        <div id="ptMsg"></div>
+                        <div class="cp-f" style="padding:0"><label>State <span class="req">*</span></label><select id="ptState" class="form-control" asp-items="ViewBag.StateList"><option value="">Select state</option></select></div>
+                        <div class="cp-f" style="padding:0"><label>Monthly amount (&#8377;) <span class="req">*</span></label><input id="ptAmt" type="number" step="any" min="0" class="form-control" /></div>
+                        <div class="cp-f" style="padding:0"><label>Effective from <span class="req">*</span></label><input id="ptFrom" type="date" class="form-control" /></div>
+                        <div class="cp-f" style="padding:0"><label>Remarks</label><input id="ptRem" class="form-control" maxlength="200" /></div>
+                        <button type="button" id="ptSave" class="cp-btn primary"><i class="bi bi-save"></i> Save rule</button>
+                    </div>
+                </div>
+            </aside>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/ctc-policy.js" asp-append-version="true"></script>
+    <script>CtcPolicy.initPtRules({ saveUrl: '@Url.Action("SavePtRule", "CtcSalary")' });</script>
+}

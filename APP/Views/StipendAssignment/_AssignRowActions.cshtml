@@ -1,0 +1,14 @@
+@model Application.DTOs.Payroll.StipendAssignmentDto
+@{
+    bool canEdit = (bool)(ViewBag.CanEdit ?? false), canApprove = (bool)(ViewBag.CanApprove ?? false);
+    var a = Model; bool live = a.Status == 1;
+}
+<div class="dropdown ei-menu ei-rowactions">
+    <button type="button" class="btn btn-default btn-icon ei-dots" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Row actions">&#8942;</button>
+    <ul class="dropdown-menu dropdown-menu-right">
+        <li class="ei-mi"><a asp-action="Details" asp-route-id="@a.Id" class="ei-mi-item"><i class="icon-eye"></i><span class="ei-mi-text">View Details</span></a></li>
+        @if (canEdit && live) { <li class="ei-mi"><a asp-action="Revise" asp-route-id="@a.Id" class="ei-mi-item"><i class="icon-history"></i><span class="ei-mi-text">Revise Stipend</span></a></li> }
+        @if (canEdit && live) { <li class="ei-mi"><a asp-action="Edit" asp-route-id="@a.Id" class="ei-mi-item"><i class="icon-pencil7"></i><span class="ei-mi-text">Edit / End</span></a></li> }
+        @if (canApprove && live && a.DisplayStatus == "Upcoming") { <li class="divider"></li><li class="ei-mi ei-mi-danger"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('CancelAssignment','@a.Id',{ title:'Cancel this assignment?', text:'Remarks are required:', remarks:true, confirm:'Cancel assignment' })"><i class="icon-cross2"></i><span class="ei-mi-text">Cancel</span></a></li> }
+    </ul>
+</div>

@@ -76,11 +76,18 @@ namespace Domain.Helper
         // SECURITY
         // =====================================================
 
-        public const string SECURITY = "SECURITY";
+        public const string SECURITY = "SECURITY"; //Module
 
         public const string ROLE = "ROLE";
         public const string ROLE_CONTROLLER = "Role";
         public const string ROLE_ACTION = ACTION_INDEX;
+
+        // Third-level sidebar entries under "Roles & Permissions" (ROLE is now
+        // the group). The pages stay gated by ROLE / RBAC; these codes only
+        // drive menu visibility.
+        public const string ROLE_LIST = "ROLE_LIST";
+        public const string ROLE_PERMISSION_ASSIGN = "ROLE_PERMISSION_ASSIGN";
+        public const string USER_ROLE_ASSIGN = "USER_ROLE_ASSIGN";
 
         public const string USER = "USER";
         public const string USER_CONTROLLER = "User";
@@ -89,6 +96,14 @@ namespace Domain.Helper
         public const string PERMISSION = "PERMISSION";
         public const string PERMISSION_CONTROLLER = "Permission";
         public const string PERMISSION_ACTION = ACTION_INDEX;
+
+        // Role Based Access Control console (summary, Role Permissions
+        // matrix, User Roles assignment, RBAC audit trail). System
+        // Configurator ONLY - same carve-out as ROLE/PERMISSION/APP_FEATURE
+        // (see DbSeeder.ReconcilePermissionsAsync).
+        public const string RBAC = "RBAC";
+        public const string RBAC_CONTROLLER = "Rbac";
+        public const string RBAC_ACTION = ACTION_INDEX;
 
         public const string LOGIN_HISTORY = "LOGIN_HISTORY";
         public const string LOGIN_HISTORY_CONTROLLER = "LoginHistory";
@@ -110,6 +125,19 @@ namespace Domain.Helper
         public const string ERROR_LOG = "ERROR_LOG";
         public const string ERROR_LOG_CONTROLLER = "ErrorLog";
         public const string ERROR_LOG_ACTION = ACTION_INDEX;
+
+        // Database Management module (Phase A - scaffold, Settings CRUD,
+        // read-only Database Info panel, Execution History reader; later
+        // phases add the actual Backup/Execute/Restore/Swap logic behind
+        // this same feature). System Configurator ONLY - same carve-out
+        // reasoning as ERROR_LOG above (see the DATABASE_MANAGEMENT
+        // exclusion in AppFeatureSeeder.ReconcilePermissionsAsync): Super
+        // Admin does NOT get this feature auto-granted by the
+        // fullAccessRoles loop, only System Configurator does.
+        public const string SYSTEM_MANAGEMENT = "SYSTEM_MANAGEMENT";
+        public const string DATABASE_MANAGEMENT = "DATABASE_MANAGEMENT";
+        public const string DATABASE_MANAGEMENT_CONTROLLER = "DatabaseManagement";
+        public const string DATABASE_MANAGEMENT_ACTION = ACTION_INDEX;
 
         // =====================================================
         // EMPLOYEE MANAGEMENT
@@ -201,6 +229,11 @@ namespace Domain.Helper
         public const string ESSL_INTEGRATION_CONTROLLER = "EsslAttendance";
         public const string ESSL_INTEGRATION_ACTION = ACTION_INDEX;
 
+        // Attendance -> eSSL Sync (auto-sync status page). Actions: View / Sync / Configure.
+        public const string ESSL_SYNC = "ESSL_SYNC";
+        public const string ESSL_SYNC_CONTROLLER = "EsslSync";
+        public const string ESSL_SYNC_ACTION = ACTION_INDEX;
+
         public const string ATTENDANCE_REGULARIZATION = "ATTENDANCE_REGULARIZATION";
         public const string ATTENDANCE_REGULARIZATION_CONTROLLER = "AttendanceRegularization";
         public const string ATTENDANCE_REGULARIZATION_ACTION = ACTION_INDEX;
@@ -263,6 +296,26 @@ namespace Domain.Helper
         public const string SHORT_LEAVE_REQUEST_CONTROLLER = "ShortLeaveRequest";
         public const string SHORT_LEAVE_REQUEST_ACTION = ACTION_INDEX;
 
+        // Overtime (OT) management - employee pre-approval requests, manager/
+        // HR approval, weekly working-hours dashboard, OT reports and OT
+        // policy. See Domain/Entities/OvertimeRequest.cs and
+        // Application/Services/Overtime/.
+        public const string OVERTIME_MANAGEMENT = "OVERTIME_MANAGEMENT";
+        public const string OVERTIME_REQUEST = "OVERTIME_REQUEST";
+        public const string OVERTIME_REQUEST_CONTROLLER = "OvertimeRequest";
+        public const string OVERTIME_REQUEST_ACTION = ACTION_INDEX;
+        public const string OVERTIME_APPROVAL = "OVERTIME_APPROVAL";
+        public const string OVERTIME_APPROVAL_ACTION = "PendingApprovals";
+        public const string WEEKLY_WORKING_HOURS = "WEEKLY_WORKING_HOURS";
+        public const string WEEKLY_WORKING_HOURS_CONTROLLER = "WeeklyWorkingHours";
+        public const string WEEKLY_WORKING_HOURS_ACTION = ACTION_INDEX;
+        public const string OVERTIME_REPORT = "OVERTIME_REPORT";
+        public const string OVERTIME_REPORT_CONTROLLER = "OvertimeReport";
+        public const string OVERTIME_REPORT_ACTION = ACTION_INDEX;
+        public const string OVERTIME_POLICY = "OVERTIME_POLICY";
+        public const string OVERTIME_POLICY_CONTROLLER = "OvertimePolicy";
+        public const string OVERTIME_POLICY_ACTION = ACTION_INDEX;
+
         // Comp Off ("System-detected, HR-approved") - candidates are
         // auto-created by API/BackgroundServices/CompOffDetectionService.cs
         // (a background job, never a user action) when an employee works
@@ -319,6 +372,28 @@ namespace Domain.Helper
         public const string SALARY_COMPONENT = "SALARY_COMPONENT";
         public const string SALARY_COMPONENT_CONTROLLER = "SalaryComponent";
         public const string SALARY_COMPONENT_ACTION = ACTION_INDEX;
+
+        // CTC Salary Policies (versioned CTC -> salary breakup rules, with approval workflow)
+        public const string CTC_POLICY = "CTC_POLICY";
+        public const string CTC_POLICY_CONTROLLER = "CtcSalary";
+        public const string CTC_POLICY_ACTION = "Policies";
+
+        // Stipend Salary Management (interns / trainees / apprentices) - separate from regular payroll
+        public const string STIPEND_STRUCTURE = "STIPEND_STRUCTURE";
+        public const string STIPEND_STRUCTURE_CONTROLLER = "StipendStructure";
+        public const string STIPEND_STRUCTURE_ACTION = ACTION_INDEX;
+
+        public const string STIPEND_ASSIGNMENT = "STIPEND_ASSIGNMENT";
+        public const string STIPEND_ASSIGNMENT_CONTROLLER = "StipendAssignment";
+        public const string STIPEND_ASSIGNMENT_ACTION = ACTION_INDEX;
+
+        public const string STIPEND_PROCESSING = "STIPEND_PROCESSING";
+        public const string STIPEND_PROCESSING_CONTROLLER = "StipendProcessing";
+        public const string STIPEND_PROCESSING_ACTION = ACTION_INDEX;
+
+        public const string STIPEND_PAYSLIP = "STIPEND_PAYSLIP";
+        public const string STIPEND_PAYSLIP_CONTROLLER = "StipendPayslip";
+        public const string STIPEND_PAYSLIP_ACTION = ACTION_INDEX;
 
         public const string SALARY_STRUCTURE = "SALARY_STRUCTURE";
         public const string SALARY_STRUCTURE_CONTROLLER = "SalaryStructure";
@@ -503,40 +578,6 @@ namespace Domain.Helper
         public const string REJOINING_CONTROLLER = "Rejoining";
         public const string REJOINING_ACTION = ACTION_INDEX;
 
-        // =====================================================
-        // TAXATION (Income Tax / TDS - India)
-        // =====================================================
-        // New top-level module (sibling of Probation & Confirmation/
-        // Onboarding/Payroll above) - see Domain/Entities/TaxSlab.cs,
-        // TaxDeclaration.cs, EmployeeTaxComputation.cs and
-        // Application/Services/Taxation/*.
-        public const string TAXATION_MANAGEMENT = "TAXATION_MANAGEMENT";
-
-        // Tax Slabs - Admin-only master data (income slab rates per
-        // Financial Year + Regime), plain CRUD, no maker-checker/self-
-        // service concept.
-        public const string TAX_SLAB = "TAX_SLAB";
-        public const string TAX_SLAB_CONTROLLER = "TaxSlab";
-        public const string TAX_SLAB_ACTION = ACTION_INDEX;
-
-        // Tax Declaration - employee self-service annual investment
-        // declaration (Draft -> Submitted by the employee), verified or
-        // rejected by HR/Payroll (holding Approve permission on this
-        // feature) - see TaxDeclarationService. Broader audience than
-        // Probation & Confirmation: every Employee needs Create/View on
-        // their OWN declaration in addition to the HR/Admin grant below.
-        public const string TAX_DECLARATION = "TAX_DECLARATION";
-        public const string TAX_DECLARATION_CONTROLLER = "TaxDeclaration";
-        public const string TAX_DECLARATION_ACTION = ACTION_INDEX;
-
-        // Tax Computation - HR/Payroll-only read+trigger surface over
-        // EmployeeTaxComputation (annual tax liability / TDS projection)
-        // - see TaxComputationService. No employee self-service grant;
-        // employees view their own numbers through Tax Declaration
-        // Details instead, not this feature directly.
-        public const string TAX_COMPUTATION = "TAX_COMPUTATION";
-        public const string TAX_COMPUTATION_CONTROLLER = "TaxComputation";
-        public const string TAX_COMPUTATION_ACTION = ACTION_INDEX;
 
         // =====================================================
         // COMMUNICATION
@@ -592,7 +633,15 @@ namespace Domain.Helper
         // =====================================================
 
         public const string TAXATION = "TAXATION";
-
+        public const string TAX_SLAB = "TAX_SLAB";
+        public const string TAX_SLAB_CONTROLLER = "TaxSlab";
+        public const string TAX_SLAB_ACTION = ACTION_INDEX;
+        public const string TAX_DECLARATION = "TAX_DECLARATION";
+        public const string TAX_DECLARATION_CONTROLLER = "TaxDeclaration";
+        public const string TAX_DECLARATION_ACTION = ACTION_INDEX;
+        public const string TAX_COMPUTATION = "TAX_COMPUTATION";
+        public const string TAX_COMPUTATION_CONTROLLER = "TaxComputation";
+        public const string TAX_COMPUTATION_ACTION = ACTION_INDEX;
         public const string INCOME_TAX = "INCOME_TAX";
         public const string INCOME_TAX_CONTROLLER = "IncomeTax";
         public const string INCOME_TAX_ACTION = ACTION_INDEX;

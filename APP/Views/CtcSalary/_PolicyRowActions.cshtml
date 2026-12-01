@@ -1,0 +1,26 @@
+@model APP.Models.DTOs.CtcPolicyVm
+@* Row actions for the policy list: same three-dots menu as every Index page. Role-based: a button only shows when the user holds the action. *@
+@{
+    bool canEdit = (bool)(ViewBag.CanEdit ?? false), canAdd = (bool)(ViewBag.CanAdd ?? false),
+         canApprove = (bool)(ViewBag.CanApprove ?? false), canDeact = (bool)(ViewBag.CanDeactivate ?? false);
+    var p = Model;
+}
+<div class="dropdown ei-menu ei-rowactions">
+    <button type="button" class="btn btn-default btn-icon ei-dots" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Row actions">&#8942;</button>
+    <ul class="dropdown-menu dropdown-menu-right">
+        <li class="ei-mi"><a asp-action="PolicyDetails" asp-route-id="@p.Id" class="ei-mi-item"><i class="icon-eye"></i><span class="ei-mi-text">View Details</span></a></li>
+        @if (canEdit && !p.IsPending) { <li class="ei-mi"><a asp-action="EditPolicy" asp-route-id="@p.Id" class="ei-mi-item"><i class="icon-pencil7"></i><span class="ei-mi-text">@(p.IsApproved ? "Edit (new revision)" : "Edit")</span></a></li> }
+        @if (canAdd) { <li class="ei-mi"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('DuplicatePolicy','@p.Id',{ title:'Duplicate this policy?', text:'A new Draft copy is created.', confirm:'Duplicate' })"><span class="ei-mi-text">Duplicate</span></a></li> }
+        @if (canEdit && (p.PolicyStatus == 1 || p.PolicyStatus == 5)) { <li class="ei-mi"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('SubmitForApproval','@p.Id',{ title:'Submit for approval?', text:'The policy is locked until it is approved or rejected.', confirm:'Submit' })"><span class="ei-mi-text">Submit for Approval</span></a></li> }
+        @if (canApprove && p.IsPending)
+        {
+            <li class="ei-mi"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('ApprovePolicy','@p.Id',{ title:'Approve and activate?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Approve' })"><span class="ei-mi-text">Approve</span></a></li>
+            <li class="ei-mi ei-mi-danger"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('RejectPolicy','@p.Id',{ title:'Reject this policy?', text:'Remarks are required:', remarks:true, confirm:'Reject' })"><span class="ei-mi-text">Reject</span></a></li>
+        }
+        @if (canDeact && p.IsApproved)
+        {
+            <li class="divider"></li>
+            <li class="ei-mi ei-mi-danger"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('DeactivatePolicy','@p.Id',{ title:'Deactivate this policy?', text:'Existing salary structures keep their saved values.', remarks:true, optional:true, confirm:'Deactivate' })"><span class="ei-mi-text">Deactivate</span></a></li>
+        }
+    </ul>
+</div>

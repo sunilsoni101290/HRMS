@@ -76,6 +76,19 @@ namespace Domain.Entities
         public string? CompletedBy { get; set; }
         public DateTime? CompletedOn { get; set; }
 
+        // Optimistic-concurrency token - guards against two managers, or a
+        // manager and Finance, both acting on the same request at once
+        // (e.g. Approve and Reject fired within the same instant from two
+        // browser tabs). EF Core checks this automatically on every
+        // SaveChangesAsync for a tracked PayslipRequest and throws
+        // DbUpdateConcurrencyException if the row changed since it was
+        // loaded - see the try/catch around each SaveChangesAsync in
+        // PayslipRequestService's manager/finance action methods for how
+        // that is turned into a clear "already processed" error instead of
+        // silently overwriting the other actor's change.
+        [Timestamp]
+        public byte[]? RowVersion { get; set; }
+
         public override string GetSequencePrefix() => "PSR";
     }
 }

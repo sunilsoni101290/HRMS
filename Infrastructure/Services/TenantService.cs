@@ -33,7 +33,7 @@ namespace Infrastructure.Services
     /// service - where an explicit value must still be honored) and always
     /// takes priority over the request-derived value once called.
     /// </summary>
-    public class TenantService : ITenantService
+    public class TenantService : ITenantService, ICurrentUserProvider
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
         private string? _explicitTenantId;
@@ -60,6 +60,12 @@ namespace Infrastructure.Services
                 .FirstOrDefault(c => c.Type == "TenantId")?.Value;
 
             return claimTenant ?? "";
+        }
+
+        public string? GetUserId()
+        {
+            var user = _httpContextAccessor.HttpContext?.User;
+            return user?.Claims.FirstOrDefault(c => c.Type == "UserId")?.Value;
         }
 
         public void SetTenantId(string tenantId)

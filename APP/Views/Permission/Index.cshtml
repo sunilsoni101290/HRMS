@@ -1,131 +1,479 @@
-@model IEnumerable<APP.Models.DTOs.PermissionListDto>
-
 @{
     ViewData["Title"] = "Permission Management";
-    var groups = (Model ?? new List<APP.Models.DTOs.PermissionListDto>())
-        .GroupBy(x => x.Module)
-        .OrderBy(g => g.Key);
 }
 
-<div class="panel panel-flat">
+<style>
+    .pm-empty { padding: 30px; text-align: center; color: #999; }
+    .pm-sub { color: #888; font-size: 12px; }
+    /* ---------- Bulk Create Permissions modal ---------- */
+    #bkModal .modal-dialog { width: 1120px; max-width: 96vw; margin: 20px auto; }
+    #bkModal .modal-body { padding: 16px 20px; max-height: calc(100vh - 210px); overflow-y: auto; }
+    #bkModal .bk-sub { color: #888; margin: 2px 0 0; font-size: 13px; }
+    .bk-cols { display: flex; gap: 18px; flex-wrap: wrap; }
+    .bk-col-feature { flex: 1 1 300px; min-width: 260px; max-width: 380px; }
+    .bk-col-actions { flex: 2 1 460px; min-width: 300px; }
+    .bk-step { font-weight: 600; margin-bottom: 8px; }
+    .bk-step .bk-num { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; background: #2f6fdd; color: #fff; font-size: 12px; margin-right: 6px; }
+    .bk-tree { border: 1px solid #ddd; border-radius: 4px; height: 340px; overflow: auto; padding: 4px 0; outline: none; background: #fff; }
+    .bk-tree:focus { border-color: #2f6fdd; box-shadow: 0 0 0 2px rgba(47,111,221,.15); }
+    .bk-node { display: flex; align-items: center; gap: 6px; padding: 5px 8px; cursor: pointer; white-space: nowrap; }
+    .bk-node:hover { background: #f3f6fb; }
+    .bk-node.bk-sel { background: #e8f0fe; color: #1a56c4; font-weight: 600; }
+    .bk-node.bk-focus { box-shadow: inset 0 0 0 1px #2f6fdd; }
+    .bk-caret { width: 16px; text-align: center; color: #888; flex: 0 0 16px; }
+    .bk-node mark { background: #fff3a8; padding: 0; }
+    .bk-state { padding: 30px 10px; text-align: center; color: #888; }
+    .bk-toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .bk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+    .bk-card { border: 1px solid #d7dbe2; border-radius: 6px; padding: 9px 8px; text-align: center; cursor: pointer; background: #fff; user-select: none; position: relative; outline: none; }
+    .bk-card:hover { border-color: #2f6fdd; }
+    .bk-card:focus { box-shadow: 0 0 0 2px rgba(47,111,221,.25); }
+    .bk-card i { display: block; font-size: 18px; color: #6b7280; margin-bottom: 3px; }
+    .bk-card.bk-on { border-color: #2f6fdd; background: #eef4ff; }
+    .bk-card.bk-on i { color: #2f6fdd; }
+    .bk-card.bk-on:after { content: "\2713"; position: absolute; top: 3px; right: 6px; color: #2f6fdd; font-size: 12px; font-weight: 700; }
+    .bk-card.bk-off { opacity: .5; cursor: not-allowed; background: #f6f6f6; }
+    .bk-card small { display: block; color: #999; font-size: 10px; }
+    .bk-hint { color: #888; font-size: 12px; margin-top: 6px; }
+    .bk-preview { margin-top: 16px; }
+    .bk-preview .table > thead > tr > th { white-space: nowrap; background: #f6f7f9; }
+    .bk-preview td { vertical-align: middle !important; }
+    .bk-preview input.form-control { min-width: 150px; height: 30px; padding: 3px 8px; }
+    .bk-preview input.bk-ro { background: #f6f7f9; min-width: 130px; }
+    .bk-preview .bk-bad { border-color: #d9534f; }
+    .bk-fielderr { color: #d9534f; font-size: 11px; display: block; }
+    .bk-settings { margin-top: 14px; border: 1px solid #e3e6ea; border-radius: 6px; padding: 12px 14px; background: #fafbfc; }
+    .bk-settings .form-group { margin-bottom: 0; }
+    .bk-foot-info { flex: 1; text-align: left; color: #555; font-size: 13px; }
+    #bkModal .modal-footer { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .bk-banner { display: flex; gap: 12px; align-items: flex-start; background: #eaf4ff; border: 1px solid #bcdcf7; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; color: #1d4f7c; }
+    .bk-banner i { font-size: 20px; margin-top: 2px; }
+    .bk-banner ul { margin: 0; padding-left: 16px; }
+    .bk-stephead { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+    .bk-stephead .bk-hint { margin: 0 0 0 28px; }
+    .bk-pill { background: #e1ecfc; color: #1a56c4; border-radius: 12px; padding: 3px 12px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .bk-node input[type=checkbox] { margin: 0; flex: 0 0 auto; }
+    .bk-foot-info b { color: #1a56c4; font-size: 16px; }
+    #bkModal .modal-footer { position: sticky; bottom: 0; background: #fff; }
+    @@media (max-width: 767px) {
+        #bkModal .modal-dialog { margin: 6px auto; }
+        .bk-col-feature { max-width: none; }
+        .bk-tree { height: 200px; }
+        #bkModal .modal-footer .btn { flex: 1 1 auto; }
+    }
+</style>
 
-    <div class="panel-heading">
-        <h5 class="panel-title"><i class="icon-key position-left"></i> Permission Management</h5>
-        <div class="heading-elements">
-            <a asp-action="Create" class="btn bg-primary"><i class="icon-plus22"></i> Add Permission</a>
+@Html.AntiForgeryToken()
+
+<div class="panel panel-flat">
+    <div class="panel-heading" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div>
+            <h5 class="panel-title" style="margin:0;"><i class="bi bi-key-fill"></i> Permission Management</h5>
+            <div class="text-muted">Create the permission master from your application features. Assign permissions to roles from <a asp-controller="Role" asp-action="Index">Roles &amp; Permissions</a>.</div>
         </div>
+        <button type="button" class="btn btn-primary" id="pmCreate"><i class="bi bi-plus-lg"></i> Create Permission</button>
     </div>
 
     <div class="panel-body">
-        <div class="row">
-            <div class="col-md-4">
-                <input type="text" id="searchInput" class="form-control" placeholder="Search permissions..." />
-            </div>
+        <div id="pmAlert" class="alert" style="display:none;"></div>
+        <div class="table-responsive">
+            <table class="table table-hover table-striped" id="pmTable" style="width:100%;">
+                <thead>
+                    <tr>
+                        <th>Feature</th><th>Action</th><th>Permission Name</th><th>Description</th>
+                        <th>Status</th><th>Created Date</th><th>Last Modified</th><th style="width:150px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
         </div>
-    </div>
-
-    <div class="table-responsive">
-        <table class="table table-hover table-striped datatable-basic">
-            <thead>
-                <tr>
-                    <th width="50">#</th>
-                    <th>Module</th>
-                    <th>Feature</th>
-                    <th>Action</th>
-                    <th>Name</th>
-                    <th>Code</th>
-                    <th width="90">Roles</th>
-                    <th width="140">Action</th>
-                </tr>
-            </thead>
-            <tbody id="dataTable">
-                @{ int sr = 1; }
-                @if (groups.Any())
-                {
-                    foreach (var group in groups)
-                    {
-                        foreach (var item in group.OrderBy(x => x.FeatureName).ThenBy(x => x.Action))
-                        {
-                            <tr>
-                                <td>@sr</td>
-                                <td><span class="label bg-slate-400">@item.Module</span></td>
-                                <td>@(item.FeatureName ?? item.FeatureId)</td>
-                                <td><span class="label bg-info">@item.Action</span></td>
-                                <td>@item.Name</td>
-                                <td><code>@item.Code</code></td>
-                                <td><span class="badge bg-primary">@item.RoleCount</span></td>
-                                <td>
-                                    <div class="btn-group">
-                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-primary btn-icon" title="Edit"><i class="icon-pencil7"></i></a>
-                                        <a asp-action="Delete" asp-route-id="@item.Id"
-                                           onclick="return confirmSweetDelete(event, this, 'Delete this permission? It will be removed from every role that has it.');"
-                                           class="btn btn-danger btn-icon" title="Delete"><i class="icon-trash"></i></a>
-                                    </div>
-                                </td>
-                            </tr>
-                            sr++;
-                        }
-                    }
-                }
-                else
-                {
-                    <tr><td colspan="8" class="text-center text-muted" style="padding:30px;"><i class="icon-key" style="font-size:32px;"></i><br />No permissions found.</td></tr>
-                }
-            </tbody>
-        </table>
     </div>
 </div>
 
+<div class="modal fade" id="bkModal" tabindex="-1" data-backdrop="static">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal">&times;</button>
+            <h5 class="modal-title"><i class="bi bi-key-fill"></i> Create Permissions</h5>
+            <p class="bk-sub">Select one or more features and multiple actions to create permissions in bulk.</p>
+        </div>
+        <div class="modal-body">
+            <div class="bk-banner"><i class="bi bi-info-circle-fill"></i>
+                <ul>
+                    <li>Selecting a parent feature will automatically select all of its child features.</li>
+                    <li>Selected actions will be applied to all selected features to create permissions in bulk.</li>
+                </ul>
+            </div>
+            <div id="bkAlert" class="alert alert-danger" style="display:none;"></div>
+            <div class="bk-cols">
+                <div class="bk-col-feature">
+                    <div class="bk-stephead"><div><span class="bk-num">1</span><b>Select Feature</b><div class="bk-hint">Choose one or more features from the list.</div></div><span class="bk-pill" id="bkFeatPill">0 selected</span></div>
+                    <div class="input-group" style="margin-bottom:8px;">
+                        <span class="input-group-addon"><i class="bi bi-search"></i></span>
+                        <input type="text" id="bkSearch" class="form-control" placeholder="Search features..." autocomplete="off" />
+                        <span class="input-group-addon" id="bkSearchClear" style="cursor:pointer;" title="Clear"><i class="bi bi-x-lg"></i></span>
+                    </div>
+                    <div class="bk-toolbar">
+                        <button type="button" class="btn btn-default btn-xs" id="bkExpandAll"><i class="bi bi-arrows-expand"></i> Expand</button>
+                        <button type="button" class="btn btn-default btn-xs" id="bkCollapseAll"><i class="bi bi-arrows-collapse"></i> Collapse</button>
+                        <button type="button" class="btn btn-default btn-xs" id="bkFeatClear"><i class="bi bi-x-square"></i> Clear</button>
+                    </div>
+                    <div id="bkTree" class="bk-tree" role="tree" aria-label="Features" aria-multiselectable="true"></div>
+                </div>
+                <div class="bk-col-actions">
+                    <div class="bk-stephead"><div><span class="bk-num">2</span><b>Select Actions</b><div class="bk-hint">Select one or more actions to apply to all selected features.</div></div><span class="bk-pill" id="bkActPill">0 selected</span></div>
+                    <div class="bk-toolbar">
+                        <button type="button" class="btn btn-default btn-sm" id="bkCommon"><i class="bi bi-check2-square"></i> Select Common</button>
+                        <button type="button" class="btn btn-default btn-sm" id="bkAll"><i class="bi bi-check2-all"></i> Select All</button>
+                        <button type="button" class="btn btn-default btn-sm" id="bkClear"><i class="bi bi-x-square"></i> Clear All</button>
+                        <span class="bk-hint" id="bkActCount" style="margin-left:auto;"></span>
+                    </div>
+                    <div id="bkCards" class="bk-cards"></div>
+                    <div class="bk-settings">
+                        <div class="bk-step" style="margin-bottom:10px;"><i class="bi bi-gear"></i> Bulk Settings</div>
+                        <div class="row">
+                            <div class="col-sm-4 col-xs-6"><div class="form-group"><label>Name Format</label>
+                                <select id="bkNameFmt" class="form-control"><option value="{Feature} - {Action}">{Feature} - {Action}</option><option value="{Feature} {Action}">{Feature} {Action}</option></select></div></div>
+                            <div class="col-sm-4 col-xs-6"><div class="form-group"><label>Status</label>
+                                <select id="bkStatus" class="form-control"><option value="true">Active</option><option value="false">Inactive</option></select></div></div>
+                            <div class="col-sm-4 col-xs-12"><div class="form-group"><label>&nbsp;</label>
+                                <div class="checkbox" style="margin:0;"><label><input type="checkbox" id="bkGenDesc" checked /> Generate Description</label></div></div></div>
+                        </div>
+                        <div class="bk-hint">Codes follow {FEATURE}_{ACTION}. New permissions are not granted to any role.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <div class="bk-foot-info" id="bkInfo">Select at least one feature and one action.</div>
+            <button type="button" class="btn btn-default" data-dismiss="modal" data-bs-dismiss="modal" id="bkCancel">Cancel</button>
+            <button type="button" class="btn btn-primary" id="bkSave" disabled>Create 0 Permissions</button>
+        </div>
+    </div></div>
+</div>
+
+<div class="modal fade" id="pmModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal">&times;</button><h5 class="modal-title" id="pmModalTitle">Create Permission</h5></div>
+        <div class="modal-body">
+            <input type="hidden" id="pId" />
+            <div class="form-group mb-3"><label>Feature <span class="text-danger">*</span></label>
+                <select id="pFeature" class="form-control"><option value="">-- Select Feature --</option></select></div>
+            <div class="form-group mb-3"><label>Action <span class="text-danger">*</span></label>
+                <select id="pAction" class="form-control"><option value="">-- Select Action --</option></select></div>
+            <div class="form-group mb-3"><label>Permission Name <span class="text-danger">*</span></label>
+                <input type="text" id="pName" class="form-control" maxlength="150" placeholder="e.g. Employee - Create" /></div>
+            <div class="form-group mb-3"><label>Description</label>
+                <textarea id="pDesc" class="form-control" rows="3" placeholder="Allows user to create employee records"></textarea></div>
+            <div class="form-group mb-3"><label>Status</label>
+                <select id="pActive" class="form-control"><option value="true">Active</option><option value="false">Inactive</option></select></div>
+            <div class="text-danger" id="pErr" style="display:none;"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-default" data-dismiss="modal" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="pSave">Create Permission</button>
+        </div>
+    </div></div>
+</div>
+
 @section Scripts {
-    @if (TempData["Success"] != null)
-    {
-        <script>$(function(){ swal({ title:"Success", text:"@TempData["Success"]", type:"success" }); });</script>
-    }
-    @if (TempData["GlobalError"] != null)
-    {
-        <script>$(function(){ swal({ title:"Error", text:"@TempData["GlobalError"]", type:"error" }); });</script>
-    }
-    <script>
-        $(function () {
-            $("#searchInput").on("keyup", function () {
-                var value = $(this).val().toLowerCase();
-                $("#dataTable tr").filter(function () {
-                    $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
-                });
-            });
-        });
-    </script>
-    <style>
-        .btn-icon { width: 34px; }
-    </style>
+<script>
+(function () {
+    var urls = {
+        list: '@Url.Action("List", "Permission")', features: '@Url.Action("Features", "Permission")',
+        actions: '@Url.Action("Actions", "Permission")', save: '@Url.Action("Save", "Permission")',
+        saveBulk: '@Url.Action("SaveBulk", "Permission")',
+        saveMatrix: '@Url.Action("SaveMatrix", "Permission")',
+        active: '@Url.Action("SetActive", "Permission")', del: '@Url.Action("Delete", "Permission")'
+    };
+    var token = $('input[name="__RequestVerificationToken"]').first().val();
+    var dt = null, rows = [], nameTouched = false;
 
-    <script>
-        // Auto-added: client-side pagination for this Index page's listing
-        // table (DataTables). Safe to run even if this page already
-        // initializes '.datatable-basic' itself above - 'retrieve: true'
-        // makes DataTables return the existing instance instead of
-        // re-initializing (and throwing) when that's the case.
-        $(document).ready(function () {
-            if ($.fn.DataTable) {
-                var __indexDataTable = $('.datatable-basic').DataTable({
-                    autoWidth: false,
-                    paging: true,
-                    ordering: true,
-                    searching: false,
-                    pageLength: 10,
-                    lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
-                    language: { search: "_INPUT_", searchPlaceholder: "Search..." },
-                    retrieve: true
-                });
+    function camel(o) {
+        if (Array.isArray(o)) return o.map(camel);
+        if (o && typeof o === 'object') { var r = {}; Object.keys(o).forEach(function (k) { r[k.charAt(0).toLowerCase() + k.slice(1)] = camel(o[k]); }); return r; }
+        return o;
+    }
+    function norm(d) { try { return JSON.stringify(camel(JSON.parse(d))); } catch (e) { return d; } }
+    function get(url) { return $.ajax({ url: url, type: 'GET', dataType: 'json', dataFilter: norm, headers: { 'X-Requested-With': 'XMLHttpRequest' } }); }
+    function post(url, body) {
+        return $.ajax({ url: url, type: 'POST', data: body === undefined ? undefined : JSON.stringify(body), contentType: 'application/json', dataType: 'json', dataFilter: norm,
+            headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest' } });
+    }
+    function errText(x) {
+        if (x.status === 401) return 'Your session has expired. Please sign in again.';
+        return (x.responseJSON && x.responseJSON.message) || 'Something went wrong. Please try again.';
+    }
+    function notify(type, title, text) { swal({ title: title, text: text, type: type }); }
+    function fmt(t) { if (!t) return '-'; var d = new Date(t); return isNaN(d) ? '-' : d.toLocaleString(); }
+    function esc(s) { return $('<div>').text(s == null ? '' : s).html(); }
 
-            // Rewire the page's existing search box to drive DataTables'
-            // own filtering pipeline (instead of any legacy row .toggle()
-            // logic still bound above), so search results stay correct once
-            // rows are split across pages.
-            $('#searchInput').on('keyup', function () {
-                __indexDataTable.search($(this).val() || '').draw();
-            });
-            }
+    function render() {
+        var data = rows.map(function (p) {
+            return [
+                esc(p.featureName), esc(p.action),
+                '<strong>' + esc(p.name) + '</strong><div class="pm-sub">' + esc(p.code) + (p.roleCount ? ' &middot; ' + p.roleCount + ' role(s)' : '') + '</div>',
+                esc(p.description || '-'),
+                '<span class="label ' + (p.isActive ? 'bg-success' : 'bg-grey') + '">' + (p.isActive ? 'Active' : 'Inactive') + '</span>',
+                fmt(p.createdOn), fmt(p.modifiedOn),
+                '<div class="btn-group">' +
+                '<button class="btn btn-primary btn-xs pm-edit" data-id="' + esc(p.id) + '" title="Edit"><i class="bi bi-pencil-square"></i></button>' +
+                '<button class="btn ' + (p.isActive ? 'btn-warning' : 'btn-success') + ' btn-xs pm-toggle" data-id="' + esc(p.id) + '" title="' + (p.isActive ? 'Deactivate' : 'Activate') + '"><i class="bi ' + (p.isActive ? 'bi-slash-circle' : 'bi-check-circle') + '"></i></button>' +
+                '<button class="btn btn-danger btn-xs pm-del" data-id="' + esc(p.id) + '" title="Delete"><i class="bi bi-trash"></i></button></div>'
+            ];
         });
-    </script>
+        if (dt) { dt.clear().rows.add(data).draw(false); return; }
+        dt = $('#pmTable').DataTable({ data: data, autoWidth: false, pageLength: 25, order: [[0, 'asc'], [1, 'asc']],
+            language: { search: '_INPUT_', searchPlaceholder: 'Search...', emptyTable: 'No permissions yet. Click "Create Permission" to add the first one.' },
+            columnDefs: [{ orderable: false, targets: 7 }] });
+    }
+    function load() {
+        return get(urls.list).done(function (r) { rows = r.data || []; render(); })
+            .fail(function (x) { $('#pmAlert').attr('class', 'alert alert-danger').text(errText(x)).show(); });
+    }
+    function byId(id) { return rows.filter(function (p) { return p.id === id; })[0]; }
+
+    // ---- lookups ----
+    function loadLookups() {
+        get(urls.features).done(function (r) {
+            var $s = $('#pFeature');
+            (r.data || []).forEach(function (f) { $s.append($('<option>').val(f.id).text(f.name + (f.module ? ' (' + f.module + ')' : '')).attr('data-name', f.name)); });
+        });
+        get(urls.actions).done(function (r) {
+            var $s = $('#pAction');
+            (r.data || []).forEach(function (a) { $s.append($('<option>').val(a).text(a)); });
+        });
+    }
+    function suggestName() {
+        if (nameTouched || $('#pId').val()) return;
+        var f = $('#pFeature option:selected').attr('data-name'), a = $('#pAction').val();
+        if (f && a) $('#pName').val(f + ' - ' + a);
+    }
+    $('#pFeature, #pAction').on('change', suggestName);
+    $('#pName').on('input', function () { nameTouched = true; });
+
+    function openModal(p) {
+        nameTouched = !!p;
+        $('#pErr').hide();
+        $('#pmModalTitle').text(p ? 'Edit Permission' : 'Create Permission');
+        $('#pSave').text(p ? 'Save Changes' : 'Create Permission');
+        $('#pId').val(p ? p.id : ''); $('#pFeature').val(p ? (p.featureRefId || '') : ''); $('#pAction').val(p ? p.action : '');
+        $('#pName').val(p ? p.name : ''); $('#pDesc').val(p ? (p.description || '') : ''); $('#pActive').val(p ? String(p.isActive) : 'true');
+        $('#pmModal').modal('show');
+    }
+    $('#pmCreate').on('click', function () { bkOpen(); });
+
+    $('#pSave').on('click', function () {
+        var feature = $('#pFeature').val(), action = $('#pAction').val(), name = $.trim($('#pName').val());
+        if (!feature) return $('#pErr').text('Please select a feature.').show();
+        if (!action) return $('#pErr').text('Please select an action.').show();
+        if (!name) return $('#pErr').text('Permission name is required.').show();
+        var dto = { Id: $('#pId').val() || null, FeatureId: feature, Action: action, Name: name,
+                    Description: $('#pDesc').val(), IsActive: $('#pActive').val() === 'true' };
+        var $b = $(this).prop('disabled', true);
+        post(urls.save, dto).done(function () {
+            $('#pmModal').modal('hide'); load(); notify('success', 'Saved', dto.Id ? 'Permission updated.' : 'Permission created.');
+        }).fail(function (x) { $('#pErr').text(errText(x)).show(); })
+          .always(function () { $b.prop('disabled', false); });
+    });
+
+    $('#pmTable').on('click', '.pm-edit', function () { openModal(byId($(this).attr('data-id'))); });
+    $('#pmTable').on('click', '.pm-toggle', function () {
+        var p = byId($(this).attr('data-id')); if (!p) return;
+        post(urls.active + '?id=' + encodeURIComponent(p.id) + '&value=' + (!p.isActive)).done(load)
+            .fail(function (x) { notify('error', 'Error', errText(x)); });
+    });
+    $('#pmTable').on('click', '.pm-del', function () {
+        var p = byId($(this).attr('data-id')); if (!p) return;
+        swal({ title: 'Delete "' + p.name + '"?', text: 'It will be moved to the Recycle Bin and can be restored by an administrator.', type: 'warning', showCancelButton: true, confirmButtonText: 'Delete' }, function (ok) {
+            if (!ok) return;
+            post(urls.del + '?id=' + encodeURIComponent(p.id)).done(function () { load(); })
+                .fail(function (x) { setTimeout(function () { notify('error', 'Cannot delete', errText(x)); }, 300); });
+        });
+    });
+
+    // =====================================================================
+    // BULK CREATE (feature tree + action cards + live preview)
+    // =====================================================================
+    var COMMON = ['View', 'Create', 'Edit', 'Delete'];
+    var ICONS = { View: 'bi-eye', Create: 'bi-plus-circle', Edit: 'bi-pencil-square', Delete: 'bi-trash', Approve: 'bi-check-circle', Reject: 'bi-x-circle',
+                  Submit: 'bi-send', Cancel: 'bi-slash-circle', Export: 'bi-box-arrow-up', Import: 'bi-box-arrow-in-down', Print: 'bi-printer',
+                  Download: 'bi-download', Process: 'bi-gear', Sync: 'bi-arrow-repeat', Configure: 'bi-sliders', Manage: 'bi-person-gear' };
+    var bk = { features: [], byId: {}, kids: {}, actions: [], loaded: false, loading: false, loadError: null, sel: {}, picked: [], expanded: {}, submitting: false };
+
+    function bkRoots() { return bk.features.filter(function (f) { return !f.parentId || !bk.byId[f.parentId]; }); }
+    function bkBuild() {
+        bk.byId = {}; bk.kids = {};
+        bk.features.forEach(function (f) { bk.byId[f.id] = f; });
+        bk.features.forEach(function (f) { if (f.parentId && bk.byId[f.parentId]) (bk.kids[f.parentId] = bk.kids[f.parentId] || []).push(f); });
+        bkRoots().forEach(function (f) { if (bk.kids[f.id]) bk.expanded[f.id] = true; });
+    }
+    function hl(text, q) {
+        text = text || '';
+        if (!q) return esc(text);
+        var i = text.toLowerCase().indexOf(q.toLowerCase());
+        if (i < 0) return esc(text);
+        return esc(text.substr(0, i)) + '<mark>' + esc(text.substr(i, q.length)) + '</mark>' + esc(text.substr(i + q.length));
+    }
+    function bkMatch(f, q) {
+        if (!q) return true;
+        if ((f.name || '').toLowerCase().indexOf(q) >= 0 || (f.code || '').toLowerCase().indexOf(q) >= 0) return true;
+        return (bk.kids[f.id] || []).some(function (c) { return bkMatch(c, q); });
+    }
+    function bkDesc(id, out) { (bk.kids[id] || []).forEach(function (c) { out.push(c.id); bkDesc(c.id, out); }); return out; }
+
+    // 'on' = node and every descendant selected; 'part' = some selected; 'off' = none.
+    function bkNodeState(id) {
+        var d = bkDesc(id, []), n = d.filter(function (x) { return bk.sel[x]; }).length, self = !!bk.sel[id];
+        if (!d.length) return self ? 'on' : 'off';
+        if (self && n === d.length) return 'on';
+        return (self || n > 0) ? 'part' : 'off';
+    }
+    // Parent toggle cascades to all descendants; a child toggle touches only itself,
+    // then ancestors are re-derived (selected only while ALL their descendants are).
+    function bkToggle(id, on) {
+        bk.sel[id] = on; if (!on) delete bk.sel[id];
+        bkDesc(id, []).forEach(function (x) { if (on) bk.sel[x] = true; else delete bk.sel[x]; });
+        var p = bk.byId[id] && bk.byId[id].parentId;
+        for (var g = 0; p && bk.byId[p] && g < 30; g++) {
+            var all = bkDesc(p, []).every(function (x) { return bk.sel[x]; });
+            if (all) bk.sel[p] = true; else delete bk.sel[p];
+            p = bk.byId[p].parentId;
+        }
+    }
+    function bkSelectedIds() { return Object.keys(bk.sel).filter(function (id) { return bk.byId[id]; }); }
+
+    function bkRenderTree() {
+        var $t = $('#bkTree');
+        if (bk.loading) { $t.html('<div class="bk-state"><i class="bi bi-hourglass-split"></i> Loading features...</div>'); return; }
+        if (bk.loadError) { $t.html('<div class="bk-state text-danger">' + esc(bk.loadError) + '<br><button type="button" class="btn btn-default btn-xs" id="bkRetry" style="margin-top:8px;">Retry</button></div>'); return; }
+        if (!bk.features.length) { $t.html('<div class="bk-state">No features found.</div>'); return; }
+        var q = $.trim($('#bkSearch').val()).toLowerCase(), html = '', any = false, tri = [];
+        (function walk(list, depth) {
+            list.forEach(function (f) {
+                if (!bkMatch(f, q)) return;
+                any = true;
+                var kids = (bk.kids[f.id] || []).filter(function (c) { return bkMatch(c, q); });
+                var open = q ? kids.length > 0 : !!bk.expanded[f.id], st = bkNodeState(f.id);
+                var icon = f.icon && f.icon.indexOf('bi-') === 0 ? f.icon : ((bk.kids[f.id] || []).length ? 'bi-folder2' : 'bi-file-earmark');
+                if (st === 'part') tri.push(f.id);
+                html += '<div class="bk-node' + (st !== 'off' ? ' bk-sel' : '') + '" role="treeitem" aria-checked="' + (st === 'on' ? 'true' : st === 'part' ? 'mixed' : 'false') + '" data-id="' + esc(f.id) + '" style="padding-left:' + (8 + depth * 20) + 'px;"' +
+                    (kids.length ? ' aria-expanded="' + open + '"' : '') + '>' +
+                    '<span class="bk-caret" data-caret="1">' + (kids.length ? '<i class="bi ' + (open ? 'bi-chevron-down' : 'bi-chevron-right') + '"></i>' : '') + '</span>' +
+                    '<input type="checkbox" class="bk-chk"' + (st === 'on' ? ' checked' : '') + ' aria-label="Select ' + esc(f.name) + '" />' +
+                    '<i class="bi ' + esc(icon) + '"></i><span>' + hl(f.name, q) + '</span></div>';
+                if (open) walk(kids, depth + 1);
+            });
+        })(bkRoots(), 0);
+        if (!any) { $t.html('<div class="bk-state">No features match "' + esc(q) + '".</div>'); return; }
+        $t.html(html);
+        tri.forEach(function (id) { $t.find('.bk-node[data-id="' + id + '"] .bk-chk').prop('indeterminate', true); });
+    }
+
+    function bkExistingSet() {
+        var set = {};
+        rows.forEach(function (p) { set[(String(p.featureId) + '|' + String(p.action)).toLowerCase()] = 1; });
+        return set;
+    }
+    function bkCounts() {
+        var ids = bkSelectedIds(), ex = bkExistingSet(), existing = 0;
+        ids.forEach(function (id) { var code = bk.byId[id].code; bk.picked.forEach(function (a) { if (ex[(code + '|' + a).toLowerCase()]) existing++; }); });
+        var cand = ids.length * bk.picked.length;
+        return { features: ids.length, actions: bk.picked.length, candidates: cand, existing: existing, create: cand - existing };
+    }
+    function bkRenderCards() {
+        $('#bkCards').html(bk.actions.map(function (a) {
+            var on = bk.picked.indexOf(a) >= 0;
+            return '<div class="bk-card' + (on ? ' bk-on' : '') + '" tabindex="0" role="checkbox" aria-checked="' + on + '" data-action="' + esc(a) + '"><i class="bi ' + (ICONS[a] || 'bi-key') + '"></i>' + esc(a) + '</div>';
+        }).join(''));
+    }
+    function bkFooter() {
+        var c = bkCounts();
+        $('#bkFeatPill').text(c.features + ' selected');
+        $('#bkActPill').text(c.actions + ' selected');
+        $('#bkActCount').text(c.actions + ' of ' + bk.actions.length + ' actions selected');
+        $('#bkSave').prop('disabled', bk.submitting || c.create === 0).text(bk.submitting ? 'Creating...' : 'Create ' + c.create + ' Permission' + (c.create === 1 ? '' : 's'));
+        $('#bkCancel').prop('disabled', bk.submitting);
+        var h;
+        if (!c.features || !c.actions) h = 'Select at least one feature and one action.';
+        else h = '<b>' + c.features + '</b> feature' + (c.features === 1 ? '' : 's') + ' selected &bull; <b>' + c.actions + '</b> action' + (c.actions === 1 ? '' : 's') + ' selected &bull; <b>' + c.create + '</b> permission' + (c.create === 1 ? '' : 's') + ' to create' +
+            (c.existing ? ' &bull; <b>' + c.existing + '</b> existing will be skipped' : '') + '<br><small class="text-muted">' + c.candidates + ' feature/action combinations; existing permissions are never duplicated.</small>';
+        $('#bkInfo').html(h);
+    }
+    function bkRefresh() { bkRenderTree(); bkRenderCards(); bkFooter(); }
+
+    function bkLoad() {
+        if (bk.loaded || bk.loading) return;
+        bk.loading = true; bk.loadError = null; bkRenderTree();
+        $.when(get(urls.features), get(urls.actions)).done(function (fr, ar) {
+            bk.features = (fr[0].data || []); bk.actions = (ar[0].data || []);
+            bk.loaded = true; bkBuild();
+        }).fail(function (x) { bk.loadError = errText(x); })
+          .always(function () { bk.loading = false; bkRefresh(); });
+    }
+
+    // checkbox / label toggles selection; caret toggles expansion only
+    $('#bkTree').on('click', '.bk-node', function (e) {
+        var id = $(this).attr('data-id');
+        if ($(e.target).closest('[data-caret]').length) { if (bk.kids[id]) { bk.expanded[id] = !bk.expanded[id]; bkRenderTree(); } return; }
+        if ($(e.target).is('.bk-chk')) return;   // handled by change
+        bkToggle(id, bkNodeState(id) !== 'on'); bkRefresh();
+    });
+    $('#bkTree').on('change', '.bk-chk', function () {
+        var id = $(this).closest('.bk-node').attr('data-id');
+        bkToggle(id, bkNodeState(id) !== 'on'); bkRefresh();
+    });
+    $('#bkTree').on('click', '#bkRetry', function () { bk.loaded = false; bkLoad(); });
+    $('#bkSearch').on('input', bkRenderTree);
+    $('#bkSearchClear').on('click', function () { $('#bkSearch').val('').trigger('input').focus(); });
+    $('#bkExpandAll').on('click', function () { bk.features.forEach(function (f) { if (bk.kids[f.id]) bk.expanded[f.id] = true; }); bkRenderTree(); });
+    $('#bkCollapseAll').on('click', function () { bk.expanded = {}; bkRenderTree(); });
+    $('#bkFeatClear').on('click', function () { bk.sel = {}; bkRefresh(); });
+
+    function bkSortPicked() { bk.picked.sort(function (x, y) { return bk.actions.indexOf(x) - bk.actions.indexOf(y); }); }
+    function bkToggleAction(a) { var i = bk.picked.indexOf(a); if (i < 0) bk.picked.push(a); else bk.picked.splice(i, 1); bkSortPicked(); bkRenderCards(); bkFooter(); }
+    $('#bkCards').on('click', '.bk-card', function () { bkToggleAction($(this).attr('data-action')); });
+    $('#bkCards').on('keydown', '.bk-card', function (e) { if (e.which === 13 || e.which === 32) { e.preventDefault(); bkToggleAction($(this).attr('data-action')); } });
+    $('#bkCommon').on('click', function () { bk.picked = COMMON.filter(function (a) { return bk.actions.indexOf(a) >= 0; }); bkSortPicked(); bkRenderCards(); bkFooter(); });
+    $('#bkAll').on('click', function () { bk.picked = bk.actions.slice(); bkRenderCards(); bkFooter(); });
+    $('#bkClear').on('click', function () { bk.picked = []; bkRenderCards(); bkFooter(); });
+
+    function bkOpen() {
+        bk.sel = {}; bk.picked = []; bk.submitting = false;
+        $('#bkSearch').val(''); $('#bkAlert').hide();
+        $('#bkNameFmt').val('{Feature} - {Action}'); $('#bkStatus').val('true'); $('#bkGenDesc').prop('checked', true);
+        bkRefresh();
+        $('#bkModal').modal('show');
+        bkLoad();
+    }
+    $('#bkModal').on('shown.bs.modal', function () { $('#bkSearch').trigger('focus'); });
+    function bkShowTop(msg) { $('#bkAlert').text(msg).show(); $('#bkModal .modal-body').scrollTop(0); }
+
+    $('#bkSave').on('click', function () {
+        var c = bkCounts();
+        if (bk.submitting) return;
+        if (!c.features) return bkShowTop('Select at least one feature.');
+        if (!c.actions) return bkShowTop('Select at least one action.');
+        $('#bkAlert').hide();
+        var dto = { FeatureIds: bkSelectedIds(), Actions: bk.picked.slice(), IsActive: $('#bkStatus').val() === 'true',
+                    NameFormat: $('#bkNameFmt').val(), GenerateDescription: $('#bkGenDesc').is(':checked') };
+        bk.submitting = true; bkFooter();
+        post(urls.saveMatrix, dto).done(function (r) {
+            var d = r.data || r, created = d.created != null ? d.created : c.create, skipped = d.skippedExisting != null ? d.skippedExisting : c.existing;
+            bk.submitting = false;
+            $('#bkModal').modal('hide');
+            load();
+            notify('success', 'Created', created + ' permission' + (created === 1 ? '' : 's') + ' created' + (skipped ? ', ' + skipped + ' already existed and were skipped.' : ' successfully.'));
+        }).fail(function (x) {
+            bk.submitting = false;
+            var msg = errText(x);
+            if (x.status === 403) msg = 'You do not have permission to create permissions.';
+            else if (x.status === 0) msg = 'Network error. Please check your connection and try again.';
+            bkFooter(); bkShowTop(msg);   // modal stays open; nothing was created
+        });
+    });
+
+    loadLookups(); load();
+})();
+</script>
 }

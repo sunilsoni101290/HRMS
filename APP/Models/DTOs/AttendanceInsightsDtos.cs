@@ -23,6 +23,21 @@ namespace APP.Models.DTOs
         // True if an Approved AttendanceRegularization exists for this
         // employee/date.
         public bool IsRegularized { get; set; }
+
+        // Latest non-cancelled regularization request for the date:
+        // Pending | Returned | Approved | Applied | Rejected (null = none).
+        public string? RegularizationStatus { get; set; }
+        public string? RegularizationRequestId { get; set; }
+        public string? RegularizationRequestNumber { get; set; }
+
+        // Punches as originally recorded, only set once a correction was
+        // applied (FirstIn / LastOut above are then the corrected ones).
+        public TimeSpan? OriginalFirstIn { get; set; }
+        public TimeSpan? OriginalLastOut { get; set; }
+
+        // Past date, inside the HR-configured window, not a holiday / week
+        // off / leave, and no live request already open for it.
+        public bool CanRegularize { get; set; }
     }
 
     // One row per team member for a single date - api/attendanceinsights/team

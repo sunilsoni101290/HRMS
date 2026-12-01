@@ -318,7 +318,13 @@ namespace Application.Services.Attendances
             _db.Attendances.RemoveRange(attendances);
             _db.BiometricAttendanceLogs.RemoveRange(rawRows);
 
-            await _db.SaveChangesAsync();
+            // INTENTIONAL physical delete: this is the simulator's "reset test data" tool. Soft-deleted
+            // simulated rows would collide with the unique raw-log index when a scenario is re-run.
+            // Scoped to simulated rows of this device only (see queries above).
+            using (Infrastructure.SoftDelete.SoftDeleteBypass.Begin())
+            {
+                await _db.SaveChangesAsync();
+            }
 
             _logger.LogInformation(
                 "Simulator cleared test data for device {DeviceCode}: {RawCount} raw log(s), {AttCount} attendance day(s).",

@@ -36,6 +36,7 @@ namespace Application.DTOs.Dashboard
         public List<LeaveRequestItemDto> PendingLeaveRequests { get; set; } = new();
         public List<DayAttendanceDto> WeekAttendance { get; set; } = new();
         public RecentPayslipDto? RecentPayslip { get; set; }
+        public MyLatestPayslipRequestDto? LatestPayslipRequest { get; set; }
         public List<AnnouncementItemDto> Announcements { get; set; } = new();
         public List<EventItemDto> UpcomingEvents { get; set; } = new();
         public List<PersonItemDto> Birthdays { get; set; } = new();
@@ -84,6 +85,29 @@ namespace Application.DTOs.Dashboard
         public decimal NetSalary { get; set; }
         public DateTime PayDate { get; set; }
         public string? Status { get; set; }
+    }
+
+    // Employee Dashboard widget: status of the employee's own most recent
+    // PayslipRequest (the request/approval workflow - see
+    // Domain/Entities/PayslipRequest.cs), completely separate from
+    // RecentPayslipDto above (which reflects the underlying Payroll
+    // record itself, not any request against it). Drives the three
+    // states called for on the dashboard: an in-flight request (View
+    // Request), a Completed one (View + Download), and a rejected one
+    // (View Reason + Request Again).
+    public class MyLatestPayslipRequestDto
+    {
+        public string? Id { get; set; }
+        public string? PayrollId { get; set; }
+        public string? MonthName { get; set; }
+        public int Year { get; set; }
+        public int Status { get; set; }
+        public string? StatusText { get; set; }
+        public DateTime CreatedOn { get; set; }
+
+        // Populated only when Status is RejectedByManager/RejectedByFinance,
+        // so the widget can show "View Reason" without a Details round-trip.
+        public string? RejectReason { get; set; }
     }
 
     public class AnnouncementItemDto

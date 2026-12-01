@@ -1,0 +1,25 @@
+@model Application.DTOs.Payroll.StipendStructureDto
+@{
+    bool canEdit = (bool)(ViewBag.CanEdit ?? false), canAdd = (bool)(ViewBag.CanAdd ?? false),
+         canApprove = (bool)(ViewBag.CanApprove ?? false), canDelete = (bool)(ViewBag.CanDelete ?? false);
+    var s = Model;
+    bool draftLike = s.Status == 1 || s.Status == 4;
+    string ret = (string?)ViewData["ret"] ?? "";
+}
+<div class="dropdown ei-menu ei-rowactions">
+    <button type="button" class="btn btn-default btn-icon ei-dots" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Row actions">&#8942;</button>
+    <ul class="dropdown-menu dropdown-menu-right">
+        <li class="ei-mi"><a asp-action="Details" asp-route-id="@s.Id" class="ei-mi-item"><i class="icon-eye"></i><span class="ei-mi-text">View Details</span></a></li>
+        @if (canEdit && s.Status != 2) { <li class="ei-mi"><a asp-action="Edit" asp-route-id="@s.Id" class="ei-mi-item"><i class="icon-pencil7"></i><span class="ei-mi-text">@(s.IsLocked ? "Edit (new version)" : "Edit")</span></a></li> }
+        @if (canAdd) { <li class="ei-mi"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('DuplicateStructure','@s.Id',{ title:'Duplicate this structure?', text:'A new draft copy with a new code is created.', confirm:'Duplicate' })"><i class="icon-copy3"></i><span class="ei-mi-text">Duplicate</span></a></li> }
+        @if (canEdit && draftLike) { <li class="ei-mi"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('SubmitForApproval','@s.Id',{ title:'Submit for approval?', text:'It is locked until approved or rejected.', confirm:'Submit', ret:'@ret' })"><i class="icon-paperplane"></i><span class="ei-mi-text">Submit for Approval</span></a></li> }
+        @if (canApprove && s.Status == 2)
+        {
+            <li class="ei-mi"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('ApproveStructure','@s.Id',{ title:'Approve this structure?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Approve', ret:'@ret' })"><i class="icon-checkmark3"></i><span class="ei-mi-text">Approve</span></a></li>
+            <li class="ei-mi ei-mi-danger"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('RejectStructure','@s.Id',{ title:'Reject this structure?', text:'Remarks are required:', remarks:true, confirm:'Reject', ret:'@ret' })"><i class="icon-cross2"></i><span class="ei-mi-text">Reject</span></a></li>
+        }
+        @if (canApprove && s.Status == 5) { <li class="ei-mi"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('ActivateStructure','@s.Id',{ title:'Activate this structure?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Activate', ret:'@ret' })"><i class="icon-play3"></i><span class="ei-mi-text">Activate</span></a></li> }
+        @if (canDelete && s.Status == 3) { <li class="divider"></li><li class="ei-mi ei-mi-danger"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('DeactivateStructure','@s.Id',{ title:'Deactivate this structure?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Deactivate', ret:'@ret' })"><i class="icon-blocked"></i><span class="ei-mi-text">Deactivate</span></a></li> }
+        @if (canDelete && draftLike) { <li class="divider"></li><li class="ei-mi ei-mi-danger"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('DeleteDraft','@s.Id',{ title:'Delete this draft?', text:'The draft is removed from the list.', confirm:'Delete' })"><i class="icon-trash"></i><span class="ei-mi-text">Delete Draft</span></a></li> }
+    </ul>
+</div>

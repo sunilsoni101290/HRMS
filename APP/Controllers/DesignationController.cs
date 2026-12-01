@@ -56,6 +56,9 @@ namespace APP.Controllers
         [HttpPost]
         public async Task<IActionResult> Create(DesignationDto dto)
         {
+            ModelState.Remove(nameof(DesignationDto.TenantId));
+            ModelState.Remove(nameof(DesignationDto.CreatedBy));
+
             if (dto == null)
             {
                 await LoadDropdowns();
@@ -92,6 +95,17 @@ namespace APP.Controllers
         [HttpPost]
         public async Task<IActionResult> Edit(string id, DesignationDto dto)
         {
+            // TenantId / CreatedBy are server-owned values (set below from the
+            // session), not form inputs. The API's GetById does not return
+            // CreatedBy, so the hidden field posted back empty and tripped
+            // [Required] - the form silently re-rendered and the update never
+            // reached the API. Drop them from validation.
+            ModelState.Remove(nameof(DesignationDto.TenantId));
+            ModelState.Remove(nameof(DesignationDto.CreatedBy));
+
+            if (string.IsNullOrEmpty(dto.Id))
+                dto.Id = id;
+
             if (!ModelState.IsValid)
             {
                 await LoadDropdowns(dto.ParentDesignationId, dto.CompanyId);
@@ -103,8 +117,17 @@ namespace APP.Controllers
             dto.ModifiedBy = _userId;
             dto.ModifiedOn = DateTime.UtcNow;
 
-            await _apiService
-                .PutAsync<dynamic>($"designation/{id}", dto);
+            try
+            {
+                await _apiService
+                    .PutAsync<dynamic>($"designation/{id}", dto);
+            }
+            catch (Exception ex)
+            {
+                ModelState.AddModelError(string.Empty, "Unable to update designation: " + ex.Message);
+                await LoadDropdowns(dto.ParentDesignationId, dto.CompanyId);
+                return View("Create", dto);
+            }
 
             TempData["Success"] = "Record updated successfully.";
 

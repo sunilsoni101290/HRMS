@@ -1,0 +1,160 @@
+@using APP.Models.DTOs
+@model CtcPolicyDetailVm
+@{
+    var p = Model.Policy;
+    ViewData["Title"] = "CTC Salary Policy Detail";
+    var inr = new System.Globalization.CultureInfo("en-IN");
+    string M(decimal v) => "₹ " + v.ToString("#,##0.00", inr);
+    string Pc(decimal v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " %";
+    string D(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "--";
+    string DT(DateTime? d) => d.HasValue ? d.Value.ToLocalTime().ToString("dd-MMM-yyyy hh:mm tt") : "--";
+    string Rule(int method, decimal? pct, decimal? amt, bool basic)
+    {
+        bool fixedAmt = method == 3;
+        if (fixedAmt) return amt.HasValue ? M(amt.Value) + " / month" : "Not set";
+        return pct.HasValue ? Pc(pct.Value) : "Not set";
+    }
+    bool canEdit = (bool)(ViewBag.CanEdit ?? false), canAdd = (bool)(ViewBag.CanAdd ?? false),
+         canApprove = (bool)(ViewBag.CanApprove ?? false), canDeact = (bool)(ViewBag.CanDeactivate ?? false);
+    var header = new CtcPolicyHeaderVm { Title = "CTC Salary Policy Detail", Icon = "bi bi-file-earmark-ruled", CrumbLast = "Policy Detail" };
+
+    // timeline: the recorded events; rows created before the audit table existed fall back to their own recorded columns
+    var events = Model.Events.ToList();
+    if (events.Count == 0)
+    {
+        events.Add(new CtcPolicyEventVm { Action = "Created", Version = p.Version, By = p.CreatedByName, On = p.CreatedOn });
+        if (p.SubmittedOn.HasValue) events.Add(new CtcPolicyEventVm { Action = "Submitted", By = p.SubmittedByName, On = p.SubmittedOn.Value });
+        if (p.ApprovedOn.HasValue) events.Add(new CtcPolicyEventVm { Action = "Approved", By = p.ApprovedByName, On = p.ApprovedOn.Value, Remarks = p.ApprovalRemarks });
+    }
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+
+<div class="cp-page">
+    <form id="cpToken" method="post" data-base="@Url.Content("~/CtcSalary/")" style="display:none">@Html.AntiForgeryToken()</form>
+
+    <div class="cp-head">
+        <partial name="_PolicyHeader" model="header" />
+        <div class="cp-head-actions">
+            <a class="cp-btn" asp-action="Policies"><i class="bi bi-arrow-left"></i> Back to Policies</a>
+            @if (canEdit && !p.IsPending) { <a class="cp-btn primary" asp-action="EditPolicy" asp-route-id="@p.Id"><i class="bi bi-pencil"></i> Edit</a> }
+            @if (canAdd) { <button type="button" class="cp-btn" onclick="CtcPolicy.act('DuplicatePolicy','@p.Id',{ title:'Duplicate this policy?', text:'A new Draft copy is created.', confirm:'Duplicate' })"><i class="bi bi-copy"></i> Duplicate</button> }
+            @if (canEdit && (p.PolicyStatus == 1 || p.PolicyStatus == 5)) { <button type="button" class="cp-btn" onclick="CtcPolicy.act('SubmitForApproval','@p.Id',{ title:'Submit for approval?', text:'The policy is locked until it is approved or rejected.', confirm:'Submit', ret:'details' })"><i class="bi bi-send"></i> Submit for Approval</button> }
+            @if (canApprove && p.IsPending)
+            {
+                <button type="button" class="cp-btn primary" onclick="CtcPolicy.act('ApprovePolicy','@p.Id',{ title:'Approve and activate?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Approve', ret:'details' })"><i class="bi bi-check2-circle"></i> Approve</button>
+                <button type="button" class="cp-btn danger" onclick="CtcPolicy.act('RejectPolicy','@p.Id',{ title:'Reject this policy?', text:'Remarks are required:', remarks:true, confirm:'Reject', ret:'details' })"><i class="bi bi-x-circle"></i> Reject</button>
+            }
+            @if (canDeact && p.IsApproved) { <button type="button" class="cp-btn danger" onclick="CtcPolicy.act('DeactivatePolicy','@p.Id',{ title:'Deactivate this policy?', text:'Existing salary structures keep their saved values.', remarks:true, optional:true, confirm:'Deactivate', ret:'details' })"><i class="bi bi-power"></i> Deactivate</button> }
+        </div>
+    </div>
+
+    @* ---- Policy summary ---- *@
+    <div class="cp-card"><div class="cp-card-b">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+            <h4 style="margin:0;color:#12306b;font-weight:600">@p.Name</h4>
+            <partial name="_PolicyStatusBadge" model="p.StatusText" />
+            <span class="cp-chip">@p.PolicyCode</span>
+        </div>
+        @if (!string.IsNullOrEmpty(p.Description)) { <p class="text-muted" style="margin:6px 0 0">@p.Description</p> }
+        <div class="cp-summary">
+            <div><small>Effective From</small><b>@D(p.EffectiveFrom)</b></div>
+            <div><small>Effective To</small><b>@D(p.EffectiveTo)</b></div>
+            <div><small>Version</small><b>@p.VersionText</b></div>
+            <div><small>Approved By</small><b>@(p.ApprovedByName ?? "--")</b></div>
+            <div><small>Approved On</small><b>@D(p.ApprovedOn)</b></div>
+            <div><small>Policy Type</small><b>CTC Based (Annual Input)</b></div>
+        </div>
+    </div></div>
+
+    @* ---- Rule cards ---- *@
+    <div class="cp-cards">
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-calculator"></i> Basic Rule</h5></div><div class="cp-card-b">
+            <table class="cp-kv"><tr><td>Method</td><td>@p.BasicMethodText</td></tr><tr><td>@(p.BasicMethod == 3 ? "Amount" : "Percentage")</td><td>@Rule(p.BasicMethod, p.BasicPercent, p.BasicFixedMonthly, true)</td></tr></table></div></div>
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-house"></i> HRA Rule</h5></div><div class="cp-card-b">
+            <table class="cp-kv"><tr><td>Method</td><td>@p.HraMethodText</td></tr><tr><td>@(p.HraMethod == 3 ? "Amount" : "Percentage")</td><td>@Rule(p.HraMethod, p.HraPercent, p.HraFixedMonthly, false)</td></tr></table></div></div>
+        <div class="cp-card" style="flex-basis:300px"><div class="cp-card-h"><h5><i class="bi bi-layers"></i> Allowances <small>(Fixed / Month)</small></h5></div><div class="cp-card-b">
+            <table class="cp-kv"><tr><td>Transport</td><td>@M(p.TransportMonthly)</td></tr><tr><td>Medical</td><td>@M(p.MedicalMonthly)</td></tr><tr><td>Special</td><td>@M(p.SpecialMonthly)</td></tr><tr><td>Other</td><td>Balancing (Auto)</td></tr></table></div></div>
+    </div>
+
+    <div class="cp-two">
+        <div class="l">
+            @* ---- Statutory cards ---- *@
+            <div class="cp-cards">
+                <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-people"></i> PF <small>(Provident Fund)</small></h5></div><div class="cp-card-b">
+                    <table class="cp-kv">
+                        <tr><td>Applicable</td><td>@(p.PfEnabled ? "Yes" : "No")</td></tr>
+                        <tr><td>Employee PF</td><td>@Pc(p.EmployeePfRate) <small class="text-muted">@(p.PfBasicCeiling > 0 ? "(Max " + M(p.EmployeePfMax) + ")" : "of Basic")</small></td></tr>
+                        <tr><td>Employer PF</td><td>@Pc(p.EmployerPfRate) <small class="text-muted">@(p.PfBasicCeiling > 0 ? "(Max " + M(p.EmployerPfMax) + ")" : "of Basic")</small></td></tr></table></div></div>
+                <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-shield-check"></i> ESI <small>(Employees' State Insurance)</small></h5></div><div class="cp-card-b">
+                    <table class="cp-kv">
+                        <tr><td>Applicable</td><td>@(p.EsiEnabled ? "Yes" : "No")</td></tr>
+                        <tr><td>Employee ESI</td><td>@Pc(p.EmployeeEsiRate)</td></tr>
+                        <tr><td>Employer ESI</td><td>@Pc(p.EmployerEsiRate)</td></tr>
+                        <tr><td>ESI Basic Limit</td><td>@M(p.EsiGrossLimit) / month</td></tr></table></div></div>
+            </div>
+            <div class="cp-cards">
+                <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-gift"></i> Gratuity</h5></div><div class="cp-card-b">
+                    <table class="cp-kv"><tr><td>Method</td><td>% of Basic</td></tr><tr><td>Percentage</td><td>@Pc(p.GratuityRate)</td></tr></table></div></div>
+                <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-receipt"></i> Professional Tax</h5></div><div class="cp-card-b">
+                    <table class="cp-kv"><tr><td>Amount</td><td>Location based</td></tr>
+                        <tr><td>Applicability</td><td>@(Model.PtRules.Count == 0 ? "No state rules configured" : Model.PtRules.Select(r => r.StateId).Distinct().Count() + " state rule(s)")</td></tr></table>
+                    <a asp-action="PtRules" class="cp-pt-link">View PT rules</a></div></div>
+                <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-percent"></i> TDS</h5></div><div class="cp-card-b">
+                    <table class="cp-kv"><tr><td>Method</td><td>@(p.TdsMethod == "Manual" ? "Manual entry per structure" : "As per Tax Rules")</td></tr></table></div></div>
+            </div>
+        </div>
+        <div class="r">
+            <partial name="_PolicyApproval" model="p" />
+        </div>
+    </div>
+
+    @* ---- CTC calculation preview (server engine) ---- *@
+    <div class="cp-two">
+        <div class="l">
+            <div class="cp-card" id="cpCalc">
+                <div class="cp-card-h"><h5><i class="bi bi-bar-chart-line"></i> CTC Calculation Preview</h5>
+                    <div style="display:flex;align-items:center;gap:8px"><small>Illustrative breakup for Annual CTC (&#8377;)</small>
+                        <input id="cpCtc" type="number" step="any" min="0" class="form-control" style="width:150px;height:30px" value="1200000" /></div></div>
+                <div class="cp-card-b"><partial name="_PolicyCalcTables" model="false" /></div>
+            </div>
+        </div>
+        <div class="r">
+            <div class="cp-card">
+                <div class="cp-card-h"><h5><i class="bi bi-layers"></i> Policy Version Information</h5></div>
+                <div class="cp-card-b">
+                    <table class="cp-kv">
+                        <tr><td>Current Version</td><td>@p.VersionText</td></tr>
+                        <tr><td>Created By</td><td>@(p.CreatedByName ?? "--")</td></tr>
+                        <tr><td>Created On</td><td>@DT(p.CreatedOn)</td></tr>
+                        <tr><td>Last Updated By</td><td>@(p.ModifiedByName ?? p.CreatedByName ?? "--")</td></tr>
+                        <tr><td>Last Updated On</td><td>@DT(p.ModifiedOn ?? p.CreatedOn)</td></tr>
+                        <tr><td>Status</td><td><partial name="_PolicyStatusBadge" model="p.StatusText" /></td></tr>
+                        <tr><td>Used by structures</td><td>@(Model.InUse ? "Yes" : "No")</td></tr>
+                    </table>
+                    @if (Model.Versions.Count > 1)
+                    {
+                        <hr style="margin:10px 0" />
+                        <div class="text-muted" style="font-size:12px;margin-bottom:4px">All versions of @p.PolicyCode</div>
+                        <table class="cp-kv">
+                            @foreach (var v in Model.Versions)
+                            {
+                                <tr><td><a asp-action="PolicyDetails" asp-route-id="@v.Id">@v.VersionText</a>@(v.Id == p.Id ? " (this)" : "")</td><td>@v.StatusText &middot; @D(v.EffectiveFrom)</td></tr>
+                            }
+                        </table>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <partial name="_PolicyTimeline" model="events" />
+
+    <script type="application/json" id="cpPolicyJson">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(p))</script>
+</div>
+
+@section Scripts {
+    <script src="~/js/ctc-policy.js" asp-append-version="true"></script>
+    <script>
+        CtcPolicy.initDetails({ policy: '#cpPolicyJson', previewUrl: '@Url.Action("PreviewCalculation", "CtcSalary")' });
+    </script>
+}

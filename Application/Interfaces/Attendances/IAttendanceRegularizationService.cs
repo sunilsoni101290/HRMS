@@ -44,6 +44,39 @@ namespace Application.Interfaces.Attendances
         Task<List<AttendanceRegularizationDto>> GetFilteredAsync(AttendanceRegularizationFilterRequestDto request);
         #endregion
 
+        #region Reports
+
+        // employee | department | pending | approved | rejected | history |
+        // manager | monthly - see RegularizationReportRequestDto.
+        Task<RegularizationReportDto> GetReportAsync(RegularizationReportRequestDto request);
+
+        #endregion
+
+        #region Punch Logs
+
+        // The punches recorded on the request's attendance day (biometric,
+        // manual and previously regularized), oldest first.
+        Task<List<RegularizationPunchLogDto>> GetPunchLogsAsync(string requestId);
+
+        #endregion
+
+        #region Access Control
+
+        // Server-side visibility rules (the UI hiding a button is never the
+        // security boundary): who the caller is (their linked employee) and
+        // whether they are admin/HR (may see everything).
+        Task<(string? EmployeeId, bool IsPrivileged)> GetCallerScopeAsync(string? userId);
+
+        // True for admin/HR, the request's own employee, their Reporting
+        // Manager / Department Head, or anyone who already acted on it.
+        Task<bool> CanViewRequestAsync(string? userId, string requestId);
+
+        // True for admin/HR, the employee themself, or their Reporting
+        // Manager / Department Head.
+        Task<bool> CanViewEmployeeAsync(string? userId, string employeeId);
+
+        #endregion
+
         #region Approval History
         Task<List<AttendanceRegularizationApprovalHistoryDetailDto>> GetApprovalHistoryAsync(string attendanceRegularizationId);
         Task<List<AttendanceRegularizationApprovalHistoryDetailDto>> GetAllApprovalHistoryAsync();

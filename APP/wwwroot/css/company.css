@@ -1,0 +1,78 @@
+/* Company module-specific styles. Generic Index styles (cards, stats, table, badges, row actions, header)
+   live in enterprise-index.css - do not duplicate them here. */
+:root{--cmp-navy:#0f2747;--cmp-blue:#1d5fd1;--cmp-border:#e3e8ef;--cmp-muted:#6b7a90;--cmp-bg:#f5f7fb}
+.cmp-page{background:var(--cmp-bg);padding:4px 0}
+.cmp-card{background:#fff;border:1px solid var(--cmp-border);border-radius:10px;box-shadow:0 1px 3px rgba(15,39,71,.05)}
+.cmp-card-body{padding:16px 18px}
+.cmp-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:16px}
+.cmp-head h4{margin:0;font-weight:700;color:var(--cmp-navy)}
+.cmp-head p{margin:0;color:var(--cmp-muted);font-size:13px}
+.cmp-logo{width:40px;height:40px;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--cmp-border)}
+.cmp-logo-ph{width:40px;height:40px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:#e8f0fe;color:var(--cmp-blue);font-weight:700}
+.cmp-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
+.cmp-badge.on{background:#e3f6ea;color:#17803f}.cmp-badge.off{background:#fdeaea;color:#b83232}
+.cmp-code{display:inline-block;padding:2px 8px;border-radius:6px;background:#eaf1ff;color:var(--cmp-blue);font-weight:600;font-size:12px}
+.cmp-table{width:100%;border-collapse:collapse}
+.cmp-table th{font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--cmp-muted);background:#f8fafc;padding:10px 12px;border-bottom:1px solid var(--cmp-border);white-space:nowrap}
+.cmp-table td{padding:10px 12px;border-bottom:1px solid #eef1f6;vertical-align:middle;font-size:13.5px}
+.cmp-empty{text-align:center;color:var(--cmp-muted);padding:36px 0}
+/* wizard */
+.cmp-steps{display:flex;gap:8px;margin-bottom:18px;overflow-x:auto}
+.cmp-step{flex:1;min-width:130px;display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid var(--cmp-border);cursor:pointer;color:var(--cmp-muted);font-size:13px}
+.cmp-step .n{width:26px;height:26px;border-radius:50%;background:#e8edf5;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.cmp-step.active{border-color:var(--cmp-blue);color:var(--cmp-navy);font-weight:600}
+.cmp-step.active .n{background:var(--cmp-blue);color:#fff}
+.cmp-step.done .n{background:#1a8a4a;color:#fff}
+.cmp-step.error .n{background:#c43c3c;color:#fff}
+.cmp-pane{display:none}.cmp-pane.active{display:block}
+.cmp-pane h5{color:var(--cmp-navy);font-weight:700;margin-bottom:14px}
+.cmp-req::after{content:" *";color:#c43c3c}
+.cmp-logo-box{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.cmp-logo-prev{width:110px;height:110px;border:2px dashed #c6d0e0;border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#fafcff;color:var(--cmp-muted);font-size:12px;text-align:center}
+.cmp-logo-prev img{max-width:100%;max-height:100%}
+.cmp-wiz-foot{display:flex;justify-content:space-between;gap:8px;margin-top:20px;padding-top:14px;border-top:1px solid var(--cmp-border)}
+.cmp-review dt{font-size:12px;color:var(--cmp-muted);font-weight:500}
+.cmp-review dd{margin-bottom:10px;font-weight:600;color:var(--cmp-navy);word-break:break-word}
+/* details */
+.cmp-hero{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:18px}
+.cmp-hero .cmp-logo{width:76px;height:76px}
+.cmp-hero h4{margin:0 0 4px;font-weight:700;color:var(--cmp-navy)}
+.cmp-meta{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--cmp-muted);font-size:13px}
+.cmp-tabs .nav-link{color:var(--cmp-muted);font-weight:600}
+.cmp-tabs .nav-link.active{color:var(--cmp-blue)}
+.cmp-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px 24px}
+.cmp-kv .k{font-size:12px;color:var(--cmp-muted)}.cmp-kv .v{font-weight:600;color:var(--cmp-navy);word-break:break-word}
+@media print{.cmp-noprint,.nav,.sidebar,header,footer,.cmp-tabs{display:none!important}.tab-pane{display:block!important;opacity:1!important}.cmp-card{box-shadow:none}}
+
+/* ---- Bootstrap 3 (Limitless) compatibility: layout uses BS3, so small helpers are scoped here ---- */
+.cmp-flex{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cmp-page .cmp-right{display:flex;justify-content:flex-end}
+.cmp-page .mb-2{margin-bottom:8px}.cmp-page .mb-3{margin-bottom:16px}.cmp-page .mt-1{margin-top:4px}
+.cmp-page .mt-2{margin-top:8px}.cmp-page .mt-3{margin-top:16px}.cmp-page .mb-0{margin-bottom:0}
+.cmp-page .text-decoration-none{text-decoration:none}.cmp-page .fw-semibold{font-weight:600}
+.cmp-page .form-control.is-invalid{border-color:#c43c3c}
+.cmp-page .cmp-f{margin-bottom:14px}
+.cmp-page .control-label{font-weight:600;color:#2d3b52}
+.cmp-page form.m-0,.cmp-page .m-0{margin:0}
+.cmp-menu .dropdown-menu{min-width:170px}
+.cmp-menu .dropdown-menu>li>a,.cmp-menu .dropdown-menu>li>form>button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 16px;color:#333;white-space:nowrap;cursor:pointer}
+.cmp-menu .dropdown-menu>li>a:hover,.cmp-menu .dropdown-menu>li>form>button:hover{background:#f1f5fb}
+.cmp-menu .dropdown-menu>li>form>button.text-danger{color:#c43c3c}
+.cmp-tabs{margin:0;padding:6px 12px 0;border-bottom:1px solid var(--cmp-border)}
+.cmp-tabs>li>a{color:var(--cmp-muted);font-weight:600}
+.cmp-tabs>li.active>a,.cmp-tabs>li.active>a:hover{color:var(--cmp-blue)}
+.cmp-page .tab-content{padding:18px}
+.cmp-step{align-items:center}
+.cmp-filters .btn-block{margin-top:0}
+.cmp-page .cmp-card-body{overflow:visible}
+
+/* ---- fixes from first review (selects, labels, pager) ---- */
+.cmp-page label,.cmp-page .control-label{display:block;margin-bottom:4px}
+.cmp-page select.form-control{display:block;width:100%;height:40px;padding:8px 12px;-webkit-appearance:menulist;appearance:auto;background-color:#fff}
+.cmp-page .cmp-filters select.form-control,.cmp-page .cmp-filters input.form-control{height:40px}
+.cmp-page #pgSize{width:80px}
+.cmp-pager .cmp-flex{flex-wrap:nowrap}
+#pgNav{display:flex;align-items:center;white-space:nowrap}
+.cmp-filters .btn-block{height:40px}
+.cmp-filters{align-items:end}
+.cmp-page .cmp-f .form-control{width:100%}

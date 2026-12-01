@@ -53,31 +53,45 @@ namespace EsslIntegration.Tests.Integration
 
         private static (EsslAttendanceSyncService Service, Mock<IEsslAttendanceDataSource> DataSourceMock) BuildService(
             Infrastructure.ApplicationDbContext db,
-            List<EsslDeviceLogRaw> rowsToReturn,
-            List<string>? tablesToDiscover = null)
+            List<EsslDeviceLogRaw> rowsToReturn)
         {
             var dataSourceMock = new Mock<IEsslAttendanceDataSource>();
             dataSourceMock
                 .Setup(x => x.IsEnabledAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
-            dataSourceMock
-                .Setup(x => x.DiscoverDeviceLogTablesAsync(
-                    It.IsAny<string>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(tablesToDiscover ?? new List<string> { "DeviceLogs" });
-            dataSourceMock
-                .Setup(x => x.GetDeviceLogsAsync(
-                    It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<DateTime>(), It.IsAny<DateTime>(),
-                    It.IsAny<EsslDeviceLogCursor?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((string _, IReadOnlyList<string> _, DateTime _, DateTime _, EsslDeviceLogCursor? cursor, int _, CancellationToken _) =>
-                    // Mimic the real data source's keyset pagination well
-                    // enough for the SyncAsync while-loop to terminate:
-                    // once a cursor has been handed back (meaning the
-                    // service has already consumed every row once), the
-                    // second call in the same run returns nothing further.
-                    cursor == null ? rowsToReturn : new List<EsslDeviceLogRaw>());
 
+            // dbo.AttenInfo is the ONLY punch source: the mock behaves like the real
+            // data source (srno watermark + optional LogDateTime window + batch size).
+            var attenInfoMock = new Mock<IAttenInfoDataSource>();
+            attenInfoMock
+                .Setup(x => x.GetPunchesAsync(
+                    It.IsAny<string>(), It.IsAny<int>(), It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                    It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((string _, int afterSrno, DateTime? from, DateTime? to, int batchSize, CancellationToken _) =>
+                    rowsToReturn
+                        .Where(r => r.DeviceLogId > afterSrno
+                                    && (from == null || r.LogDate >= from)
+                                    && (to == null || r.LogDate < to))
+                        .OrderBy(r => r.DeviceLogId)
+                        .Take(batchSize)
+                        .ToList());
+
+            // ROOT-CAUSE FIX: EsslAttendanceSyncService.SyncAsync calls
+            // IAttendanceProcessorService.ProcessAttendanceWithResultAsync
+            // (not the plain bool ProcessAttendanceAsync()) - this mock was
+            // stale against an older interface shape and, being a loose
+            // (non-Strict) Moq mock, silently returned a null Task for the
+            // unconfigured method instead of failing the build/test. Left
+            // uncorrected, `await` on that null Task throws a
+            // NullReferenceException that SyncAsync's own try/catch around
+            // the processing call swallows into an ErrorLog entry - so the
+            // assertions below still passed, but for the wrong reason, and
+            // "attendance processing after import" was silently never
+            // exercised by this whole test class.
             var processorMock = new Mock<IAttendanceProcessorService>();
-            processorMock.Setup(x => x.ProcessAttendanceAsync()).ReturnsAsync(true);
+            processorMock
+                .Setup(x => x.ProcessAttendanceWithResultAsync(It.IsAny<int>()))
+                .ReturnsAsync(new AttendanceProcessingResultDto { Success = true });
 
             var errorLogMock = new Mock<IErrorLogService>();
             errorLogMock
@@ -86,13 +100,31 @@ namespace EsslIntegration.Tests.Integration
                     It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>()))
                 .Returns(Task.CompletedTask);
 
+            // ROOT-CAUSE FIX: EsslAttendanceSyncService's constructor now
+            // also takes IEsslBulkAttendanceLogWriter (the SQL-Server-only
+            // bulk-staging fast path added after this test file was first
+            // written) - this test project targets EF Core InMemory, which
+            // that path cannot run against anyway, so the mock is set up to
+            // THROW, exercising exactly the same "bulk staging unavailable -
+            // fall back to the existing EF AddRange/SaveChangesAsync path"
+            // branch production already falls back to when
+            // EsslBulkStaging.sql's objects aren't deployed yet to an
+            // environment.
+            var bulkWriterMock = new Mock<IEsslBulkAttendanceLogWriter>();
+            bulkWriterMock
+                .Setup(x => x.StageAndMergeAsync(
+                    It.IsAny<string>(), It.IsAny<string>(), It.IsAny<IReadOnlyList<EsslBulkStageRow>>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("Bulk staging SQL objects not available in this test environment (EF InMemory) - by design, forces the EF fallback path."));
+
             var service = new EsslAttendanceSyncService(
                 db,
                 dataSourceMock.Object,
+                attenInfoMock.Object,
                 processorMock.Object,
                 errorLogMock.Object,
                 BuildConfig(),
                 BuildDataProtectionProvider(),
+                bulkWriterMock.Object,
                 NullLogger<EsslAttendanceSyncService>.Instance);
 
             return (service, dataSourceMock);
@@ -144,11 +176,11 @@ namespace EsslIntegration.Tests.Integration
             var firstRun = await service.SyncAsync(new EsslSyncRequestDto(), EsslTestFixture.TenantId, "Test");
             firstRun.RecordsImported.Should().Be(2);
 
-            // Same underlying eTimeTrackLite rows "seen" again (e.g. the
-            // automatic incremental window's overlap re-scanned them, or a
-            // manual historical re-run covers the same dates) - requirement
-            // #6: "Run 2 -> 0 duplicate punches" imported again.
-            var secondRun = await service.SyncAsync(new EsslSyncRequestDto(), EsslTestFixture.TenantId, "Test");
+            // The same AttenInfo rows read again (a manual/historical re-run over the
+            // same dates) - "Run 2 -> 0 duplicate punches" imported again.
+            var secondRun = await service.SyncAsync(
+                new EsslSyncRequestDto { FromDate = now.Date.AddDays(-1), ToDate = now.Date },
+                EsslTestFixture.TenantId, "Test");
 
             secondRun.RecordsImported.Should().Be(0);
             secondRun.RecordsSkipped.Should().Be(2);
@@ -156,6 +188,52 @@ namespace EsslIntegration.Tests.Integration
 
             var savedRows = await fixture.Context.BiometricAttendanceLogs.ToListAsync();
             savedRows.Should().HaveCount(2, "the second run must not create duplicate rows");
+
+            // An automatic incremental run now resumes after the srno watermark: nothing new to read.
+            var thirdRun = await service.SyncAsync(new EsslSyncRequestDto(), EsslTestFixture.TenantId, "Test");
+            thirdRun.RecordsFound.Should().Be(0);
+        }
+
+        [Fact]
+        public async Task Sync_SameEmployeeSamePunchTime_InTwoSrnoRows_ImportsOnlyOnce()
+        {
+            // AttenInfo can hold two srno rows for one physical punch (same EmployeeCode + LogDateTime).
+            using var fixture = await EsslTestFixture.CreateAsync();
+
+            var t = DateTime.Now.AddMinutes(-15);
+            var rows = new List<EsslDeviceLogRaw>
+            {
+                Row(301, EsslTestFixture.MappedBiometricCode, "in", t),
+                Row(302, EsslTestFixture.MappedBiometricCode, "in", t)
+            };
+
+            var (service, _) = BuildService(fixture.Context, rows);
+
+            var result = await service.SyncAsync(new EsslSyncRequestDto(), EsslTestFixture.TenantId, "Test");
+
+            result.RecordsFound.Should().Be(2);
+            result.RecordsImported.Should().Be(1);
+            result.DuplicateCount.Should().Be(1);
+            (await fixture.Context.BiometricAttendanceLogs.CountAsync()).Should().Be(1);
+        }
+
+        [Fact]
+        public async Task Sync_MoreThanOneBatch_ImportsEveryRow()
+        {
+            using var fixture = await EsslTestFixture.CreateAsync();
+
+            var start = DateTime.Now.AddHours(-10);
+            var rows = Enumerable.Range(1, 1200)
+                .Select(i => Row(1000 + i, EsslTestFixture.MappedBiometricCode, i % 2 == 0 ? "out" : "in", start.AddSeconds(i * 20)))
+                .ToList();
+
+            var (service, _) = BuildService(fixture.Context, rows);
+
+            var result = await service.SyncAsync(new EsslSyncRequestDto(), EsslTestFixture.TenantId, "Test");
+
+            result.RecordsFound.Should().Be(1200);
+            result.RecordsImported.Should().Be(1200);
+            (await fixture.Context.BiometricAttendanceLogs.CountAsync()).Should().Be(1200);
         }
 
         [Fact]
@@ -170,14 +248,15 @@ namespace EsslIntegration.Tests.Integration
 
             var processorMock = new Mock<IAttendanceProcessorService>();
             var errorLogMock = new Mock<IErrorLogService>();
+            var bulkWriterMock = new Mock<IEsslBulkAttendanceLogWriter>();
 
             var config = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["EsslDatabase:Enabled"] = "false" })
                 .Build();
 
             var service = new EsslAttendanceSyncService(
-                fixture.Context, dataSourceMock.Object, processorMock.Object, errorLogMock.Object,
-                config, BuildDataProtectionProvider(), NullLogger<EsslAttendanceSyncService>.Instance);
+                fixture.Context, dataSourceMock.Object, new Mock<IAttenInfoDataSource>().Object, processorMock.Object, errorLogMock.Object,
+                config, BuildDataProtectionProvider(), bulkWriterMock.Object, NullLogger<EsslAttendanceSyncService>.Instance);
 
             var result = await service.SyncAsync(new EsslSyncRequestDto(), EsslTestFixture.TenantId, "Test");
 
@@ -186,89 +265,30 @@ namespace EsslIntegration.Tests.Integration
         }
 
         // ==================================================================
-        // MONTHLY DEVICELOGS TABLE DISCOVERY / TABLE-QUALIFIED IDEMPOTENCY
+        // ATTENINFO SOURCE / SOURCE-QUALIFIED IDEMPOTENCY
         // ==================================================================
 
         [Fact]
-        public async Task Sync_WhenNoDeviceLogTablesDiscovered_SucceedsWithZeroRecords()
+        public async Task Sync_WhenAttenInfoIsEmpty_SucceedsWithZeroRecords()
         {
-            // "Missing monthly table" scenario - e.g. a historical import for
-            // a month that was never partitioned, or the database is
-            // temporarily unreachable for metadata queries. Must not be
-            // treated as a hard failure.
             using var fixture = await EsslTestFixture.CreateAsync();
 
-            var (service, _) = BuildService(fixture.Context, new List<EsslDeviceLogRaw>(), tablesToDiscover: new List<string>());
+            var (service, _) = BuildService(fixture.Context, new List<EsslDeviceLogRaw>());
 
             var result = await service.SyncAsync(new EsslSyncRequestDto(), EsslTestFixture.TenantId, "Test");
 
             result.Success.Should().BeTrue();
             result.RecordsFound.Should().Be(0);
-            result.TablesScanned.Should().BeEmpty();
+            result.TablesScanned.Should().BeEquivalentTo(new[] { "AttenInfo" });
             (await fixture.Context.BiometricAttendanceLogs.CountAsync()).Should().Be(0);
         }
 
         [Fact]
-        public async Task Sync_ReportsDiscoveredTables_OnTheResult()
+        public void BuildDeviceTransactionId_UsesSourceNameAndSrno()
         {
-            using var fixture = await EsslTestFixture.CreateAsync();
+            var raw = new EsslDeviceLogRaw { DeviceLogId = 1427, SourceTable = "AttenInfo" };
 
-            var now = DateTime.Now;
-            var rows = new List<EsslDeviceLogRaw>
-            {
-                new()
-                {
-                    DeviceLogId = 91,
-                    DeviceId = 19,
-                    UserId = EsslTestFixture.MappedBiometricCode,
-                    LogDate = now.AddMinutes(-30),
-                    Direction = "in",
-                    SourceTable = "DeviceLogs_8_2026"
-                }
-            };
-
-            var (service, _) = BuildService(fixture.Context, rows, tablesToDiscover: new List<string> { "DeviceLogs", "DeviceLogs_8_2026" });
-
-            var result = await service.SyncAsync(new EsslSyncRequestDto(), EsslTestFixture.TenantId, "Test");
-
-            result.Success.Should().BeTrue();
-            result.TablesScanned.Should().BeEquivalentTo(new[] { "DeviceLogs", "DeviceLogs_8_2026" });
-        }
-
-        [Fact]
-        public void BuildDeviceTransactionId_ForBaseDeviceLogsTable_UsesLegacyUnqualifiedFormat()
-        {
-            // Backward compatibility: rows from the bare "DeviceLogs" table
-            // must keep matching whatever format production already saved
-            // before monthly-table support existed.
-            var raw = new EsslDeviceLogRaw { DeviceLogId = 91, SourceTable = "DeviceLogs" };
-
-            EsslAttendanceSyncService.BuildDeviceTransactionId(raw).Should().Be("ESSL-91");
-        }
-
-        [Fact]
-        public void BuildDeviceTransactionId_ForMonthlyTable_IsTableQualified()
-        {
-            var raw = new EsslDeviceLogRaw { DeviceLogId = 91, SourceTable = "DeviceLogs_8_2026" };
-
-            EsslAttendanceSyncService.BuildDeviceTransactionId(raw).Should().Be("ESSL-DeviceLogs_8_2026-91");
-        }
-
-        [Fact]
-        public void BuildDeviceTransactionId_SameDeviceLogId_DifferentMonthlyTables_ProducesDistinctIds()
-        {
-            // The exact scenario that makes the base-table-only format
-            // unsafe once monthly partitions exist: DeviceLogId is only an
-            // IDENTITY within one physical table, so the SAME id can appear
-            // in two different monthly tables for two genuinely different
-            // punches. The idempotency key must disambiguate them.
-            var rawAugust = new EsslDeviceLogRaw { DeviceLogId = 91, SourceTable = "DeviceLogs_8_2026" };
-            var rawSeptember = new EsslDeviceLogRaw { DeviceLogId = 91, SourceTable = "DeviceLogs_9_2026" };
-
-            var idAugust = EsslAttendanceSyncService.BuildDeviceTransactionId(rawAugust);
-            var idSeptember = EsslAttendanceSyncService.BuildDeviceTransactionId(rawSeptember);
-
-            idAugust.Should().NotBe(idSeptember);
+            EsslAttendanceSyncService.BuildDeviceTransactionId(raw).Should().Be("ESSL-AttenInfo-1427");
         }
 
         [Fact]
@@ -294,7 +314,7 @@ namespace EsslIntegration.Tests.Integration
                     LogDate = logDate,
                     DownloadDate = downloadDate,
                     Direction = "in",
-                    SourceTable = "DeviceLogs"
+                    SourceTable = "AttenInfo"
                 }
             };
 
@@ -310,7 +330,7 @@ namespace EsslIntegration.Tests.Integration
             var saved = (await fixture.Context.BiometricAttendanceLogs.ToListAsync()).Single();
             saved.PunchTime.Should().Be(logDate);
             saved.DownloadDate.Should().Be(downloadDate);
-            saved.SourceTable.Should().Be("DeviceLogs");
+            saved.SourceTable.Should().Be("AttenInfo");
         }
     }
 }

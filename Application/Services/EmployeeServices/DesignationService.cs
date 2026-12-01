@@ -198,7 +198,7 @@ namespace Application.Services.EmployeeServices
             entity.MinSalary = dto.MinSalary;
             entity.MaxSalary = dto.MaxSalary;
 
-            entity.CreatedBy = dto.CreatedBy;
+            // CreatedBy is the original creator - never overwrite it on update.
             entity.ModifiedBy = dto.ModifiedBy;
             entity.ModifiedOn = dto.ModifiedOn;
 

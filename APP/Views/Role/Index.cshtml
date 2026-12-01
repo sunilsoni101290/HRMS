@@ -1,131 +1,625 @@
-@model IEnumerable<APP.Models.DTOs.RoleListDto>
-
 @{
-    ViewData["Title"] = "Role Management";
+    ViewData["Title"] = "Roles & Permissions";
 }
 
-<div class="panel panel-flat">
+<style>
+    .rp-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:14px; }
+    .rp-head h4 { margin:0; font-weight:600; } .rp-head .sub { color:#777; }
+    .rp-kpi { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+    .rp-kpi .card { flex:1 1 200px; max-width:300px; display:flex; align-items:center; gap:12px; padding:12px 16px; border-radius:6px; border:1px solid #ddd; }
+    .rp-kpi .ic { width:42px; height:42px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:22px; }
+    .rp-kpi .num { font-size:24px; font-weight:600; line-height:1; } .rp-kpi .cap { color:#777; }
+    .rp-k1 { background:#eef5ff; border-color:#cfe0fa !important; } .rp-k1 .ic { background:#d6e6fd; color:#1a73e8; }
+    .rp-k2 { background:#eefaf0; border-color:#cfe9d3 !important; } .rp-k2 .ic { background:#d3efd8; color:#2e7d32; }
+    .rp-k3 { background:#f5effb; border-color:#dccaee !important; } .rp-k3 .ic { background:#e4d3f4; color:#7b1fa2; }
+    .rp-roles-panel .rp-list { max-height:560px; overflow-y:auto; }
+    .rp-role { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:6px; cursor:pointer; border:1px solid transparent; }
+    .rp-role:hover { background:#f5f8fc; } .rp-role.active { background:#e3f0ff; border-color:#c4dcfa; }
+    .rp-role .ric { width:34px; height:34px; border-radius:8px; background:#eef2f7; display:flex; align-items:center; justify-content:center; color:#1a73e8; font-size:18px; flex:0 0 34px; }
+    .rp-role .nm { font-weight:600; } .rp-role .ds { color:#888; font-size:12px; }
+    .rp-role .cnt { margin-left:auto; background:#e8edf3; border-radius:12px; padding:1px 9px; font-size:12px; }
+    .rp-role.inactive .nm { text-decoration:line-through; color:#999; }
+    .rp-tree-wrap { max-height:540px; overflow:auto; }
+    .rp-tree-head, .rp-row { display:flex; align-items:center; padding:6px 10px; }
+    .rp-tree-head { background:#f1f4f8; font-weight:600; border-radius:4px; }
+    .rp-row { border-bottom:1px solid #f0f0f0; }
+    .rp-row.parent-row { background:#f7f9fb; }
+    .rp-c1 { flex:1 1 40%; display:flex; align-items:center; gap:8px; min-width:0; } .rp-c2 { flex:0 0 90px; } .rp-c3 { flex:1 1 40%; color:#777; }
+    .rp-caret { width:18px; cursor:pointer; color:#666; text-align:center; flex:0 0 18px; } .rp-caret.leaf { cursor:default; }
+    .rp-switch { position:relative; display:inline-block; width:38px; height:20px; margin:0; }
+    .rp-switch input { opacity:0; width:0; height:0; }
+    .rp-switch .sl { position:absolute; inset:0; background:#ccc; border-radius:20px; cursor:pointer; transition:.2s; }
+    .rp-switch .sl:before { content:""; position:absolute; height:16px; width:16px; left:2px; top:2px; background:#fff; border-radius:50%; transition:.2s; }
+    .rp-switch input:checked + .sl { background:#2e7d32; } .rp-switch input:checked + .sl:before { transform:translateX(18px); }
+    .rp-switch input:disabled + .sl { opacity:.55; cursor:not-allowed; }
+    .rp-act th, .rp-act td { text-align:center; } .rp-act th:first-child, .rp-act td:first-child { text-align:left; }
+    .rp-empty { padding:30px; text-align:center; color:#999; }
+    .rp-dirty { color:#ef6c00; font-weight:600; display:none; }
+    /* ---------- Action Permissions matrix ---------- */
+    .rp-bulk { border:1px solid #dbe6f5; border-radius:10px; padding:14px 16px; margin:4px 0 14px; background:#fff; }
+    .rp-bulk-title { font-weight:700; font-size:15px; color:#12305c; margin-bottom:10px; }
+    .rp-bulk-title small { font-weight:400; color:#71829a; margin-left:8px; }
+    .rp-bulk-body { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start; justify-content:space-between; }
+    .rp-bulk-all { display:flex; gap:10px; align-items:flex-start; cursor:pointer; margin:0; max-width:380px; font-weight:400; }
+    .rp-bulk-all b { color:#12305c; display:block; } .rp-bulk-all small { color:#71829a; display:block; }
+    .rp-bulk-btns { display:flex; flex-wrap:wrap; gap:12px; }
+    .rp-bulk-btn { display:flex; flex-direction:column; gap:4px; width:200px; max-width:100%; }
+    .rp-bulk-btn .btn { text-align:left; border-radius:8px; font-weight:600; }
+    .rp-bulk-btn small { color:#71829a; font-size:11px; }
+    .rp-summary { margin-top:10px; padding-top:8px; border-top:1px dashed #dbe6f5; color:#12305c; font-weight:600; }
+    .rp-matrix-wrap { border:1px solid #dbe6f5; border-radius:10px; max-height:560px; overflow:auto; background:#fff; }
+    .rp-matrix { margin:0; min-width:720px; border-collapse:separate; border-spacing:0; width:100%; }
+    .rp-matrix th, .rp-matrix td { text-align:center; padding:8px 10px; border-bottom:1px solid #eef2f7; vertical-align:middle; }
+    .rp-matrix thead th { position:sticky; top:0; background:#f7f9fc; z-index:2; border-bottom:1px solid #dbe6f5; color:#12305c; font-weight:600; }
+    .rp-matrix th:first-child, .rp-matrix td:first-child { text-align:left; position:sticky; left:0; background:#fff; z-index:1; min-width:240px; }
+    .rp-matrix thead th:first-child { z-index:3; background:#f7f9fc; }
+    .rp-matrix tr.rp-grp td { background:#f9fbfd; } .rp-matrix tr.rp-grp td:first-child { background:#f9fbfd; }
+    .rp-matrix tbody tr:hover td { background:#f2f7ff; }
+    .rp-fcell { display:flex; align-items:center; gap:8px; }
+    .rp-fcell .fi { color:#1a5fc9; font-size:16px; width:20px; text-align:center; }
+    .rp-colh { display:flex; flex-direction:column; align-items:center; gap:4px; font-size:12px; }
+    .rp-colh i { font-size:16px; }
+    .rp-matrix input[type=checkbox] { width:18px; height:18px; margin:0; cursor:pointer; accent-color:#1677f2; }
+    .rp-matrix input[type=checkbox]:focus-visible, .rp-bulk input[type=checkbox]:focus-visible, .rp-bulk .btn:focus-visible { outline:2px solid #1677f2; outline-offset:2px; }
+    .rp-bulk input[type=checkbox] { width:18px; height:18px; margin-top:2px; accent-color:#1677f2; }
+    .rp-switch.partial .sl { background:#f59e0b; } .rp-switch.partial .sl:before { transform:translateX(9px); }
+    .rp-menu-cb { width:18px; height:18px; margin:0; accent-color:#1677f2; cursor:pointer; flex:0 0 18px; }
+    .rp-menu-cb:focus-visible, .rp-switch input:focus-visible + .sl { outline:2px solid #1677f2; outline-offset:2px; }
+    .rp-row.rp-blocked { opacity:.55; }
+    .rp-menu-count { margin:6px 2px 8px; color:#12305c; font-weight:600; }
+    .rp-na { color:#c3cbd6; }
+    @@media (max-width:767px) { .rp-bulk-btn { width:100%; } .rp-matrix th:first-child, .rp-matrix td:first-child { min-width:170px; } .rp-matrix input[type=checkbox] { width:22px; height:22px; } }
+</style>
 
-    <div class="panel-heading">
-        <h5 class="panel-title"><i class="icon-shield2 position-left"></i> Role Management</h5>
-        <div class="heading-elements">
-            <a asp-action="Create" class="btn bg-primary"><i class="icon-plus22"></i> Add Role</a>
-        </div>
+@Html.AntiForgeryToken()
+
+<div class="rp-head">
+    <div>
+        <h4><i class="bi bi-person-gear"></i> Roles &amp; Permissions</h4>
+        <div class="sub">Manage menu access and action permissions for each role</div>
     </div>
+    <div class="form-inline">
+        <div class="input-group" style="width:260px; display:inline-table; vertical-align:middle;">
+            <input type="text" id="rpGlobalSearch" class="form-control" placeholder="Search role or menu..." />
+        </div>
+        <button type="button" class="btn btn-default" id="rpExpandTop"><i class="bi bi-arrows-expand"></i> Expand All</button>
+        <button type="button" class="btn btn-default" id="rpCollapseTop"><i class="bi bi-arrows-collapse"></i> Collapse All</button>
+    </div>
+</div>
 
-    <div class="panel-body">
-        <div class="row">
-            <div class="col-md-4">
-                <input type="text" id="searchInput" class="form-control" placeholder="Search roles..." />
+<div class="rp-kpi">
+    <div class="card rp-k1"><div class="ic"><i class="bi bi-people-fill"></i></div><div><div class="num" id="kRoles">0</div><div class="cap">Total Roles</div></div></div>
+    <div class="card rp-k2"><div class="ic"><i class="bi bi-grid-fill"></i></div><div><div class="num" id="kFeatures">0</div><div class="cap">Total Features</div></div></div>
+    <div class="card rp-k3"><div class="ic"><i class="bi bi-lock-fill"></i></div><div><div class="num" id="kRules">0</div><div class="cap">Total Access Rules</div></div></div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="panel panel-flat rp-roles-panel">
+            <div class="panel-heading" style="display:flex; align-items:center; justify-content:space-between;">
+                <h5 class="panel-title" style="margin:0;">Roles</h5>
+                <button type="button" class="btn btn-primary" id="rpAddRole"><i class="bi bi-plus-lg"></i> Add Role</button>
+            </div>
+            <div class="panel-body">
+                <input type="text" id="rpRoleSearch" class="form-control" placeholder="Search roles..." style="margin-bottom:10px;" />
+                <div class="rp-list" id="rpRoleList"><div class="rp-empty">Loading roles...</div></div>
             </div>
         </div>
     </div>
 
-    <div class="table-responsive">
-        <table class="table table-hover table-striped datatable-basic">
-            <thead>
-                <tr>
-                    <th width="50">#</th>
-                    <th>Role Name</th>
-                    <th>Code</th>
-                    <th>Description</th>
-                    <th width="100">Users</th>
-                    <th width="110">Permissions</th>
-                    <th width="100">Status</th>
-                    <th width="200">Action</th>
-                </tr>
-            </thead>
-            <tbody id="dataTable">
-                @{ int sr = 1; }
-                @if (Model != null && Model.Any())
-                {
-                    foreach (var item in Model)
-                    {
-                        <tr>
-                            <td>@sr</td>
-                            <td><strong>@item.Name</strong></td>
-                            <td><span class="label bg-slate-400">@item.Code</span></td>
-                            <td>@(item.Description ?? "-")</td>
-                            <td><span class="badge bg-info">@item.UserCount</span></td>
-                            <td><span class="badge bg-primary">@item.PermissionCount</span></td>
-                            <td><span class="label @(item.IsActive ? "bg-success" : "bg-grey")">@(item.IsActive ? "Active" : "Inactive")</span></td>
-                            <td>
-                                <div class="btn-group">
-                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-default btn-icon" title="View Permissions"><i class="icon-eye"></i></a>
-                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-primary btn-icon" title="Edit"><i class="icon-pencil7"></i></a>
-                                    <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post" style="display:inline;">
-                                        <button type="submit" class="btn @(item.IsActive ? "btn-warning" : "btn-success") btn-icon" title="@(item.IsActive ? "Deactivate" : "Activate")">
-                                            <i class="@(item.IsActive ? "icon-blocked" : "icon-checkmark3")"></i>
-                                        </button>
-                                    </form>
-                                    <a asp-action="Delete" asp-route-id="@item.Id"
-                                       onclick="return confirmSweetDelete(event, this, 'Delete this role? This only works if no users are assigned to it.');"
-                                       class="btn btn-danger btn-icon" title="Delete"><i class="icon-trash"></i></a>
+    <div class="col-md-8">
+        <div class="panel panel-flat">
+            <div class="panel-heading" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                <div>
+                    <h5 class="panel-title" style="margin:0;" id="rpRoleTitle">Select a role</h5>
+                    <div class="text-muted" id="rpRoleSub"></div>
+                </div>
+                <div id="rpRoleActions" style="display:none;">
+                    <button type="button" class="btn btn-default" id="rpToggleActive"><i class="bi bi-slash-circle"></i> <span>Deactivate</span></button>
+                    <button type="button" class="btn btn-default" id="rpEditRole"><i class="bi bi-pencil-square"></i> Edit Role</button>
+                    <button type="button" class="btn btn-danger" id="rpDeleteRole"><i class="bi bi-trash"></i> Delete Role</button>
+                </div>
+            </div>
+            <div class="panel-body">
+                <ul class="nav nav-tabs">
+                    <li class="active"><a href="#tabMenu" data-toggle="tab"><i class="bi bi-list-ul"></i> Menu Access</a></li>
+                    <li><a href="#tabActions" data-toggle="tab"><i class="bi bi-lock"></i> Action Permissions</a></li>
+                </ul>
+                <div class="alert alert-info" style="margin:12px 0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+                    <div><i class="bi bi-info-circle"></i> Enable or disable access for this role. Disabling a menu hides it from the user's navigation and removes its action permissions.</div>
+                    <div>
+                        <span class="rp-dirty" id="rpDirty">Unsaved changes</span>
+                        <button type="button" class="btn btn-default" id="rpExpandAll"><i class="bi bi-arrows-expand"></i> Expand All</button>
+                        <button type="button" class="btn btn-default" id="rpCollapseAll"><i class="bi bi-arrows-collapse"></i> Collapse All</button>
+                        <span id="rpMenuBtns">
+                            <button type="button" class="btn btn-default" id="rpEnableAll"><i class="bi bi-check2-all"></i> Enable All</button>
+                            <button type="button" class="btn btn-default" id="rpDisableAll"><i class="bi bi-x-lg"></i> Disable All</button>
+                        </span>
+                        <button type="button" class="btn btn-primary" id="rpSave" disabled><i class="bi bi-save"></i> Save Changes</button>
+                    </div>
+                </div>
+                <div class="tab-content">
+                    <div class="tab-pane active" id="tabMenu">
+                        <div class="rp-menu-count" id="rpMenuCount" aria-live="polite"></div>
+                        <div class="rp-tree-head"><div class="rp-c1">Menu / Feature</div><div class="rp-c2">Access</div><div class="rp-c3">Description</div></div>
+                        <div class="rp-tree-wrap" id="rpTree"><div class="rp-empty">Select a role to manage its access.</div></div>
+                    </div>
+                    <div class="tab-pane" id="tabActions">
+                        <div class="rp-bulk" id="rpBulk">
+                            <div class="rp-bulk-title"><i class="bi bi-check2-square"></i> Bulk Select <small>Quickly select or clear permissions across all features.</small></div>
+                            <div class="rp-bulk-body">
+                                <label class="rp-bulk-all">
+                                    <input type="checkbox" id="rpAllActions" disabled />
+                                    <span><b>Select all actions for all features</b><small>This will select or deselect every action for every feature.</small></span>
+                                </label>
+                                <div class="rp-bulk-btns">
+                                    <div class="rp-bulk-btn"><button type="button" class="btn btn-default" id="rpSelAll" disabled><i class="bi bi-check-square-fill text-primary"></i> Select all</button><small>Select all actions for all features</small></div>
+                                    <div class="rp-bulk-btn"><button type="button" class="btn btn-default" id="rpClrAll" disabled><i class="bi bi-x-lg"></i> Clear all</button><small>Clear all actions for all features</small></div>
+                                    <div class="rp-bulk-btn"><button type="button" class="btn btn-default" id="rpSelCommon" disabled><i class="bi bi-gear-fill text-primary"></i> Select common</button><small>Select View + Create + Edit for all features</small></div>
                                 </div>
-                            </td>
-                        </tr>
-                        sr++;
-                    }
-                }
-                else
-                {
-                    <tr><td colspan="8" class="text-center text-muted" style="padding:30px;"><i class="icon-shield2" style="font-size:32px;"></i><br />No roles found.</td></tr>
-                }
-            </tbody>
-        </table>
+                            </div>
+                            <div class="rp-summary" id="rpSummary" aria-live="polite">Select a role to manage its permissions.</div>
+                        </div>
+                        <div class="rp-matrix-wrap">
+                            <table class="table rp-matrix">
+                                <thead id="rpActHead"></thead>
+                                <tbody id="rpActBody"><tr><td class="rp-empty">Select a role to manage its permissions.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
+<div class="modal fade" id="rpRoleModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title" id="rpModalTitle">Add Role</h5></div>
+        <div class="modal-body">
+            <input type="hidden" id="fId" />
+            <div class="form-group"><label>Role Name <span class="text-danger">*</span></label><input type="text" id="fName" class="form-control" maxlength="100" /></div>
+            <div class="form-group"><label>Code</label><input type="text" id="fCode" class="form-control" maxlength="50" /></div>
+            <div class="form-group"><label>Description</label><textarea id="fDesc" class="form-control" rows="3"></textarea></div>
+            <div class="checkbox"><label><input type="checkbox" id="fActive" checked /> Active</label></div>
+            <div class="text-danger" id="fErr" style="display:none;"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" id="rpModalSave">Save</button></div>
+    </div></div>
+</div>
+
 @section Scripts {
-    @if (TempData["Success"] != null)
-    {
-        <script>$(function(){ swal({ title:"Success", text:"@TempData["Success"]", type:"success" }); });</script>
-    }
-    @if (TempData["GlobalError"] != null)
-    {
-        <script>$(function(){ swal({ title:"Error", text:"@TempData["GlobalError"]", type:"error" }); });</script>
-    }
-    <script>
-        $(function () {
-            $("#searchInput").on("keyup", function () {
-                var value = $(this).val().toLowerCase();
-                $("#dataTable tr").filter(function () {
-                    $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
-                });
-            });
-        });
-    </script>
-    <style>
-        .btn-icon { width: 34px; }
-    </style>
+<script>
+(function () {
+    var urls = {
+        list: '@Url.Action("List", "Role")', save: '@Url.Action("Save", "Role")',
+        toggle: '@Url.Action("ToggleActive", "Role")', del: '@Url.Action("Delete", "Role")',
+        features: '@Url.Action("Features", "Rbac")', rolePerms: '@Url.Action("RolePermissions", "Rbac")',
+        saveRolePerms: '@Url.Action("SaveRolePermissions", "Rbac")', summary: '@Url.Action("Summary", "Rbac")'
+    };
+    var token = $('input[name="__RequestVerificationToken"]').first().val();
 
-    <script>
-        // Auto-added: client-side pagination for this Index page's listing
-        // table (DataTables). Safe to run even if this page already
-        // initializes '.datatable-basic' itself above - 'retrieve: true'
-        // makes DataTables return the existing instance instead of
-        // re-initializing (and throwing) when that's the case.
-        $(document).ready(function () {
-            if ($.fn.DataTable) {
-                var __indexDataTable = $('.datatable-basic').DataTable({
-                    autoWidth: false,
-                    paging: true,
-                    ordering: true,
-                    searching: false,
-                    pageLength: 10,
-                    lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
-                    language: { search: "_INPUT_", searchPlaceholder: "Search..." },
-                    retrieve: true
-                });
+    var roles = [], features = [], selected = null;
+    var rows = [];                 // permission rows for the selected role
+    var allowed = {};              // permissionId -> true
+    var original = '';             // serialized allowed set at load
+    var collapsed = {};            // featureId -> true
+    var byFeature = {};            // featureCode -> { View: row, Create: row, ... }
+    var children = {};             // parentId -> [feature]
+    var STD = ['View', 'Create', 'Edit', 'Delete', 'Approve', 'Reject', 'Export', 'Import', 'Print', 'Download', 'Process', 'Sync', 'Manage', 'Configure'];
 
-            // Rewire the page's existing search box to drive DataTables'
-            // own filtering pipeline (instead of any legacy row .toggle()
-            // logic still bound above), so search results stay correct once
-            // rows are split across pages.
-            $('#searchInput').on('keyup', function () {
-                __indexDataTable.search($(this).val() || '').draw();
-            });
-            }
+    function camel(o) {
+        if (Array.isArray(o)) return o.map(camel);
+        if (o && typeof o === 'object') { var r = {}; Object.keys(o).forEach(function (k) { r[k.charAt(0).toLowerCase() + k.slice(1)] = camel(o[k]); }); return r; }
+        return o;
+    }
+    function norm(d) { try { return JSON.stringify(camel(JSON.parse(d))); } catch (e) { return d; } }
+    function get(url, data) { return $.ajax({ url: url, type: 'GET', data: data, dataType: 'json', dataFilter: norm, headers: { 'X-Requested-With': 'XMLHttpRequest' } }); }
+    function post(url, body) {
+        return $.ajax({ url: url, type: 'POST', data: body === undefined ? undefined : JSON.stringify(body), contentType: 'application/json', dataType: 'json', dataFilter: norm,
+            headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest' } });
+    }
+    function errText(x) {
+        if (x.status === 401) return 'Your session has expired. Please sign in again.';
+        if (x.status === 403) return 'You do not have permission to do that.';
+        return (x.responseJSON && x.responseJSON.message) || 'Something went wrong. Please try again.';
+    }
+    function notify(type, title, text) { swal({ title: title, text: text, type: type }); }
+    function esc(s) { return $('<div>').text(s == null ? '' : s).html(); }
+
+    // ---------- roles ----------
+    function iconFor(name) {
+        var n = (name || '').toLowerCase();
+        if (n.indexOf('configurator') > -1) return 'bi-gear-fill';
+        if (n.indexOf('admin') > -1) return 'bi-shield-fill-check';
+        if (n.indexOf('hr') > -1) return 'bi-person-heart';
+        if (n.indexOf('payroll') > -1) return 'bi-cash-stack';
+        if (n.indexOf('department') > -1) return 'bi-diagram-3-fill';
+        if (n.indexOf('team') > -1) return 'bi-people-fill';
+        if (n.indexOf('guest') > -1) return 'bi-eye-fill';
+        return 'bi-person-fill';
+    }
+    function renderRoles() {
+        var q = ($('#rpRoleSearch').val() || $('#rpGlobalSearch').val() || '').toLowerCase();
+        var $l = $('#rpRoleList').empty(), n = 0;
+        roles.forEach(function (r) {
+            if (q && (r.name + ' ' + (r.description || '')).toLowerCase().indexOf(q) < 0) return;
+            n++;
+            $l.append($('<div class="rp-role">').toggleClass('active', selected && selected.id === r.id).toggleClass('inactive', !r.isActive).attr('data-id', r.id)
+                .append($('<div class="ric">').append($('<i class="bi">').addClass(iconFor(r.name))))
+                .append($('<div>').append($('<div class="nm">').text(r.name)).append($('<div class="ds">').text(r.description || (r.code || ''))))
+                .append($('<span class="cnt">').text(r.permissionCount || 0)));
         });
-    </script>
+        if (!n) $l.append('<div class="rp-empty">No roles found.</div>');
+        $('#kRoles').text(roles.length);
+    }
+    function loadRoles(keepId) {
+        return get(urls.list).done(function (r) {
+            roles = (r.data || []);
+            if (keepId) selected = roles.filter(function (x) { return x.id === keepId; })[0] || null;
+            renderRoles(); renderHeader();
+        }).fail(function (x) { $('#rpRoleList').html('<div class="rp-empty text-danger">' + esc(errText(x)) + '</div>'); });
+    }
+    function renderHeader() {
+        if (!selected) { $('#rpRoleTitle').text('Select a role'); $('#rpRoleSub').text(''); $('#rpRoleActions').hide(); return; }
+        $('#rpRoleTitle').text(selected.name); $('#rpRoleSub').text(selected.description || '');
+        $('#rpRoleActions').show();
+        $('#rpToggleActive span').text(selected.isActive ? 'Deactivate' : 'Activate');
+    }
+
+    // ---------- model ----------
+    function buildModel() {
+        byFeature = {};
+        rows.forEach(function (r) { (byFeature[r.featureCode] = byFeature[r.featureCode] || {})[r.action] = r; });
+        children = {};
+        var ids = {}; features.forEach(function (f) { ids[f.id] = true; });
+        features.forEach(function (f) {
+            var p = f.parentId && ids[f.parentId] ? f.parentId : '';
+            (children[p] = children[p] || []).push(f);
+        });
+    }
+    function ser() { return Object.keys(allowed).sort().join('|'); }
+    function markDirty() {
+        var d = ser() !== original;
+        $('#rpDirty').toggle(d); $('#rpSave').prop('disabled', !d);
+        if (typeof updateMenuCount === 'function') updateMenuCount();
+    }
+    function viewRow(f) { return byFeature[f.code] && byFeature[f.code].View; }
+    function descendants(f, out) { (children[f.id] || []).forEach(function (c) { out.push(c); descendants(c, out); }); return out; }
+    function nodeOn(f) {
+        var vr = viewRow(f);
+        if (vr) return !!allowed[vr.permissionId];
+        return descendants(f, []).some(function (c) { return viewRow(c) && allowed[viewRow(c).permissionId]; });
+    }
+    function setFeatureOn(f, on) {
+        var vr = viewRow(f);
+        if (on) { if (vr) allowed[vr.permissionId] = true; }
+        else {
+            // Disabling a menu also removes every action permission of that feature.
+            var acts = byFeature[f.code] || {};
+            Object.keys(acts).forEach(function (a) { delete allowed[acts[a].permissionId]; });
+        }
+    }
+    function ancestors(f) { var out = [], map = {}; features.forEach(function (x) { map[x.id] = x; }); var p = map[f.parentId]; while (p) { out.push(p); p = map[p.parentId]; } return out; }
+
+    // ---------- Menu Access tab ----------
+    function matches(f, q) {
+        if (!q) return true;
+        if ((f.name + ' ' + (f.description || '')).toLowerCase().indexOf(q) > -1) return true;
+        return (children[f.id] || []).some(function (c) { return matches(c, q); });
+    }
+    function blockedBy(f) {      // nearest ancestor module whose own access is switched off
+        var a = ancestors(f);
+        for (var i = 0; i < a.length; i++) { var v = viewRow(a[i]); if (v && !allowed[v.permissionId]) return a[i]; }
+        return null;
+    }
+    function updateMenuCount() {
+        var all = features.map(viewRow).filter(Boolean), on = all.filter(function (r) { return allowed[r.permissionId]; }).length;
+        var txt = '';
+        if (selected) {
+            txt = on + ' of ' + all.length + ' menu entries enabled';
+            if (all.length && on === all.length) txt = 'All parent modules and submenus enabled (' + on + ')';
+            else if (on === 0) txt = 'No menus enabled (0 of ' + all.length + ')';
+            if ($('#rpSave').prop('disabled') === false) txt += ' - unsaved changes pending';
+        }
+        $('#rpMenuCount').text(txt);
+    }
+    function renderTree() {
+        var q = ($('#rpGlobalSearch').val() || '').toLowerCase();
+        var $t = $('#rpTree').empty();
+        if (!selected) { $t.append('<div class="rp-empty">Select a role to manage its access.</div>'); return; }
+        function draw(f, depth) {
+            if (q && !matches(f, q)) return;
+            var kids = children[f.id] || [], isParent = kids.length > 0, open = !collapsed[f.id] || !!q;
+            var $row = $('<div class="rp-row">').toggleClass('parent-row', isParent);
+            var $c1 = $('<div class="rp-c1">').css('padding-left', depth * 22 + 'px');
+            $c1.append($('<span class="rp-caret">').toggleClass('leaf', !isParent).attr('data-fid', f.id)
+                .append(isParent ? $('<i class="bi">').addClass(open ? 'bi-chevron-down' : 'bi-chevron-right') : ''));
+            // Two independent controls per row:
+            //  * switch   = this menu's OWN access (the module gate for a parent that has its own View permission)
+            //  * checkbox = bulk state of the sub-menus (checked / indeterminate / unchecked)
+            var own = viewRow(f), desc = descendants(f, []), dvr = desc.map(viewRow).filter(Boolean);
+            var cbSt = isParent ? (dvr.length ? tri(dvr) : (own ? tri([own]) : 0)) : (own ? tri([own]) : 0);
+            var swOn, swPartial = false;
+            if (!isParent || own) swOn = own ? !!allowed[own.permissionId] : false;
+            else { var ag = tri(dvr); swOn = ag > 0; swPartial = ag === 1; }   // group without a View permission: aggregate only
+            var blocker = blockedBy(f);
+            var $cb = $('<input type="checkbox" class="rp-menu-cb">').attr('data-fid', f.id)
+                .attr('aria-label', (isParent ? 'Select all sub-menus of ' : 'Enable ') + f.name)
+                .attr('title', isParent ? 'Enable or disable every sub-menu of ' + f.name : null)
+                .prop('checked', cbSt === 2).prop('disabled', !own && !dvr.length);
+            $cb[0].indeterminate = cbSt === 1;
+            $c1.append($cb);
+            $c1.append($('<i class="bi">').addClass((f.icon || 'bi-dot').replace(/^bi\s+/, 'bi ').split(' ').pop()));
+            $c1.append($('<span>').text(f.name));
+            var assignable = !!own || dvr.length > 0;
+            var $in = $('<input type="checkbox">').attr('data-fid', f.id).prop('checked', swOn).prop('disabled', !assignable);
+            var $sw = $('<label class="rp-switch">').toggleClass('partial', swPartial).append($in.attr('aria-label', 'Access to ' + f.name)).append('<span class="sl"></span>');
+            if (isParent && own) $sw.attr('title', 'Module access. Turning it off hides the module and all its sub-menus; their individual settings are kept and come back when it is turned on again.');
+            else if (isParent) $sw.attr('title', 'This module has no View permission of its own, so this switch turns all its sub-menus on or off together.');
+            if (swPartial) $sw.attr('title', 'Partially enabled - only some sub-menus are on');
+            if (!assignable) $sw.attr('title', 'No View permission exists for this feature yet. Create it in Permission Management first.');
+            if (blocker) { $row.addClass('rp-blocked').attr('title', 'Unavailable while "' + blocker.name + '" is disabled (its own setting is kept).'); }
+            $row.append($c1).append($('<div class="rp-c2">').append($sw)).append($('<div class="rp-c3">').text(f.description || ''));
+            $t.append($row);
+            if (isParent && open) kids.forEach(function (k) { draw(k, depth + 1); });
+        }
+        (children[''] || []).forEach(function (f) { draw(f, 0); });
+        if (!$t.children().length) $t.append('<div class="rp-empty">No matching menus.</div>');
+        updateMenuCount();
+        if (!rows.length) $t.prepend('<div class="alert alert-warning" style="margin:8px 0;"><i class="bi bi-exclamation-triangle"></i> No permissions have been created yet, so nothing can be switched on. Create them first in <a href="@Url.Action("Index", "Permission")">Permission Management</a> (for example "Employee - View"), then come back and assign them here.</div>');
+    }
+
+    // ---------- Action Permissions tab (matrix + bulk selection) ----------
+    // ONE state: `allowed` (permissionId -> true). Every control below only
+    // edits that map, then syncActions() re-derives every checkbox / the
+    // summary from it, so row/column/global states can never disagree.
+    var COMMON = ['View', 'Create', 'Edit'];         // "Select common" - the only place this is configured
+    var ACT_ICON = { View: ['bi-eye-fill', '#1a73e8'], Create: ['bi-plus-circle-fill', '#2e9e5b'], Edit: ['bi-pencil-fill', '#f59e0b'], Delete: ['bi-trash3-fill', '#e5484d'],
+        Approve: ['bi-check-circle-fill', '#2e9e5b'], Reject: ['bi-x-circle-fill', '#e5484d'], Export: ['bi-box-arrow-up', '#1a73e8'], Import: ['bi-box-arrow-in-down', '#1a73e8'],
+        Print: ['bi-printer-fill', '#12305c'], Download: ['bi-download', '#1a73e8'], Process: ['bi-gear-wide-connected', '#7c3aed'], Sync: ['bi-arrow-repeat', '#0891b2'],
+        Manage: ['bi-person-gear', '#12305c'], Configure: ['bi-gear-fill', '#64748b'], Submit: ['bi-send-fill', '#1a73e8'], Cancel: ['bi-slash-circle-fill', '#64748b'] };
+    var featById = {}, knownCodes = {}, applicable = [];
+
+    function indexModel() {
+        featById = {}; knownCodes = {};
+        features.forEach(function (f) { featById[f.id] = f; if (!knownCodes[f.code]) knownCodes[f.code] = true; });
+        applicable = rows.filter(function (r) { return knownCodes[r.featureCode]; });
+    }
+    function groupPerms(f) {   // the feature's own permissions + every descendant's
+        var out = [];
+        [f].concat(descendants(f, [])).forEach(function (g) { var by = byFeature[g.code]; if (by) Object.keys(by).forEach(function (a) { out.push(by[a]); }); });
+        return out;
+    }
+    function tri(list) {       // 0 none, 1 some, 2 all
+        if (!list.length) return 0;
+        var n = 0; list.forEach(function (r) { if (allowed[r.permissionId]) n++; });
+        return n === 0 ? 0 : (n === list.length ? 2 : 1);
+    }
+    function setTri(el, t, disabled) {
+        if (!el) return;
+        el.checked = t === 2; el.indeterminate = t === 1; el.disabled = !!disabled;
+        el.setAttribute('aria-checked', t === 1 ? 'mixed' : String(t === 2));
+    }
+    // Dependency rule (same as the Menu Access tab): any action needs View;
+    // removing View removes every action of that feature.
+    function normalize(codes, adding) {
+        Object.keys(codes).forEach(function (fc) {
+            var by = byFeature[fc]; if (!by || !by.View) return;
+            var other = Object.keys(by).some(function (a) { return a !== 'View' && allowed[by[a].permissionId]; });
+            if (adding && other) allowed[by.View.permissionId] = true;
+            if (!allowed[by.View.permissionId]) Object.keys(by).forEach(function (a) { delete allowed[by[a].permissionId]; });
+        });
+    }
+    function apply(list, on) {
+        var codes = {};
+        list.forEach(function (r) { codes[r.featureCode] = true; if (on) allowed[r.permissionId] = true; else delete allowed[r.permissionId]; });
+        normalize(codes, on);
+        changed();
+    }
+    function changed() { renderTree(); syncActions(); markDirty(); }
+
+    function actionCols() {
+        var set = {}; applicable.forEach(function (r) { set[r.action] = true; });
+        return STD.filter(function (a) { return set[a]; }).concat(Object.keys(set).filter(function (a) { return STD.indexOf(a) < 0; }).sort());
+    }
+    function renderActions() {
+        var q = ($('#rpGlobalSearch').val() || '').toLowerCase();
+        var $h = $('#rpActHead').empty(), $b = $('#rpActBody').empty();
+        var has = !!selected;
+        $('#rpAllActions, #rpSelAll, #rpClrAll, #rpSelCommon').prop('disabled', !has || !applicable.length);
+        if (!has) { $b.append('<tr><td class="rp-empty">Select a role to manage its permissions.</td></tr>'); $('#rpSummary').text('Select a role to manage its permissions.'); return; }
+        if (!applicable.length) { $b.append('<tr><td class="rp-empty">No permissions exist yet. Create them in Permission Management first.</td></tr>'); $('#rpSummary').text('No permissions available.'); return; }
+
+        var cols = actionCols();
+        var $hr = $('<tr>').append($('<th scope="col">').append($('<div class="rp-fcell">')
+            .append($('<input type="checkbox" id="rpHeadAll" class="rp-head-all">').attr('aria-label', 'Select all actions for all features'))
+            .append('<b>Feature</b>')));
+        cols.forEach(function (a) {
+            var ic = ACT_ICON[a] || ['bi-key-fill', '#64748b'];
+            $hr.append($('<th scope="col">').append($('<div class="rp-colh">')
+                .append($('<i class="bi">').addClass(ic[0]).css('color', ic[1]).attr('aria-hidden', 'true'))
+                .append($('<span>').text(a))
+                .append($('<input type="checkbox" class="rp-col-cb">').attr('data-act', a).attr('aria-label', a + ' for all features'))));
+        });
+        $h.append($hr);
+
+        var n = 0;
+        function shown(f) { return groupPerms(f).length > 0 && (!q || matches(f, q)); }
+        function walk(f, depth) {
+            if (!shown(f)) return;
+            n++;
+            var kids = (children[f.id] || []).filter(shown), isParent = kids.length > 0, open = !collapsed[f.id] || !!q;
+            var own = byFeature[f.code] || {};
+            var $tr = $('<tr>').toggleClass('rp-grp', isParent);
+            var $fc = $('<div class="rp-fcell">').css('padding-left', depth * 22 + 'px')
+                .append($('<span class="rp-caret">').toggleClass('leaf', !isParent).attr('data-fid', f.id).attr('role', isParent ? 'button' : null).attr('aria-label', isParent ? (open ? 'Collapse ' : 'Expand ') + f.name : null)
+                    .append(isParent ? $('<i class="bi">').addClass(open ? 'bi-chevron-down' : 'bi-chevron-right') : ''))
+                .append($('<input type="checkbox" class="rp-row-cb">').attr('data-fid', f.id)
+                    .attr('title', isParent ? 'Applies to this feature and its sub-features' : 'Select all actions').attr('aria-label', 'Select all actions for ' + f.name))
+                .append($('<i class="bi fi">').addClass((f.icon || 'bi-dot').replace(/^bi\s+/, 'bi ').split(' ').pop()).attr('aria-hidden', 'true'))
+                .append($('<span>').text(f.name));
+            $tr.append($('<td>').append($fc));
+            cols.forEach(function (a) {
+                var r = own[a];
+                $tr.append($('<td>').append(r
+                    ? $('<input type="checkbox" class="rp-act-cb">').attr('data-pid', r.permissionId).attr('data-fc', f.code).attr('data-act', a).attr('aria-label', a + ' for ' + f.name)
+                    : '<span class="rp-na" aria-label="Not available">&mdash;</span>'));
+            });
+            $b.append($tr);
+            if (isParent && open) kids.forEach(function (k) { walk(k, depth + 1); });
+        }
+        (children[''] || []).forEach(function (f) { walk(f, 0); });
+        if (!n) $b.append('<tr><td colspan="' + (cols.length + 1) + '" class="rp-empty">No matching features.</td></tr>');
+        syncActions();
+    }
+    // Re-derive every checkbox from `allowed` WITHOUT rebuilding the DOM
+    // (keeps keyboard focus and scroll position while clicking).
+    function syncActions() {
+        var $t = $('#tabActions');
+        $t.find('.rp-act-cb').each(function () { this.checked = !!allowed[$(this).attr('data-pid')]; });
+        $t.find('.rp-row-cb').each(function () { var f = featById[$(this).attr('data-fid')]; setTri(this, f ? tri(groupPerms(f)) : 0); });
+        $t.find('.rp-col-cb').each(function () { var a = $(this).attr('data-act'); setTri(this, tri(applicable.filter(function (r) { return r.action === a; }))); });
+        var g = applicable.length ? tri(applicable) : 0;
+        setTri($('#rpAllActions')[0], g, !selected || !applicable.length); setTri($('#rpHeadAll')[0], g);
+        if (!selected || !applicable.length) return;
+        var cnt = 0, fcs = {};
+        applicable.forEach(function (r) { if (allowed[r.permissionId]) { cnt++; fcs[r.featureCode] = true; } });
+        var nf = Object.keys(fcs).length;
+        $('#rpSummary').text(cnt + ' permission' + (cnt === 1 ? '' : 's') + ' selected across ' + nf + ' feature' + (nf === 1 ? '' : 's') + ' (of ' + applicable.length + ' available)');
+    }
+    function renderAll() { renderTree(); renderActions(); markDirty(); }
+
+    // ---------- selecting a role ----------
+    function selectRole(id) {
+        if ($('#rpSave').prop('disabled') === false && selected && selected.id !== id && !confirm('You have unsaved changes. Discard them?')) return;
+        selected = roles.filter(function (x) { return x.id === id; })[0]; renderRoles(); renderHeader();
+        $('#rpTree').html('<div class="rp-empty">Loading...</div>');
+        get(urls.rolePerms, { roleId: id }).done(function (r) {
+            rows = r.data || []; allowed = {};
+            rows.forEach(function (x) { if (x.allowed) allowed[x.permissionId] = true; });
+            original = ser(); buildModel(); indexModel(); renderAll();
+        }).fail(function (x) { $('#rpTree').html('<div class="rp-empty text-danger">' + esc(errText(x)) + '</div>'); });
+    }
+
+    // ---------- events ----------
+    $('#rpRoleList').on('click', '.rp-role', function () { selectRole($(this).attr('data-id')); });
+    $('#rpRoleSearch').on('keyup', renderRoles);
+    $('#rpGlobalSearch').on('keyup', function () { renderRoles(); if (selected) renderAll(); });
+
+    function confirmThen(title, text, fn) {   // only for bulk-ish changes; plain submenu toggles never ask
+        swal({ title: title, text: text, type: 'warning', showCancelButton: true, confirmButtonText: 'Disable', closeOnConfirm: true, closeOnCancel: true },
+            function (ok) { if (ok) fn(); else renderTree(); });
+    }
+    function featureOf(el) { return features.filter(function (x) { return x.id === $(el).attr('data-fid'); })[0]; }
+    // Switch: the menu's own access. Leaf or module-with-View: only that row changes
+    // (a module's children keep their settings). Group without a View permission:
+    // nothing to store the gate in, so it switches all sub-menus.
+    $('#rpTree').on('change', '.rp-switch input', function () {
+        var f = featureOf(this), on = this.checked, kids = descendants(f, []);
+        if (!kids.length || viewRow(f)) { setFeatureOn(f, on); renderAll(); return; }
+        var apply = function () { kids.forEach(function (g) { setFeatureOn(g, on); }); renderAll(); };
+        if (!on && kids.length > 1) confirmThen('Disable "' + f.name + '"?', 'This turns off all ' + kids.length + ' sub-menus (and their action permissions).', apply); else apply();
+    });
+    // Checkbox: bulk state of the sub-menus. Never touches the module's own switch.
+    $('#rpTree').on('change', '.rp-menu-cb', function () {
+        var f = featureOf(this), on = this.checked, kids = descendants(f, []);
+        var run = function () { (kids.length ? kids : [f]).forEach(function (g) { setFeatureOn(g, on); }); renderAll(); };
+        if (!on && kids.length > 1) confirmThen('Disable all sub-menus of "' + f.name + '"?', kids.length + ' sub-menus will be switched off (and their action permissions removed).', run); else run();
+    });
+    $('#rpTree').on('click', '.rp-caret:not(.leaf)', function () {
+        var id = $(this).attr('data-fid'); collapsed[id] = !collapsed[id]; renderTree();
+    });
+    $('#tabActions').on('change', '.rp-act-cb', function () {
+        var pid = $(this).attr('data-pid'), fc = $(this).attr('data-fc'), act = $(this).attr('data-act');
+        var r = byFeature[fc] && byFeature[fc][act]; if (!r) return;
+        apply([r], this.checked);
+    });
+    $('#tabActions').on('change', '.rp-row-cb', function () {          // feature + its sub-features
+        var f = featById[$(this).attr('data-fid')]; if (f) apply(groupPerms(f), this.checked);
+    });
+    $('#tabActions').on('change', '.rp-col-cb', function () {          // one action across all features
+        var a = $(this).attr('data-act'); apply(applicable.filter(function (r) { return r.action === a; }), this.checked);
+    });
+    $('#tabActions').on('change', '#rpAllActions, #rpHeadAll', function () { apply(applicable, this.checked); });
+    $('#rpSelAll').on('click', function () { apply(applicable, true); });
+    $('#rpClrAll').on('click', function () { apply(applicable, false); });
+    $('#rpSelCommon').on('click', function () { apply(applicable.filter(function (r) { return COMMON.indexOf(r.action) > -1; }), true); });
+    $('#tabActions').on('click', '.rp-caret:not(.leaf)', function () {   // expand/collapse never touches `allowed`
+        var id = $(this).attr('data-fid'); collapsed[id] = !collapsed[id]; renderTree(); renderActions();
+    });
+    $('#rpEnableAll').on('click', function () {      // every feature that has a View permission
+        if (!selected) return;
+        features.forEach(function (f) { var v = viewRow(f); if (v) allowed[v.permissionId] = true; });
+        renderAll();
+    });
+    $('#rpDisableAll').on('click', function () {     // menus off => their action permissions go too
+        if (!selected) return;
+        applicable.forEach(function (r) { delete allowed[r.permissionId]; });
+        renderAll();
+    });
+    $('a[data-toggle="tab"]').on('shown.bs.tab', function (e) { $('#rpMenuBtns').toggle($(e.target).attr('href') === '#tabMenu'); });
+    function expandAll(open) { features.forEach(function (f) { collapsed[f.id] = !open; }); renderTree(); renderActions(); }
+    $('#rpExpandAll, #rpExpandTop').on('click', function () { expandAll(true); });
+    $('#rpCollapseAll, #rpCollapseTop').on('click', function () { expandAll(false); });
+
+    $('#rpSave').on('click', function () {
+        if (!selected) return;
+        var $b = $(this).prop('disabled', true);
+        post(urls.saveRolePerms + '?roleId=' + encodeURIComponent(selected.id), { permissionIds: Object.keys(allowed) })
+            .done(function () {
+                original = ser(); markDirty(); notify('success', 'Saved', 'Permissions updated for ' + selected.name + '.');
+                loadRoles(selected.id); loadSummary();
+            })
+            .fail(function (x) { $b.prop('disabled', false); notify('error', 'Could not save', errText(x)); });
+    });
+
+    // ---------- role CRUD ----------
+    function openModal(r) {
+        $('#fErr').hide();
+        $('#rpModalTitle').text(r ? 'Edit Role' : 'Add Role');
+        $('#fId').val(r ? r.id : ''); $('#fName').val(r ? r.name : ''); $('#fCode').val(r ? (r.code || '') : '');
+        $('#fDesc').val(r ? (r.description || '') : ''); $('#fActive').prop('checked', r ? r.isActive : true);
+        $('#rpRoleModal').modal('show');
+    }
+    $('#rpAddRole').on('click', function () { openModal(null); });
+    $('#rpEditRole').on('click', function () { if (selected) openModal(selected); });
+    $('#rpModalSave').on('click', function () {
+        var name = $.trim($('#fName').val());
+        if (!name) { $('#fErr').text('Role name is required.').show(); return; }
+        var body = { id: $('#fId').val() || null, name: name, code: $.trim($('#fCode').val()), description: $('#fDesc').val(), isActive: $('#fActive').is(':checked') };
+        // The existing RoleDto binds PascalCase property names.
+        var dto = { Id: body.id, Name: body.name, Code: body.code, Description: body.description, IsActive: body.isActive };
+        var $b = $(this).prop('disabled', true);
+        post(urls.save, dto).done(function () {
+            $('#rpRoleModal').modal('hide'); loadRoles(dto.Id || null).done(function () { if (!dto.Id) notify('success', 'Saved', 'Role created.'); else { renderHeader(); } });
+        }).fail(function (x) { $('#fErr').text(errText(x)).show(); }).always(function () { $b.prop('disabled', false); });
+    });
+    $('#rpToggleActive').on('click', function () {
+        if (!selected) return;
+        post(urls.toggle + '?id=' + encodeURIComponent(selected.id)).done(function () { loadRoles(selected.id); })
+            .fail(function (x) { notify('error', 'Error', errText(x)); });
+    });
+    $('#rpDeleteRole').on('click', function () {
+        if (!selected) return;
+        swal({ title: 'Delete "' + selected.name + '"?', text: 'This only works if no users are assigned to the role.', type: 'warning', showCancelButton: true, confirmButtonText: 'Delete' }, function (ok) {
+            if (!ok) return;
+            post(urls.del + '?id=' + encodeURIComponent(selected.id)).done(function () {
+                selected = null; rows = []; allowed = {}; original = ''; renderAll(); loadRoles(null); loadSummary();
+            }).fail(function (x) { setTimeout(function () { notify('error', 'Cannot delete', errText(x)); }, 300); });
+        });
+    });
+
+    function loadSummary() {
+        get(urls.summary).done(function (r) { var d = r.data || {}; $('#kRules').text(d.roleMappings || 0); });
+    }
+    window.onbeforeunload = function () { return $('#rpSave').prop('disabled') === false ? 'You have unsaved changes.' : undefined; };
+
+    $.when(get(urls.features), loadRoles()).done(function (fr) {
+        features = (fr[0].data || []); $('#kFeatures').text(features.length);
+        buildModel(); indexModel();
+    }).fail(function () { notify('error', 'Error', 'Unable to load roles and features.'); });
+    loadSummary();
+})();
+</script>
 }

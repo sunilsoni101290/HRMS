@@ -1,0 +1,27 @@
+@* Standalone layout for public (pre-login) info pages - no session/sidebar dependencies. *@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="icon" type="image/png" sizes="32x32" href="~/images/favicon_io/favicon-32x32.png">
+	<title>@ViewData["Title"] | PROSAEC Total HRMS</title>
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+	<link href="~/css/login-prosaec.css" rel="stylesheet" asp-append-version="true">
+</head>
+<body class="lp-body">
+	<main class="lp-page">
+		<article class="lp-doc">
+			<div class="lp-doc-head">
+				<img src="~/images/PT-01.png" alt="PROSAEC logo" width="451" height="545">
+				<h1>@ViewData["Title"]</h1>
+			</div>
+			@RenderBody()
+			<a class="lp-back" asp-controller="Auth" asp-action="Login">&larr; Back to Login</a>
+		</article>
+	</main>
+	<footer class="lp-footer">
+		<span>&copy; @DateTime.Now.Year PROSAEC Total HRMS. All rights reserved.</span>
+	</footer>
+</body>
+</html>

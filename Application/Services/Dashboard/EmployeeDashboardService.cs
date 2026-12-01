@@ -180,6 +180,30 @@ namespace Application.Services.Dashboard
                 };
             }
 
+            // ---------- My Payslip Request (latest, request/approval workflow) ----------
+            var latestRequest = await _context.PayslipRequests.AsNoTracking()
+                .Where(r => r.EmployeeId == employeeId && !r.IsDeleted)
+                .OrderByDescending(r => r.CreatedOn)
+                .FirstOrDefaultAsync();
+            if (latestRequest != null)
+            {
+                dto.LatestPayslipRequest = new MyLatestPayslipRequestDto
+                {
+                    Id = latestRequest.Id,
+                    PayrollId = latestRequest.PayrollId,
+                    MonthName = MonthName(latestRequest.PayrollMonth),
+                    Year = latestRequest.PayrollYear,
+                    Status = (int)latestRequest.Status,
+                    StatusText = latestRequest.Status.ToString(),
+                    CreatedOn = latestRequest.CreatedOn,
+                    RejectReason = latestRequest.Status == PayslipRequestStatus.RejectedByManager
+                        ? latestRequest.ManagerRemarks
+                        : latestRequest.Status == PayslipRequestStatus.RejectedByFinance
+                            ? latestRequest.FinanceRemarks
+                            : null
+                };
+            }
+
             // ---------- Tasks ----------
             dto.MyTasks = await _context.EmployeeTasks.AsNoTracking()
                 .Where(t => t.EmployeeId == employeeId && !t.IsDeleted && t.Status != "Completed")

@@ -122,6 +122,10 @@
         display: inline-flex; align-items: center; gap: 3px;
     }
     .att-cal-reg-badge i { font-size: 8px; }
+    .att-cal-reg-badge.reg-pending, .att-cal-reg-badge.reg-returned { background: #fff3cd; color: #8a5e0a; }
+    .att-cal-reg-badge.reg-rejected { background: #fdedec; color: #a3312d; }
+    .att-cal-reg-badge.reg-approved, .att-cal-reg-badge.reg-applied { background: #eafaf1; color: #1c7a4d; }
+    .att-cal-reg-link { display: block; margin-top: 4px; font-size: 10px; color: #33499e; text-decoration: underline; }
 
     .att-cal-status-chip {
         display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700;
@@ -205,6 +209,15 @@
                         Today
                     </a>
                 </div>
+
+                @if (!noProfile)
+                {
+                    <a class="reg-apply-btn"
+                       href="@Url.Action("Create", "AttendanceRegularization", new { employeeId = selectedEmployeeId, embed = true })"
+                       data-reg-drawer="1">
+                        <i class="icon-pencil7"></i> Apply Regularization
+                    </a>
+                }
 
                 @if (isAdmin)
                 {
@@ -308,7 +321,30 @@
                          style="background:@style.Bg;border-left-color:@style.Border;"
                          data-popup="tooltip" title="@tooltip">
 
-                        @if (entry != null && entry.IsRegularized)
+                        @if (entry != null && !string.IsNullOrEmpty(entry.RegularizationStatus))
+                        {
+                            var regLabel = entry.RegularizationStatus switch
+                            {
+                                "Applied" => "Corrected",
+                                "Approved" => "Approved",
+                                "Rejected" => "Rejected",
+                                "Returned" => "Returned",
+                                _ => "Reg. Pending"
+                            };
+
+                            var regTip = $"Regularization {entry.RegularizationRequestNumber}: {entry.RegularizationStatus}"
+                                + (entry.OriginalFirstIn.HasValue || entry.OriginalLastOut.HasValue
+                                    ? $" (original In {(entry.OriginalFirstIn.HasValue ? DateTime.Today.Add(entry.OriginalFirstIn.Value).ToString("hh:mm tt") : "-")}"
+                                      + $" / Out {(entry.OriginalLastOut.HasValue ? DateTime.Today.Add(entry.OriginalLastOut.Value).ToString("hh:mm tt") : "-")})"
+                                    : "");
+
+                            <a class="att-cal-reg-badge reg-@entry.RegularizationStatus.ToLower()"
+                               href="@Url.Action("Details", "AttendanceRegularization", new { id = entry.RegularizationRequestId })"
+                               data-popup="tooltip" title="@regTip">
+                                <i class="icon-checkmark3"></i>@regLabel
+                            </a>
+                        }
+                        else if (entry != null && entry.IsRegularized)
                         {
                             <span class="att-cal-reg-badge" data-popup="tooltip" title="Corrected via an approved correction request">
                                 <i class="icon-checkmark3"></i>COR
@@ -347,6 +383,15 @@
                                 <div class="att-cal-shift">@entry.ShiftName</div>
                             }
                         }
+
+                        @if (entry != null && entry.CanRegularize && !noProfile)
+                        {
+                            <a class="att-cal-reg-link"
+                               href="@Url.Action("Create", "AttendanceRegularization", new { date = cellDate.ToString("yyyy-MM-dd"), employeeId = selectedEmployeeId, embed = true })"
+                               data-reg-drawer="1">
+                                <i class="icon-pencil7"></i> Apply Regularization
+                            </a>
+                        }
                         else
                         {
                             <div class="att-cal-nodata-label">No record</div>
@@ -362,10 +407,71 @@
 
 </div>
 
+<!-- Apply Regularization side drawer (form loaded in an iframe) -->
+<div id="regDrawerBackdrop" class="reg-drawer-backdrop"></div>
+<aside id="regDrawer" class="reg-drawer" aria-hidden="true">
+    <div class="reg-drawer-head">
+        <h5>Apply Attendance Regularization</h5>
+        <button type="button" id="regDrawerClose" class="reg-drawer-close" aria-label="Close">&times;</button>
+    </div>
+    <iframe id="regDrawerFrame" title="Apply Attendance Regularization" src="about:blank"></iframe>
+</aside>
+
+<style>
+    .reg-drawer-backdrop { display:none; position:fixed; inset:0; background:rgba(15,23,42,.35); z-index:1040; }
+    .reg-drawer { position:fixed; top:0; right:-560px; width:540px; max-width:100%; height:100%; background:#fff;
+                  box-shadow:-8px 0 28px rgba(15,23,42,.18); z-index:1050; display:flex; flex-direction:column;
+                  transition:right .25s ease; }
+    .reg-drawer.open { right:0; }
+    .reg-drawer-head { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid #e5e9f0; }
+    .reg-drawer-head h5 { margin:0; font-weight:600; color:#12306b; }
+    .reg-drawer-close { border:0; background:transparent; font-size:26px; line-height:1; color:#64748b; cursor:pointer; }
+    .reg-drawer iframe { flex:1; width:100%; border:0; }
+    .reg-apply-btn { border:1px solid #1d4ed8; color:#1d4ed8; background:#fff; border-radius:6px; padding:7px 14px; font-weight:500; }
+    .reg-apply-btn:hover { background:#eff4ff; color:#1d4ed8; text-decoration:none; }
+</style>
+
 @section Scripts {
     <script>
         $(function () {
             $('[data-popup="tooltip"]').tooltip();
+            (function () {
+                var drawer = document.getElementById('regDrawer');
+                var backdrop = document.getElementById('regDrawerBackdrop');
+                var frame = document.getElementById('regDrawerFrame');
+                if (!drawer) return;
+
+                function openDrawer(url) {
+                    frame.src = url;
+                    drawer.classList.add('open');
+                    drawer.setAttribute('aria-hidden', 'false');
+                    backdrop.style.display = 'block';
+                }
+                function closeDrawer() {
+                    drawer.classList.remove('open');
+                    drawer.setAttribute('aria-hidden', 'true');
+                    backdrop.style.display = 'none';
+                    frame.src = 'about:blank';
+                }
+
+                document.addEventListener('click', function (e) {
+                    var a = e.target.closest('[data-reg-drawer]');
+                    if (!a) return;
+                    e.preventDefault();
+                    openDrawer(a.getAttribute('href'));
+                });
+                document.getElementById('regDrawerClose').addEventListener('click', closeDrawer);
+                backdrop.addEventListener('click', closeDrawer);
+                document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrawer(); });
+
+                // The embedded form tells us when the request was submitted.
+                window.addEventListener('message', function (e) {
+                    if (e.origin === window.location.origin && e.data && e.data.type === 'regularization-submitted') {
+                        setTimeout(function () { window.location.reload(); }, 900);
+                    }
+                });
+            })();
+
         });
     </script>
 }

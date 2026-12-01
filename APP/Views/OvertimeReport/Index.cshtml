@@ -1,0 +1,62 @@
+@using Application.DTOs.Overtime
+@model APP.Models.OvertimeReportViewModel
+@{
+    ViewData["Title"] = "OT Reports";
+    string Hrs(decimal v) => v.ToString("0.00");
+    string TabUrl(string t) => Url.Action("Index", new { tab = t, fromDate = Model.FromDate.ToString("yyyy-MM-dd"), toDate = Model.ToDate.ToString("yyyy-MM-dd"), departmentId = Model.DepartmentId, search = Model.Search })!;
+}
+<partial name="_OvertimeStyles" />
+
+<div class="ot-head">
+    <div class="ot-title"><span class="ot-ico"><i class="bi bi-file-earmark-bar-graph"></i></span>
+        <div><h1>OT Reports</h1><p>Daily OT, weekly OT and payroll OT summary - all from the central OT calculation.</p></div></div>
+    <a class="btn btn-default" href="@Url.Action("Export", new { tab = Model.Tab, fromDate = Model.FromDate.ToString("yyyy-MM-dd"), toDate = Model.ToDate.ToString("yyyy-MM-dd"), departmentId = Model.DepartmentId, search = Model.Search })"><i class="bi bi-download"></i> Export CSV</a>
+</div>
+
+<div class="panel panel-flat">
+    <div class="ot-tabs" style="padding:0 12px; border-bottom:1px solid var(--pt-border)">
+        <a href="@TabUrl("daily")" class="@(Model.Tab == "daily" ? "active" : "")">Daily OT</a>
+        <a href="@TabUrl("weekly")" class="@(Model.Tab == "weekly" ? "active" : "")">Weekly OT</a>
+        <a href="@TabUrl("payroll")" class="@(Model.Tab == "payroll" ? "active" : "")">Payroll OT Summary</a>
+    </div>
+    <form method="get" class="ot-filter">
+        <input type="hidden" name="tab" value="@Model.Tab" />
+        <div class="fg"><label>@(Model.Tab == "weekly" ? "Any date in week" : "From")</label><input type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
+        @if (Model.Tab != "weekly") { <div class="fg"><label>To</label><input type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control" /></div> }
+        @if (Model.IsAdmin && Model.Tab != "payroll")
+        {
+            <div class="fg"><label>Department</label><select name="departmentId" asp-items="Model.Departments" class="form-control"><option value="">All Departments</option></select></div>
+            <div class="fg"><label>Employee</label><input name="search" value="@Model.Search" class="form-control" placeholder="Code or name" /></div>
+        }
+        <div><button class="btn bg-primary"><i class="bi bi-search"></i> Search</button></div>
+    </form>
+
+    <div class="table-responsive">
+    @if (Model.Tab == "daily")
+    {
+        <table class="table ot-table"><thead><tr><th>Date</th><th>Employee</th><th>Department</th><th>Day</th><th>In</th><th>Out</th><th class="num">Sched.</th><th class="num">Break</th><th class="num">Worked</th><th class="num">OT cand.</th><th class="num">Requested</th><th class="num">Approved</th><th class="num">Pending</th><th class="num">Payable</th><th class="num">Unapproved</th></tr></thead>
+        <tbody>@foreach (var d in Model.Daily)
+        { <tr title="@d.Note"><td>@d.Date.ToString("dd MMM yyyy")</td><td>@d.EmployeeCode - @d.EmployeeName</td><td>@d.DepartmentName</td><td>@d.DayTypeName</td><td>@(d.FirstIn?.ToString("HH:mm") ?? "-")</td><td>@(d.LastOut?.ToString("HH:mm") ?? "-")</td>
+            <td class="num">@Hrs(d.ScheduledWorkingHours)</td><td class="num">@Hrs(d.UnpaidBreakHours)</td><td class="num">@Hrs(d.ActualWorkedHours)</td><td class="num">@Hrs(d.DailyOtCandidateHours)</td>
+            <td class="num">@Hrs(d.RequestedOtHours)</td><td class="num">@Hrs(d.ApprovedOtHours)</td><td class="num">@Hrs(d.PendingOtHours)</td><td class="num"><strong>@Hrs(d.PayableOtHours)</strong></td><td class="num">@Hrs(d.UnapprovedExcessHours)</td></tr> }</tbody></table>
+        @if (!Model.Daily.Any()) { <div class="pt-empty"><i class="bi bi-inbox"></i>No OT activity in this range.</div> }
+    }
+    else if (Model.Tab == "weekly")
+    {
+        <table class="table ot-table"><thead><tr><th>Employee</th><th>Department</th><th>Week</th><th class="num">Sched.</th><th class="num">Worked</th><th class="num">Std</th><th class="num">Weekly excess</th><th class="num">Daily OT cand.</th><th class="num">Requested</th><th class="num">Approved</th><th class="num">Actual</th><th class="num">Payable</th><th class="num">Pending</th><th>Reconciliation</th></tr></thead>
+        <tbody>@foreach (var w in Model.Weekly)
+        { <tr><td>@w.EmployeeCode - @w.EmployeeName</td><td>@w.DepartmentName</td><td>@w.WeekStartDate.ToString("dd MMM") – @w.WeekEndDate.ToString("dd MMM yyyy")</td>
+            <td class="num">@Hrs(w.ScheduledWorkingHours)</td><td class="num">@Hrs(w.ActualWorkedHours)</td><td class="num">@Hrs(w.WeeklyStandardHours)</td><td class="num">@Hrs(w.WeeklyOtExcess)</td><td class="num">@Hrs(w.DailyOtCandidate)</td>
+            <td class="num">@Hrs(w.RequestedOt)</td><td class="num">@Hrs(w.ApprovedOt)</td><td class="num">@Hrs(w.ActualOt)</td><td class="num"><strong>@Hrs(w.PayableOt)</strong></td><td class="num">@Hrs(w.PendingOt)</td><td class="ot-note">@w.ReconciliationNote</td></tr> }</tbody></table>
+        @if (!Model.Weekly.Any()) { <div class="pt-empty"><i class="bi bi-inbox"></i>No data for this week.</div> }
+    }
+    else
+    {
+        <table class="table ot-table"><thead><tr><th>Request No.</th><th>Employee</th><th>OT Date</th><th>Day type</th><th class="num">Payable hours</th><th class="num">Multiplier</th></tr></thead>
+        <tbody>@foreach (var p in Model.Payroll)
+        { <tr><td>@p.RequestNo</td><td>@p.EmployeeCode - @p.EmployeeName</td><td>@p.OtDate.ToString("dd MMM yyyy")</td><td>@p.DayTypeName</td><td class="num"><strong>@Hrs(p.PayableHours)</strong></td><td class="num">@(p.Multiplier?.ToString("0.###") ?? "not configured")</td></tr> }</tbody></table>
+        @if (!Model.Payroll.Any()) { <div class="pt-empty"><i class="bi bi-inbox"></i>No finalised, un-paid OT in this range. Weeks must be finalised first (Weekly Working Hours).</div> }
+        <div class="ot-note" style="padding:10px 20px">Only verified, approved and finalised OT that has not already been included in a payroll appears here. Multipliers come from the OT Policy and are never assumed.</div>
+    }
+    </div>
+</div>

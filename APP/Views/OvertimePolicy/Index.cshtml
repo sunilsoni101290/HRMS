@@ -1,0 +1,53 @@
+@using Application.DTOs.Overtime
+@model OvertimePolicyDto
+@{
+    ViewData["Title"] = "OT Policy";
+    var days = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+}
+<partial name="_OvertimeStyles" />
+<div class="ot-head">
+    <div class="ot-title"><span class="ot-ico"><i class="bi bi-gear"></i></span>
+        <div><h1>OT Policy</h1><p>Company overtime configuration. Defaults: 45 hrs/week, Monday–Sunday, OT after scheduled shift, approval mandatory, unpaid breaks excluded.</p></div></div>
+</div>
+@if (Model.IsDefaultFallback) { <div class="ot-hint warn" style="margin-bottom:14px">No policy has been saved yet - the built-in company defaults are in effect. Save this form to create the policy.</div> }
+
+<form asp-action="Index" method="post">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <input asp-for="Id" type="hidden" /><input asp-for="CompanyId" type="hidden" /><input asp-for="DailyOtRule" type="hidden" />
+
+    <div class="pt-form-section"><div class="pt-section-title">Working Week</div><div class="pt-section-body"><div class="row">
+        <div class="col-md-4 form-group"><label asp-for="PolicyName">Policy name</label><input asp-for="PolicyName" class="form-control" required /></div>
+        <div class="col-md-3 form-group"><label asp-for="EffectiveFrom">Effective from</label><input asp-for="EffectiveFrom" type="date" value="@(Model.EffectiveFrom == default ? DateTime.Today.ToString("yyyy-MM-dd") : Model.EffectiveFrom.ToString("yyyy-MM-dd"))" class="form-control" /></div>
+        <div class="col-md-3 form-group"><label asp-for="WeeklyStandardHours">Weekly standard hours</label><input asp-for="WeeklyStandardHours" type="number" step="0.25" min="1" max="168" class="form-control" required /></div>
+        <div class="col-md-2 form-group"><label asp-for="WeekStartDay">Week starts</label>
+            <select asp-for="WeekStartDay" class="form-control">@for (var d = 0; d < 7; d++) { <option value="@d" selected="@(Model.WeekStartDay == d)">@days[d]</option> }</select></div>
+    </div></div></div>
+
+    <div class="pt-form-section"><div class="pt-section-title">Approval &amp; Eligibility</div><div class="pt-section-body"><div class="row">
+        <div class="col-md-6">
+            <div class="checkbox"><label><input asp-for="RequirePreApproval" /> OT approval mandatory before working OT</label></div>
+            <div class="checkbox"><label><input asp-for="ExcludeUnpaidBreaks" /> Exclude unpaid breaks from worked hours</label></div>
+            <div class="checkbox"><label><input asp-for="AllowPreShiftOt" /> Count time before shift start as OT</label></div>
+            <div class="checkbox"><label><input asp-for="AllowSelfApproval" /> Allow HR/Admin to approve their own request</label></div>
+            <div class="checkbox"><label><input asp-for="AllowRetroactiveRequests" /> Allow HR to raise requests after the fact (emergency OT)</label></div>
+        </div>
+        <div class="col-md-6">
+            <div class="checkbox"><label><input asp-for="AllowOtOnWeekOff" /> Allow OT on weekly off (otherwise handled by Comp Off)</label></div>
+            <div class="checkbox"><label><input asp-for="AllowOtOnHoliday" /> Allow OT on holidays (otherwise handled by Comp Off)</label></div>
+            <div class="form-group" style="margin-top:10px"><label asp-for="WeeklyEligibilityMode">Weekly eligibility</label>
+                <select asp-for="WeeklyEligibilityMode" class="form-control">
+                    <option value="1" selected="@(Model.WeeklyEligibilityMode == 1)">Cap payable OT at weekly excess over standard hours</option>
+                    <option value="0" selected="@(Model.WeeklyEligibilityMode == 0)">Daily OT only (weekly excess shown for information)</option>
+                </select></div>
+        </div>
+    </div></div></div>
+
+    <div class="pt-form-section"><div class="pt-section-title">Pay Multipliers (leave blank until approved by management)</div><div class="pt-section-body"><div class="row">
+        <div class="col-md-4 form-group"><label asp-for="WorkingDayMultiplier">Working day</label><input asp-for="WorkingDayMultiplier" type="number" step="0.01" min="0" class="form-control" /></div>
+        <div class="col-md-4 form-group"><label asp-for="WeekOffMultiplier">Weekly off</label><input asp-for="WeekOffMultiplier" type="number" step="0.01" min="0" class="form-control" /></div>
+        <div class="col-md-4 form-group"><label asp-for="HolidayMultiplier">Holiday</label><input asp-for="HolidayMultiplier" type="number" step="0.01" min="0" class="form-control" /></div>
+        <div class="col-md-12 form-group"><label asp-for="Remarks">Remarks</label><textarea asp-for="Remarks" class="form-control" rows="2" maxlength="500"></textarea></div>
+    </div></div></div>
+
+    <div class="pt-form-actions"><button class="btn bg-primary"><i class="bi bi-check2"></i> Save policy</button></div>
+</form>

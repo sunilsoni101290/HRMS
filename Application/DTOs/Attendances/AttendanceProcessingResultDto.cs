@@ -57,6 +57,12 @@ namespace Application.DTOs.Attendances
         /// <summary>Rows newly applied to Attendance/AttendanceLogs and marked IsProcessed=true this run.</summary>
         public int SuccessfullyProcessed { get; set; }
 
+        /// <summary>Attendance rows whose FirstIn was inserted/updated by this run.</summary>
+        public int FirstInSet { get; set; }
+
+        /// <summary>Attendance rows whose LastOut was inserted/updated by this run.</summary>
+        public int LastOutSet { get; set; }
+
         /// <summary>Per-row detail for every row that did NOT become a fresh AttendanceLog this run (Unmapped/Skipped/Failed) - EmployeeCode, RawId, PunchTime, PunchType, AttendanceDate (when resolvable) and the exact reason/exception text. Bounded (see AttendanceProcessorService.MaxPerRowFailureDetails) so a huge backlog can't blow up memory/log size - TotalRawRecords/UnmappedRecords/Skipped/Failed above are always the complete counts even when this list is truncated.</summary>
         public List<AttendanceProcessingRowDetailDto> PerRowFailures { get; set; } = new();
 

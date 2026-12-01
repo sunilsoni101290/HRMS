@@ -370,6 +370,7 @@ namespace Application.Services.EmployeeServices
                 Id = entity.Id,
 
                 EmployeeId = entity.EmployeeId,
+                EmployeeCode = entity.Employee?.EmployeeCode,
                 EmployeeName = entity.Employee == null
                     ? ""
                     : entity.Employee.FirstName + " " + entity.Employee.LastName,

@@ -1,0 +1,60 @@
+@model APP.Models.DTOs.CtcPolicyVm
+@* Salary component rules - shared by Create and Edit. Values come from the policy being edited; nothing is pre-filled.
+   Only the methods the calculation engine supports are offered. Other Allowance always balances to the target CTC. *@
+@{
+    string V(decimal? d) => d.HasValue ? d.Value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) : "";
+    string Z(decimal d) => d == 0 ? "" : d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}
+<div class="cp-card">
+    <div class="cp-card-b">
+        <h5 class="cp-sec-title"><i class="bi bi-layers"></i> Salary Component Rules</h5>
+        <p class="cp-sec-sub">Configure earnings rules. Other Allowance is calculated automatically to match the entered Annual CTC.</p>
+        <table class="cp-rules">
+            <thead><tr><th>Component</th><th style="width:190px">Calculation Method</th><th style="width:130px">Percentage (%)</th><th style="width:170px">Fixed Amount / Month (&#8377;)</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td data-l="Component"><div class="cp-comp"><div class="cp-ico i1"><i class="bi bi-coin"></i></div><div><b>Basic Salary</b><span>Employee's basic pay (used for PF, Gratuity, etc.)</span></div></div></td>
+                    <td data-l="Calculation Method"><select name="BasicMethod" id="BasicMethod" class="form-control" data-cp-method="Basic">
+                        <option value="3" selected="@(Model.BasicMethod == 3)">Fixed Amount</option>
+                        <option value="1" selected="@(Model.BasicMethod == 1)">% of Gross</option>
+                        <option value="2" selected="@(Model.BasicMethod == 2)">% of CTC</option></select></td>
+                    <td data-l="Percentage (%)"><input name="BasicPercent" id="BasicPercent" class="form-control" type="number" step="any" min="0" max="100" value="@V(Model.BasicPercent)" /></td>
+                    <td data-l="Fixed Amount / Month"><input name="BasicFixedMonthly" id="BasicFixedMonthly" class="form-control" type="number" step="any" min="0" value="@V(Model.BasicFixedMonthly)" /></td>
+                </tr>
+                <tr>
+                    <td data-l="Component"><div class="cp-comp"><div class="cp-ico i2"><i class="bi bi-house-heart"></i></div><div><b>HRA (House Rent Allowance)</b><span>House rent allowance, usually % of Basic.</span></div></div></td>
+                    <td data-l="Calculation Method"><select name="HraMethod" id="HraMethod" class="form-control" data-cp-method="Hra">
+                        <option value="1" selected="@(Model.HraMethod == 1)">% of Basic</option>
+                        <option value="2" selected="@(Model.HraMethod == 2)">% of Gross</option>
+                        <option value="3" selected="@(Model.HraMethod == 3)">Fixed Amount</option></select></td>
+                    <td data-l="Percentage (%)"><input name="HraPercent" id="HraPercent" class="form-control" type="number" step="any" min="0" max="100" value="@V(Model.HraPercent)" /></td>
+                    <td data-l="Fixed Amount / Month"><input name="HraFixedMonthly" id="HraFixedMonthly" class="form-control" type="number" step="any" min="0" value="@V(Model.HraFixedMonthly)" /></td>
+                </tr>
+                <tr>
+                    <td data-l="Component"><div class="cp-comp"><div class="cp-ico i3"><i class="bi bi-bus-front"></i></div><div><b>Transport Allowance</b><span>Conveyance / transport allowance.</span></div></div></td>
+                    <td data-l="Calculation Method"><select class="form-control" disabled><option>Fixed Amount</option></select></td>
+                    <td data-l="Percentage (%)"><input class="form-control" disabled placeholder="-" /></td>
+                    <td data-l="Fixed Amount / Month"><input name="TransportMonthly" class="form-control" type="number" step="any" min="0" value="@Z(Model.TransportMonthly)" placeholder="0" /></td>
+                </tr>
+                <tr>
+                    <td data-l="Component"><div class="cp-comp"><div class="cp-ico i4"><i class="bi bi-heart-pulse"></i></div><div><b>Medical Allowance</b><span>Medical reimbursement / allowance.</span></div></div></td>
+                    <td data-l="Calculation Method"><select class="form-control" disabled><option>Fixed Amount</option></select></td>
+                    <td data-l="Percentage (%)"><input class="form-control" disabled placeholder="-" /></td>
+                    <td data-l="Fixed Amount / Month"><input name="MedicalMonthly" class="form-control" type="number" step="any" min="0" value="@Z(Model.MedicalMonthly)" placeholder="0" /></td>
+                </tr>
+                <tr>
+                    <td data-l="Component"><div class="cp-comp"><div class="cp-ico i5"><i class="bi bi-gift"></i></div><div><b>Special Allowance</b><span>Special / skill / performance allowance.</span></div></div></td>
+                    <td data-l="Calculation Method"><select class="form-control" disabled><option>Fixed Amount</option></select></td>
+                    <td data-l="Percentage (%)"><input class="form-control" disabled placeholder="-" /></td>
+                    <td data-l="Fixed Amount / Month"><input name="SpecialMonthly" class="form-control" type="number" step="any" min="0" value="@Z(Model.SpecialMonthly)" placeholder="0" /></td>
+                </tr>
+                <tr class="bal">
+                    <td data-l="Component"><div class="cp-comp"><div class="cp-ico i6"><i class="bi bi-stack"></i></div><div><b>Other Allowance</b><span>Balancing component to match Annual CTC.</span></div></div></td>
+                    <td data-l="Calculation Method"><select class="form-control" disabled><option>Balancing (Auto)</option></select></td>
+                    <td data-l="Percentage (%)"><input class="form-control" disabled placeholder="-" /></td>
+                    <td data-l="Fixed Amount / Month"><input class="form-control" disabled placeholder="-" /></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -151,6 +151,20 @@ namespace APP.Helpers
             ReturnedToEmployee = 8 // an approver sent it back for correction - waiting on the employee, not an approver
         }
 
+        // Mirrors Domain.Enums.EnumExtensions.RegularizationType (same numeric values).
+        public enum RegularizationType
+        {
+            MissingIn = 1,
+            MissingOut = 2,
+            MissingInAndOut = 3,
+            IncorrectIn = 4,
+            IncorrectOut = 5,
+            IncorrectInAndOut = 6,
+            BiometricDeviceFailure = 7,
+            AttendanceNotSynchronized = 8,
+            OtherAuthorizedReason = 9
+        }
+
         public enum EmploymentType
         {
             Unknown = 0,
@@ -839,6 +853,17 @@ namespace APP.Helpers
             SpecificRole = 2,
             SpecificUser = 3
         }
+
+        // NOTE: WeekOffPatternType intentionally does NOT live here.
+        // WeekOffDto.PatternType is typed as Domain.Enums.EnumExtensions.WeekOffPatternType
+        // (via `using static Domain.Enums.EnumExtensions;` in WeekOffDto.cs).
+        // A duplicate enum of the same name was added here by mistake, which made
+        // bare `EnumExtensions.WeekOffPatternType` in WeekOff/Index.cshtml and
+        // WeekOff/Details.cshtml resolve to THIS class instead of Domain's, causing
+        // CS0019 ("cannot be applied to operands of type ... and ...") when compared
+        // against Model.PatternType. Do not re-add it here - reference
+        // Domain.Enums.EnumExtensions.WeekOffPatternType (fully qualified, or via
+        // `using static Domain.Enums.EnumExtensions;`) from views instead.
     }
 
     public static class EnumHelper

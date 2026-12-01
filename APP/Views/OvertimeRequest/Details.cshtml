@@ -1,0 +1,92 @@
+@using Application.DTOs.Overtime
+@model OvertimeRequestDto
+@{
+    ViewData["Title"] = "OT Request " + Model.RequestNo;
+    bool isAdmin = ViewBag.IsAdmin ?? false;
+    string curEmp = ViewBag.CurrentEmployeeId ?? "";
+    bool own = Model.EmployeeId == curEmp;
+    string Hrs(decimal v) => v.ToString("0.00");
+    string Pill(string s) => "ot-pill ot-pill-" + s.ToLowerInvariant();
+    bool worked = Model.StatusName == "Approved" || Model.StatusName == "Completed";
+}
+<partial name="_OvertimeStyles" />
+
+<div class="ot-head">
+    <div class="ot-title"><span class="ot-ico"><i class="bi bi-clock-history"></i></span>
+        <div><h1>@Model.RequestNo <span class="@Pill(Model.StatusName)" style="vertical-align:middle">@Model.StatusName</span></h1>
+        <p>@Model.EmployeeCode - @Model.EmployeeName · @Model.OtDate.ToString("dddd, dd MMM yyyy")</p></div></div>
+    <div class="pt-page-actions">
+        <a asp-action="Index" class="btn btn-default"><i class="bi bi-arrow-left"></i> Back</a>
+        @if (Model.StatusName == "Pending" && !own)
+        {
+            <button type="button" class="btn bg-success btn-ot-approve" data-id="@Model.Id" data-no="@Model.RequestNo" data-hours="@Model.RequestedHours.ToString("0.##")"><i class="bi bi-check2"></i> Approve</button>
+            <button type="button" class="btn bg-danger btn-ot-reject" data-id="@Model.Id" data-no="@Model.RequestNo"><i class="bi bi-x-lg"></i> Reject</button>
+        }
+        @if (worked && !Model.IsFinalized && Model.PayrollId == null && !own)
+        {
+            <form asp-action="Verify" asp-route-id="@Model.Id" method="post" style="display:inline"><button class="btn bg-info" title="Re-calculate actual OT from attendance"><i class="bi bi-fingerprint"></i> Verify with attendance</button></form>
+        }
+        @if (own && (Model.StatusName == "Pending" || Model.StatusName == "Approved") && !Model.IsFinalized)
+        {
+            <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" style="display:inline" onsubmit="return confirm('Cancel this OT request?');"><button class="btn btn-default"><i class="bi bi-x-octagon"></i> Cancel request</button></form>
+        }
+    </div>
+</div>
+
+<div class="ot-hours">
+    <div class="ot-card blue"><div><div class="lbl">Requested OT</div><div class="val">@Hrs(Model.RequestedHours)<small> hrs</small></div></div></div>
+    <div class="ot-card green"><div><div class="lbl">Approved OT</div><div class="val">@Hrs(Model.ApprovedHours)<small> hrs</small></div></div></div>
+    <div class="ot-card purple"><div><div class="lbl">Actual OT (verified)</div><div class="val">@Hrs(Model.ActualOtHours)<small> hrs</small></div></div></div>
+    <div class="ot-card amber"><div><div class="lbl">Payable OT</div><div class="val">@Hrs(Model.PayableHours)<small> hrs</small></div></div></div>
+    @if (Model.UnapprovedExcessHours > 0)
+    { <div class="ot-card red"><div><div class="lbl">Worked beyond approval</div><div class="val">@Hrs(Model.UnapprovedExcessHours)<small> hrs</small></div><div class="ot-note">Not payable without additional approval</div></div></div> }
+</div>
+
+<div class="pt-form-section"><div class="pt-section-title">Request Details</div><div class="pt-section-body">
+    <dl class="pt-kv">
+        <div><dt>Employee</dt><dd>@Model.EmployeeCode - @Model.EmployeeName</dd></div>
+        <div><dt>Department</dt><dd>@(Model.DepartmentName ?? "-")</dd></div>
+        <div><dt>Designation</dt><dd>@(Model.DesignationName ?? "-")</dd></div>
+        <div><dt>Reporting Manager</dt><dd>@(Model.ReportingManagerName ?? "-")</dd></div>
+        <div><dt>Shift</dt><dd>@(Model.ShiftName ?? "-") (@Model.ScheduledStart.ToString(@"hh\:mm") – @Model.ScheduledEnd.ToString(@"hh\:mm"))</dd></div>
+        <div><dt>Day Type</dt><dd>@Model.DayTypeName</dd></div>
+        <div><dt>Planned OT</dt><dd>@Model.PlannedStart.ToString(@"hh\:mm") – @Model.PlannedEnd.ToString(@"hh\:mm")@(Model.CrossesMidnight ? " (next day)" : "")</dd></div>
+        <div><dt>Submitted On</dt><dd>@Model.CreatedOn.ToLocalTime().ToString("dd MMM yyyy HH:mm")</dd></div>
+        <div style="grid-column:1/-1"><dt>Reason</dt><dd>@Model.Reason</dd></div>
+        @if (!string.IsNullOrEmpty(Model.Remarks)) { <div style="grid-column:1/-1"><dt>Remarks</dt><dd>@Model.Remarks</dd></div> }
+        @if (!string.IsNullOrEmpty(Model.SupportingDocumentPath)) { <div><dt>Supporting document</dt><dd><a href="@Model.SupportingDocumentPath" target="_blank" rel="noopener">View document</a></dd></div> }
+        @if (Model.ApprovedOn != null) { <div><dt>Approved By</dt><dd>@(Model.ApprovedByName ?? "-") · @Model.ApprovedOn.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")</dd></div> }
+        @if (!string.IsNullOrEmpty(Model.ApprovalRemarks)) { <div><dt>Approval remarks</dt><dd>@Model.ApprovalRemarks</dd></div> }
+        @if (!string.IsNullOrEmpty(Model.RejectedReason)) { <div style="grid-column:1/-1"><dt>Rejection reason</dt><dd>@Model.RejectedReason</dd></div> }
+        @if (Model.IsFinalized) { <div><dt>Payroll status</dt><dd>@(Model.PayrollId != null ? "Included in payroll " + Model.PayrollId : "Finalised – ready for payroll")</dd></div> }
+    </dl>
+</div></div>
+
+@if (isAdmin && worked && !Model.IsFinalized && Model.PayrollId == null)
+{
+    <div class="pt-form-section"><div class="pt-section-title">Additional Approval (HR)</div><div class="pt-section-body">
+        <p class="ot-note">Use only when approved overtime genuinely needs to be increased. The change is recorded in the audit history.</p>
+        <form asp-action="AdditionalApproval" asp-route-id="@Model.Id" method="post" class="form-inline">
+            <input type="number" step="0.25" min="@Hrs(Model.ApprovedHours + 0.25m)" name="approvedHours" class="form-control" placeholder="New approved hours" required />
+            <input name="remarks" class="form-control" style="min-width:280px" placeholder="Remarks (required)" required maxlength="500" />
+            <button class="btn bg-primary">Authorise</button>
+        </form>
+    </div></div>
+}
+
+<div class="pt-form-section"><div class="pt-section-title">Approval &amp; Audit History</div><div class="pt-section-body">
+    @if (Model.History.Any())
+    {
+        <ul class="ot-timeline">
+        @foreach (var h in Model.History)
+        {
+            <li><strong>@h.Action</strong> <span class="ot-note">· @h.ActedOn.ToLocalTime().ToString("dd MMM yyyy HH:mm") · @(h.ActedByName ?? "System")</span>
+                <div class="ot-note">@(h.FromStatus != null ? h.FromStatus + " → " : "")@h.ToStatus@(h.HoursBefore != null || h.HoursAfter != null ? $" · hours {(h.HoursBefore?.ToString("0.00") ?? "-")} → {(h.HoursAfter?.ToString("0.00") ?? "-")}" : "")</div>
+                @if (!string.IsNullOrEmpty(h.Remarks)) { <div>@h.Remarks</div> }</li>
+        }
+        </ul>
+    }
+    else { <div class="pt-empty">No history yet.</div> }
+</div></div>
+
+<partial name="_OvertimeActionModals" />

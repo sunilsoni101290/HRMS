@@ -1,0 +1,189 @@
+@{
+    ViewData["Title"] = "Create Salary Structure - CTC Based";
+}
+
+<style>
+    .ctc-card { background:#fff; border:1px solid #e3e6ea; border-radius:6px; margin-bottom:16px; }
+    .ctc-card h6 { margin:0; padding:10px 14px; border-bottom:1px solid #e3e6ea; font-weight:500; font-size:13px; }
+    .ctc-card .body { padding:12px 14px; }
+    .ctc-table { width:100%; font-size:12.5px; }
+    .ctc-table th { font-weight:500; color:#555; border-bottom:1px solid #e3e6ea; padding:6px 4px; }
+    .ctc-table td { padding:6px 4px; border-bottom:1px solid #f1f2f4; }
+    .ctc-table td.num, .ctc-table th.num { text-align:right; font-variant-numeric:tabular-nums; }
+    .ctc-table tfoot td { font-weight:500; border-top:1px solid #cfd4da; }
+    .ctc-sum { display:flex; flex-wrap:wrap; gap:12px; }
+    .ctc-sum div { flex:1 1 150px; border:1px solid #e3e6ea; border-radius:6px; padding:10px; }
+    .ctc-sum small { color:#777; display:block; }
+    .ctc-sum strong { font-size:16px; font-weight:500; }
+    .ctc-ok { color:#2e7d32; } .ctc-bad { color:#c62828; }
+</style>
+
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="icon-calculator position-left"></i> Create Salary Structure &ndash; CTC Based (Auto Calculation)</h5>
+        <div class="heading-elements">
+            <a asp-controller="CtcSalary" asp-action="Policies" class="btn btn-default">Salary Policy</a>
+            <a asp-controller="SalaryStructure" asp-action="Index" class="btn btn-default"><i class="icon-arrow-left13"></i> Back</a>
+        </div>
+    </div>
+
+    <div class="panel-body">
+        <div id="ctcMsg"></div>
+
+        <div class="ctc-card">
+            <h6>Employee &amp; structure</h6>
+            <div class="body row">
+                <div class="col-md-4 form-group">
+                    <label>Employee *</label>
+                    <select id="employeeId" asp-items="ViewBag.EmployeeList" class="form-control"><option value="">Select Employee</option></select>
+                </div>
+                <div class="col-md-3 form-group">
+                    <label>Effective from *</label>
+                    <input type="date" id="effectiveFrom" class="form-control" />
+                </div>
+                <div class="col-md-5 form-group">
+                    <label>Structure name</label>
+                    <input type="text" id="structureName" class="form-control" maxlength="150" />
+                </div>
+                <div class="col-md-4 form-group">
+                    <label>Monthly CTC (&#8377;) *</label>
+                    <input type="number" id="monthlyCtc" class="form-control" min="1" step="0.01" />
+                </div>
+                <div class="col-md-4 form-group">
+                    <label>Annual CTC (&#8377;) <small class="text-muted">= Monthly &times; 12</small></label>
+                    <input type="text" id="annualCtc" class="form-control" readonly />
+                </div>
+                <div class="col-md-4 form-group">
+                    <label>CTC Salary Policy</label>
+                    <select id="policyId" class="form-control no-search">
+                        <option value="">Auto - policy effective on the date</option>
+                        @foreach (var po in (List<Application.DTOs.Payroll.CtcPolicyOptionDto>)ViewBag.PolicyOptions) { <option value="@po.Id">@po.Text</option> }
+                    </select>
+                </div>
+                <div class="col-md-4 form-group">
+                    <label>TDS per month (&#8377;)</label>
+                    <input type="number" id="tdsMonthly" class="form-control" min="0" step="0.01" value="0" />
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-12">
+                <div class="ctc-card"><h6>Earnings</h6><div class="body">
+                    <table class="ctc-table"><thead><tr><th>Component</th><th>Rule</th><th class="num">Monthly</th><th class="num">Annual</th></tr></thead>
+                        <tbody id="tbEarnings"></tbody><tfoot id="tfEarnings"></tfoot></table></div></div>
+            </div>
+            <div class="col-md-6">
+                <div class="ctc-card"><h6>Employee deductions</h6><div class="body">
+                    <table class="ctc-table"><thead><tr><th>Component</th><th>Rule</th><th class="num">Monthly</th><th class="num">Annual</th></tr></thead>
+                        <tbody id="tbDeductions"></tbody><tfoot id="tfDeductions"></tfoot></table></div></div>
+            </div>
+            <div class="col-md-6">
+                <div class="ctc-card"><h6>Employer benefits (not part of gross / net)</h6><div class="body">
+                    <table class="ctc-table"><thead><tr><th>Component</th><th>Rule</th><th class="num">Monthly</th><th class="num">Annual</th></tr></thead>
+                        <tbody id="tbBenefits"></tbody><tfoot id="tfBenefits"></tfoot></table></div></div>
+            </div>
+        </div>
+
+        <div class="ctc-card"><h6>Summary</h6><div class="body">
+            <div class="ctc-sum" id="ctcSum"></div>
+            <p id="ctcRecon" style="margin:10px 0 0"></p>
+            <ul id="ctcWarn" class="text-warning" style="margin:6px 0 0"></ul>
+        </div></div>
+
+        <div class="text-right">
+            <button type="button" id="btnReset" class="btn btn-default">Reset</button>
+            <button type="button" id="btnPreview" class="btn bg-info">Preview Breakup</button>
+            <button type="button" id="btnSave" class="btn bg-primary">Save Structure</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var timer = null, last = null;
+    function fmt(n) { return Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    function esc(s) { return $('<div>').text(s == null ? '' : s).html(); }
+    function msg(type, text) {
+        $('#ctcMsg').html(text ? '<div class="alert alert-' + type + '">' + esc(text) + '</div>' : '');
+        if (text && $('#ctcMsg')[0] && $('#ctcMsg')[0].scrollIntoView) $('#ctcMsg')[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // Annual CTC = Monthly CTC x 12 (kept to 2 decimals so monthly and annual always reconcile).
+    function annual() { var m = Math.round((parseFloat($('#monthlyCtc').val()) || 0) * 100); return m > 0 ? (m * 12) / 100 : 0; }
+
+    function payload() {
+        return {
+            AnnualCtc: annual(),
+            PolicyId: $('#policyId').val() || null,
+            EmployeeId: $('#employeeId').val() || null,
+            EffectiveFrom: $('#effectiveFrom').val() || null,
+            TdsMonthly: parseFloat($('#tdsMonthly').val()) || 0,
+            StructureName: $('#structureName').val() || null
+        };
+    }
+
+    function rows(list) {
+        return (list || []).map(function (l) {
+            return '<tr><td>' + esc(l.Name) + '</td><td>' + esc(l.Rule) + '</td><td class="num">' + fmt(l.Monthly) + '</td><td class="num">' + fmt(l.Annual) + '</td></tr>';
+        }).join('');
+    }
+    function foot(label, m, a) { return '<tr><td colspan="2">' + label + '</td><td class="num">' + fmt(m) + '</td><td class="num">' + fmt(a) + '</td></tr>'; }
+
+    function render(r) {
+        last = r;
+        $('#tbEarnings').html(rows(r.Earnings));
+        $('#tbDeductions').html(rows(r.Deductions));
+        $('#tbBenefits').html(rows(r.EmployerBenefits));
+        $('#tfEarnings').html(foot('Gross salary', r.MonthlyGross, r.AnnualGross));
+        $('#tfDeductions').html(foot('Total deductions', r.MonthlyEmployeeDeductions, r.AnnualEmployeeDeductions));
+        $('#tfBenefits').html(foot('Total employer benefits', r.MonthlyEmployerBenefits, r.AnnualEmployerBenefits));
+        $('#ctcSum').html(
+            '<div><small>Total monthly CTC</small><strong>' + fmt(r.AnnualCtc / 12) + '</strong></div>' +
+            '<div><small>Total annual CTC</small><strong>' + fmt(r.AnnualCtc) + '</strong></div>' +
+            '<div><small>Annual gross</small><strong>' + fmt(r.AnnualGross) + '</strong></div>' +
+            '<div><small>Employer benefits</small><strong>' + fmt(r.AnnualEmployerBenefits) + '</strong></div>' +
+            '<div><small>Monthly net salary</small><strong>' + fmt(r.MonthlyNet) + '</strong></div>' +
+            '<div><small>Annual net salary</small><strong>' + fmt(r.AnnualNet) + '</strong></div>');
+        $('#ctcRecon').html(r.Reconciled
+            ? '<span class="ctc-ok">Reconciled: gross + employer benefits = ' + fmt(r.CalculatedAnnualCtc) + ' (difference ' + fmt(r.Difference) + ')</span>'
+            : '<span class="ctc-bad">Not reconciled (difference ' + fmt(r.Difference) + ')</span>');
+        $('#ctcWarn').html((r.Warnings || []).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join(''));
+    }
+
+    function clearTables() { $('#tbEarnings,#tbDeductions,#tbBenefits,#tfEarnings,#tfDeductions,#tfBenefits,#ctcSum,#ctcWarn').empty(); $('#ctcRecon').empty(); last = null; }
+
+    function calc() {
+        var p = payload();
+        $('#annualCtc').val(p.AnnualCtc > 0 ? fmt(p.AnnualCtc) : '');
+        if (p.AnnualCtc <= 0) { clearTables(); msg('', ''); return; }
+        $.ajax({
+            url: '@Url.Action("Calculate", "CtcSalary")', type: 'POST', contentType: 'application/json', data: JSON.stringify(p),
+            success: function (r) {
+                if (r.Errors && r.Errors.length) { clearTables(); msg('danger', r.Errors.join(' ')); if (r.Earnings && r.Earnings.length) render(r); }
+                else { msg('', ''); render(r); }
+            },
+            error: function (x) { clearTables(); msg('danger', (x.responseJSON && x.responseJSON.Message) || 'Calculation failed.'); }
+        });
+    }
+
+    $('#monthlyCtc,#policyId,#tdsMonthly,#employeeId,#effectiveFrom').on('input change', function () { clearTimeout(timer); timer = setTimeout(calc, 350); });
+    $('#btnPreview').on('click', calc);
+    $('#btnReset').on('click', function () { $('#annualCtc,#structureName,#monthlyCtc,#policyId').val(''); $('#tdsMonthly').val(0); $('#employeeId').val(''); clearTables(); msg('', ''); });
+
+    $('#btnSave').on('click', function () {
+        var p = payload();
+        if (!p.EmployeeId || !p.EffectiveFrom || p.AnnualCtc <= 0) { msg('danger', 'Employee, effective date and monthly CTC are required.'); return; }
+        if (!last || (last.Errors && last.Errors.length)) { msg('danger', 'Fix the calculation errors before saving.'); return; }
+        if (!last.Reconciled) { msg('danger', 'The structure does not reconcile with the CTC (difference ' + fmt(last.Difference) + '). Adjust the CTC or fixed components before saving.'); return; }
+        $('#btnSave').prop('disabled', true);
+        $.ajax({
+            url: '@Url.Action("Save", "CtcSalary")', type: 'POST', contentType: 'application/json', data: JSON.stringify(p),
+            success: function () { window.location = '@Url.Action("Index", "SalaryStructure")'; },
+            error: function (x) { $('#btnSave').prop('disabled', false); msg('danger', (x.responseJSON && x.responseJSON.Message) || 'Save failed.'); }
+        });
+    });
+})();
+</script>
+}

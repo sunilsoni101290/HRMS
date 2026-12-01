@@ -1,0 +1,131 @@
+﻿@using Microsoft.AspNetCore.Mvc.Rendering
+@model CompanyDto
+@{
+    var isEdit = !string.IsNullOrEmpty(Model.Id);
+    string DateVal(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "";
+}
+<div class="cmp-steps cmp-noprint">
+    <div class="cmp-step active"><span class="n">1</span>Company Info</div>
+    <div class="cmp-step"><span class="n">2</span>Legal &amp; Tax</div>
+    <div class="cmp-step"><span class="n">3</span>Contact &amp; Address</div>
+    <div class="cmp-step"><span class="n">4</span>Business Info</div>
+    <div class="cmp-step"><span class="n">5</span>Review &amp; Save</div>
+</div>
+
+<form id="cmpForm" asp-action="@(isEdit ? "Edit" : "Create")" method="post" enctype="multipart/form-data" novalidate
+      data-states-url="@Url.Action("GetStatesByCountry")" data-cities-url="@Url.Action("GetCityByState")">
+    <input asp-for="Id" type="hidden" />
+    <input asp-for="TenantId" type="hidden" />
+    <input asp-for="CreatedBy" type="hidden" />
+    <input asp-for="Logo" type="hidden" />
+    <input type="hidden" name="RemoveLogo" value="false" />
+
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <div class="alert alert-danger py-2" asp-validation-summary="ModelOnly"></div>
+    }
+
+    <div class="cmp-card cmp-card-body">
+        <!-- Step 1 -->
+        <section class="cmp-pane">
+            <h5>Company Information</h5>
+            <div class="row">
+                <div class="col-md-6 cmp-f"><label class="control-label cmp-req" asp-for="Name"></label>
+                    <input asp-for="Name" class="form-control" maxlength="200" /><span asp-validation-for="Name" class="text-danger small"></span></div>
+                <div class="col-md-6 cmp-f"><label class="control-label cmp-req" asp-for="Code"></label>
+                    <input asp-for="Code" class="form-control" maxlength="50" /><span asp-validation-for="Code" class="text-danger small"></span></div>
+                <div class="col-xs-12 cmp-f">
+                    <label class="control-label">Company Logo</label>
+                    <div class="cmp-logo-box">
+                        <div id="logoPrev" class="cmp-logo-prev">
+                            @if (!string.IsNullOrEmpty(Model.Logo)) { <img src="@Model.Logo" alt="Current logo" /> } else { <span>No logo</span> }
+                        </div>
+                        <div>
+                            <input type="file" name="LogoFile" class="form-control input-sm" accept=".jpg,.jpeg,.png" />
+                            <div class="small text-muted mt-1">JPG or PNG, up to 2 MB.</div>
+                            <div class="mt-2 cmp-flex">
+                                <button type="button" id="logoRemove" class="btn btn-sm btn-danger">Remove</button>
+                                <button type="button" id="logoReset" class="btn btn-sm btn-default">Undo</button>
+                            </div>
+                            <span asp-validation-for="LogoFile" class="text-danger small"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Step 2 -->
+        <section class="cmp-pane">
+            <h5>Legal &amp; Tax</h5>
+            <div class="row">
+                <div class="col-md-4 cmp-f"><label class="control-label" asp-for="GSTNumber"></label>
+                    <input asp-for="GSTNumber" class="form-control" maxlength="15" placeholder="22AAAAA0000A1Z5" /><span asp-validation-for="GSTNumber" class="text-danger small"></span></div>
+                <div class="col-md-4 cmp-f"><label class="control-label" asp-for="PANNumber"></label>
+                    <input asp-for="PANNumber" class="form-control" maxlength="10" placeholder="ABCDE1234F" /><span asp-validation-for="PANNumber" class="text-danger small"></span></div>
+                <div class="col-md-4 cmp-f"><label class="control-label" asp-for="CINNumber"></label>
+                    <input asp-for="CINNumber" class="form-control" maxlength="50" /><span asp-validation-for="CINNumber" class="text-danger small"></span></div>
+            </div>
+        </section>
+
+        <!-- Step 3 -->
+        <section class="cmp-pane">
+            <h5>Contact &amp; Address</h5>
+            <div class="row">
+                <div class="col-md-4 cmp-f"><label class="control-label cmp-req" asp-for="Phone"></label>
+                    <input asp-for="Phone" class="form-control" maxlength="15" /><span asp-validation-for="Phone" class="text-danger small"></span></div>
+                <div class="col-md-4 cmp-f"><label class="control-label" asp-for="AlternatePhone"></label>
+                    <input asp-for="AlternatePhone" class="form-control" maxlength="15" /><span asp-validation-for="AlternatePhone" class="text-danger small"></span></div>
+                <div class="col-md-4 cmp-f"><label class="control-label" asp-for="Email"></label>
+                    <input asp-for="Email" type="email" class="form-control" maxlength="150" /><span asp-validation-for="Email" class="text-danger small"></span></div>
+                <div class="col-xs-12 cmp-f"><label class="control-label" asp-for="Address"></label>
+                    <textarea asp-for="Address" class="form-control" rows="2" maxlength="500"></textarea><span asp-validation-for="Address" class="text-danger small"></span></div>
+                <div class="col-md-3 cmp-f"><label class="control-label cmp-req">Country</label>
+                    <select asp-for="CountryId" asp-items="@((List<SelectListItem>)ViewBag.CountryList)" class="form-control"><option value="">-- Select Country --</option></select>
+                    <span asp-validation-for="CountryId" class="text-danger small"></span></div>
+                <div class="col-md-3 cmp-f"><label class="control-label cmp-req">State</label>
+                    <select asp-for="StateId" asp-items="@((List<SelectListItem>)ViewBag.StateList)" class="form-control"><option value="">-- Select State --</option></select>
+                    <span asp-validation-for="StateId" class="text-danger small"></span></div>
+                <div class="col-md-3 cmp-f"><label class="control-label cmp-req">City</label>
+                    <select asp-for="CityId" asp-items="@((List<SelectListItem>)ViewBag.CityList)" class="form-control"><option value="">-- Select City --</option></select>
+                    <span asp-validation-for="CityId" class="text-danger small"></span></div>
+                <div class="col-md-3 cmp-f"><label class="control-label cmp-req" asp-for="Pincode"></label>
+                    <input asp-for="Pincode" class="form-control" maxlength="10" /><span asp-validation-for="Pincode" class="text-danger small"></span></div>
+            </div>
+        </section>
+
+        <!-- Step 4 -->
+        <section class="cmp-pane">
+            <h5>Business Information</h5>
+            <div class="row">
+                <div class="col-md-4 cmp-f"><label class="control-label cmp-req" asp-for="OwnershipType"></label>
+                    <select asp-for="OwnershipType" asp-items="@((List<SelectListItem>)ViewBag.OwnershipTypeList)" class="form-control"></select></div>
+                <div class="col-md-4 cmp-f"><label class="control-label cmp-req" asp-for="BusinessCategory"></label>
+                    <select asp-for="BusinessCategory" asp-items="@((List<SelectListItem>)ViewBag.BusinessCategoryList)" class="form-control"></select></div>
+                <div class="col-md-4 cmp-f"><label class="control-label" asp-for="IncorporationDate"></label>
+                    <input name="IncorporationDate" id="IncorporationDate" type="date" class="form-control" value="@DateVal(Model.IncorporationDate)" max="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    <span asp-validation-for="IncorporationDate" class="text-danger small"></span></div>
+                <div class="col-md-6 cmp-f"><label class="control-label" asp-for="WebsiteUrl"></label>
+                    <input asp-for="WebsiteUrl" class="form-control" placeholder="https://example.com" /><span asp-validation-for="WebsiteUrl" class="text-danger small"></span></div>
+            </div>
+        </section>
+
+        <!-- Step 5 -->
+        <section class="cmp-pane">
+            <h5>Review &amp; Save</h5>
+            <p class="text-muted small">Please check the details below. Use Back to change anything.</p>
+            <div id="wzReview"></div>
+            <div id="wzLogoNote" class="small text-muted"></div>
+        </section>
+
+        <div class="cmp-wiz-foot cmp-noprint">
+            <div class="cmp-flex">
+                <a asp-action="Index" class="btn btn-default">Cancel</a>
+                <button type="button" id="wzPrev" class="btn btn-default">Back</button>
+            </div>
+            <div>
+                <button type="button" id="wzNext" class="btn btn-primary">Next</button>
+                <button type="submit" id="wzSave" class="btn btn-success" style="display:none">@(isEdit ? "Update Company" : "Save Company")</button>
+            </div>
+        </div>
+    </div>
+</form>

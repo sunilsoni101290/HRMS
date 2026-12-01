@@ -1,0 +1,23 @@
+@model Application.DTOs.Payroll.StipendProcessingCreateRequest
+@{ ViewData["Title"] = "New Stipend Run"; }
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+<div class="cp-page">
+    <div class="cp-head"><div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span> <a asp-action="Index">Stipend Processing</a> <span>/</span> <b>New Run</b></div>
+        <div class="cp-head-main"><h4 class="cp-title"><i class="bi bi-calendar-check"></i> New Stipend Run</h4></div></div></div>
+    <div class="cp-note info"><i class="bi bi-info-circle-fill"></i><div>The run is calculated from every active stipend assignment that overlaps the month, using each structure's own proration, attendance and rounding rules.
+        Employees already included in another live run for the same month are skipped, so nobody is paid twice. You can review and adjust deductions before submitting.</div></div>
+    <form asp-action="Create" method="post" novalidate>
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-calendar3"></i> Period</h5></div><div class="cp-card-b"><div class="cp-grid">
+            <div class="cp-f c3"><label>Month <span class="req">*</span></label><select name="Month" class="form-control no-search">
+                @for (int m = 1; m <= 12; m++) { <option value="@m" selected="@(Model.Month == m)">@System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m)</option> }</select></div>
+            <div class="cp-f c3"><label>Year <span class="req">*</span></label><input name="Year" type="number" min="2000" max="2100" class="form-control" value="@Model.Year" /></div>
+            <div class="cp-f c2" style="flex-basis:50%;max-width:50%"><label>Remarks</label><input name="Remarks" class="form-control" maxlength="500" value="@Model.Remarks" placeholder="optional" /></div>
+        </div></div></div>
+        <div class="cp-foot"><div class="cp-foot-btns">
+            <a asp-action="Index" class="cp-btn">Cancel</a>
+            <button type="submit" class="cp-btn primary"><i class="bi bi-calculator"></i> Calculate &amp; Create Run</button></div></div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>

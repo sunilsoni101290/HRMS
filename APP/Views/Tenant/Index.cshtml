@@ -105,7 +105,8 @@
 
                             <a asp-action="Delete"
                                asp-route-id="@item.Id"
-                               class="btn btn-danger btn-icon">
+                               class="btn btn-danger btn-icon"
+ onclick="return confirmSweetDelete(event, this, 'Delete this tenant?');">
 
                                 <i class="icon-trash"></i>
 

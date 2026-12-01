@@ -1,0 +1,15 @@
+@model APP.Models.DTOs.CtcPolicyHeaderVm
+@* Breadcrumb + title + status (+ optional info chips). Page-specific action buttons are placed beside it by the page. *@
+<div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+    <div class="cp-crumb">
+        <a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span>
+        <span>Payroll</span> <span>/</span>
+        <a asp-controller="CtcSalary" asp-action="Policies">CTC Salary Policies</a> <span>/</span>
+        <b>@Model.CrumbLast</b>
+    </div>
+    <div class="cp-head-main">
+        <h4 class="cp-title"><i class="@Model.Icon"></i> @Model.Title</h4>
+        @if (!string.IsNullOrEmpty(Model.StatusText)) { <partial name="_PolicyStatusBadge" model="Model.StatusText" /> }
+        @foreach (var c in Model.Chips) { <span class="cp-chip">@c.Label: <b>@c.Value</b></span> }
+    </div>
+</div>

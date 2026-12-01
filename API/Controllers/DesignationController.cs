@@ -55,6 +55,15 @@ namespace API.Controllers
         {
             var result = await _service.UpdateAsync(id, dto);
 
+            // UpdateAsync returns the id on success, otherwise a message
+            // ("Designation Not Found" or the exception text). Previously
+            // every outcome was reported as "Updated Successfully".
+            if (result == "Designation Not Found")
+                return NotFound(new { Message = result });
+
+            if (result != id)
+                return BadRequest(new { Message = "Unable to update designation.", Error = result });
+
             return Ok(new
             {
                 Message = "Designation Updated Successfully",

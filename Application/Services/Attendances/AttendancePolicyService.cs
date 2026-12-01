@@ -108,6 +108,8 @@ namespace Application.Services.Attendances
                 IsActive = dto.IsActive,
 
                 MaxRegularizationRequestsPerMonth = dto.MaxRegularizationRequestsPerMonth,
+                RegularizationWindowDays = dto.RegularizationWindowDays,
+                RegularizationAttachmentRequired = dto.RegularizationAttachmentRequired,
                 MaxWfhDaysPerMonth = dto.MaxWfhDaysPerMonth,
                 LateMarkGraceCount = dto.LateMarkGraceCount,
                 LateMarkPenaltyType = (LateMarkPenaltyType)dto.LateMarkPenaltyType,
@@ -152,6 +154,8 @@ namespace Application.Services.Attendances
             entity.IsActive = dto.IsActive;
 
             entity.MaxRegularizationRequestsPerMonth = dto.MaxRegularizationRequestsPerMonth;
+            entity.RegularizationWindowDays = dto.RegularizationWindowDays;
+            entity.RegularizationAttachmentRequired = dto.RegularizationAttachmentRequired;
             entity.MaxWfhDaysPerMonth = dto.MaxWfhDaysPerMonth;
             entity.LateMarkGraceCount = dto.LateMarkGraceCount;
             entity.LateMarkPenaltyType = (LateMarkPenaltyType)dto.LateMarkPenaltyType;
@@ -216,6 +220,9 @@ namespace Application.Services.Attendances
             if (dto.MaxRegularizationRequestsPerMonth < 0)
                 throw new Exception("Max Regularization Requests / Month cannot be negative.");
 
+            if (dto.RegularizationWindowDays < 0)
+                throw new Exception("Regularization Window (days) cannot be negative.");
+
             if (dto.MaxWfhDaysPerMonth < 0)
                 throw new Exception("Max WFH Days / Month cannot be negative.");
 
@@ -268,6 +275,8 @@ namespace Application.Services.Attendances
                 IsActive = entity.IsActive,
 
                 MaxRegularizationRequestsPerMonth = entity.MaxRegularizationRequestsPerMonth,
+                RegularizationWindowDays = entity.RegularizationWindowDays,
+                RegularizationAttachmentRequired = entity.RegularizationAttachmentRequired,
                 MaxWfhDaysPerMonth = entity.MaxWfhDaysPerMonth,
                 LateMarkGraceCount = entity.LateMarkGraceCount,
                 LateMarkPenaltyType = (int)entity.LateMarkPenaltyType,

@@ -1,0 +1,8 @@
+@model Application.DTOs.Payroll.StipendProcessingDto
+<div class="dropdown ei-menu ei-rowactions">
+    <button type="button" class="btn btn-default btn-icon ei-dots" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Row actions">&#8942;</button>
+    <ul class="dropdown-menu dropdown-menu-right">
+        <li class="ei-mi"><a asp-action="Details" asp-route-id="@Model.Id" class="ei-mi-item"><i class="icon-eye"></i><span class="ei-mi-text">View Details</span></a></li>
+        @if ((bool)(ViewBag.CanExport ?? false)) { <li class="ei-mi"><a asp-action="Export" asp-route-id="@Model.Id" class="ei-mi-item"><i class="icon-file-excel"></i><span class="ei-mi-text">Export Excel</span></a></li> }
+    </ul>
+</div>

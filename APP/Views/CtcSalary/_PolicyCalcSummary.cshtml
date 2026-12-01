@@ -1,0 +1,16 @@
+@* Right-hand live calculation panel of the editor (sticky; moves below the form on small screens).
+   Sends the UNSAVED form values to the server, which runs the existing CtcSalaryCalculationEngine. *@
+<div class="cp-card" id="cpCalc">
+    <div class="cp-card-h"><h5><i class="bi bi-calculator"></i> Live Calculation Summary</h5></div>
+    <div class="cp-card-b">
+        <div class="cp-f" style="padding:0">
+            <label for="cpCtc">Annual CTC (&#8377;) - sample for preview</label>
+            <div class="cp-ctc-input"><input id="cpCtc" type="number" step="any" min="0" class="form-control" placeholder="Enter annual CTC" /></div>
+        </div>
+        <div class="cp-f" style="padding:0">
+            <label for="cpPt">Sample Professional Tax / month (&#8377;) <small class="text-muted" style="font-weight:400">optional - PT is location based</small></label>
+            <input id="cpPt" type="number" step="any" min="0" class="form-control" placeholder="0" />
+        </div>
+        <partial name="_PolicyCalcTables" model="false" />
+    </div>
+</div>

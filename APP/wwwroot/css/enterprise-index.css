@@ -1,0 +1,139 @@
+/* =====================================================================
+   Enterprise Index Page standard (ei-*)
+   One source of truth for every module's list/Index page.
+   - New/shared markup uses ei-* classes (see Views/Shared/_Index*.cshtml).
+   - Existing Limitless pages (.panel-flat + table.datatable-basic) are tagged
+     ".ei-page" at runtime by js/enterprise-index.js and normalised below,
+     so module markup, columns and filters are left untouched.
+   ===================================================================== */
+:root{
+  --ei-navy:#0f2747;--ei-blue:#1d5fd1;--ei-border:#e3e8ef;--ei-muted:#6b7a90;--ei-bg:#f8fafc;
+  --ei-ok-bg:#e3f6ea;--ei-ok:#17803f;--ei-off-bg:#fdeaea;--ei-off:#b83232;--ei-radius:10px;--ei-ctl:40px;
+}
+
+/* ---------- page header ---------- */
+.ei-head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:16px}
+.ei-title{margin:0;font-weight:700;color:var(--ei-navy);font-size:20px}
+.ei-sub{margin:2px 0 0;color:var(--ei-muted);font-size:13px}
+.ei-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ei-actions .btn,.ei-page .heading-elements .btn{height:36px;border-radius:8px;font-weight:600;font-size:13px;line-height:1.2}
+
+/* ---------- cards / stats / filters ---------- */
+.ei-card{background:#fff;border:1px solid var(--ei-border);border-radius:var(--ei-radius);box-shadow:0 1px 3px rgba(15,39,71,.05)}
+.ei-card-body{padding:16px 18px}
+.ei-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.ei-stat{display:flex;gap:12px;align-items:center;padding:14px 16px}
+.ei-stat .ico{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;background:#e8f0fe;color:var(--ei-blue)}
+.ei-stat.ok .ico{background:#e3f6ea;color:#1a8a4a}.ei-stat.off .ico{background:#fdeaea;color:#c43c3c}
+.ei-stat.warn .ico{background:#fff3e0;color:#d9822b}.ei-stat.alt .ico{background:#efe9fb;color:#6b46c1}
+.ei-stat .num{font-size:22px;font-weight:700;color:var(--ei-navy);line-height:1}
+.ei-stat .lbl{font-size:12px;color:var(--ei-muted)}
+.ei-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+.ei-filters label{display:block;font-size:12px;color:var(--ei-muted);margin-bottom:4px}
+.ei-filters .form-control{height:var(--ei-ctl)}
+.ei-filters .btn{height:var(--ei-ctl)}
+select.form-control{-webkit-appearance:menulist;appearance:auto;background-color:#fff}
+
+/* ---------- table (shared by ei-table and legacy .ei-page) ---------- */
+.ei-table,.ei-page table.datatable-basic,.ei-page table.table{width:100%;border-collapse:collapse}
+.ei-table th,.ei-page table.datatable-basic>thead>tr>th,.ei-page table.table>thead>tr>th{
+  font-size:12px;text-transform:uppercase;letter-spacing:.03em;color:var(--ei-muted);background:var(--ei-bg);
+  padding:10px 12px;border-bottom:1px solid var(--ei-border);white-space:nowrap;font-weight:600}
+.ei-table td,.ei-page table.datatable-basic>tbody>tr>td,.ei-page table.table>tbody>tr>td{
+  padding:10px 12px;border-top:0;border-bottom:1px solid #eef1f6;vertical-align:middle;font-size:13.5px;height:52px}
+.ei-table tr:hover td,.ei-page table.datatable-basic>tbody>tr:hover>td{background:#fafcff}
+.ei-page table.datatable-basic>thead>tr>th.text-center,.ei-page table.datatable-basic>tbody>tr>td.text-center{text-align:center}
+.ei-code{display:inline-block;padding:2px 8px;border-radius:6px;background:#eaf1ff;color:var(--ei-blue);font-weight:600;font-size:12px}
+.ei-empty{text-align:center;color:var(--ei-muted);padding:36px 0}
+
+/* ---------- badges ---------- */
+.ei-badge,.ei-page table .label{display:inline-block;padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;line-height:1.4}
+.ei-badge.on{background:var(--ei-ok-bg);color:var(--ei-ok)}.ei-badge.off{background:var(--ei-off-bg);color:var(--ei-off)}
+
+/* ---------- row actions ---------- */
+.ei-rowactions{display:inline-flex;gap:6px;align-items:center;justify-content:center}
+.ei-inline{display:inline;margin:0}
+.ei-page td .btn-icon,.ei-rowactions .btn-icon{width:32px;height:32px;padding:0;border-radius:8px!important;display:inline-flex;align-items:center;justify-content:center;margin:0 2px 0 0}
+.ei-page td .btn-group{display:inline-flex;gap:4px}
+.ei-page td .btn-group>.btn+.btn{margin-left:0}
+.ei-menu{display:inline-block}
+.ei-menu .dropdown-menu{min-width:170px}
+.ei-menu .dropdown-menu>li>a,.ei-menu .dropdown-menu>li>form>button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 16px;color:#333;white-space:nowrap;cursor:pointer}
+.ei-menu .dropdown-menu>li>a:hover,.ei-menu .dropdown-menu>li>form>button:hover{background:#f1f5fb}
+.ei-menu .dropdown-menu .text-danger{color:#c43c3c}
+
+/* ---------- legacy page header (panel-heading) ---------- */
+.ei-page>.panel-heading{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.ei-page>.panel-heading .panel-title{font-weight:700;color:var(--ei-navy);font-size:18px;float:none}
+.ei-page>.panel-heading .heading-elements{position:static;display:flex;flex-wrap:wrap;gap:8px;align-items:center;float:none;margin:0;padding:0;background:none;height:auto}
+
+/* ---------- DataTables controls (search / page size / info / pager) ---------- */
+.ei-page .dataTables_wrapper{padding:0 4px}
+.ei-page .dataTables_length,.ei-page .dataTables_filter{margin:12px 8px}
+.ei-page .dataTables_length select,.ei-page .dataTables_filter input{height:36px;border:1px solid #d5dce8;border-radius:8px;padding:4px 10px;outline:none}
+.ei-page .dataTables_filter input{min-width:220px}
+.ei-page .dataTables_info{padding:14px 8px;color:var(--ei-muted);font-size:13px}
+.ei-page .dataTables_paginate{margin:10px 8px}
+.ei-page .dataTables_paginate .paginate_button{border-radius:8px!important;margin:0 2px;padding:5px 12px;border:1px solid var(--ei-border)!important;background:#fff!important;color:var(--ei-navy)!important}
+.ei-page .dataTables_paginate .paginate_button.current{background:var(--ei-blue)!important;border-color:var(--ei-blue)!important;color:#fff!important}
+.ei-page .dataTables_paginate .paginate_button.disabled{opacity:.5;cursor:default}
+.ei-ext-search .dataTables_filter{display:none}   /* page has its own search box, bound to the table by enterprise-index.js */
+
+/* ---------- responsive: desktop / tablet / mobile ---------- */
+@media (max-width:991px){
+  .ei-page .dataTables_wrapper,.ei-page>.panel-body{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .ei-page table.datatable-basic{min-width:640px}
+  .ei-page .dataTables_filter input{min-width:0;width:100%}
+}
+@media (max-width:767px){
+  .ei-head,.ei-page>.panel-heading{flex-direction:column;align-items:stretch}
+  .ei-actions,.ei-page>.panel-heading .heading-elements{width:100%}
+  .ei-actions .btn,.ei-page .heading-elements .btn{flex:1 1 auto}
+  .ei-page .dataTables_length,.ei-page .dataTables_filter,.ei-page .dataTables_info,.ei-page .dataTables_paginate{float:none;text-align:left;margin:8px 0}
+  .ei-stats{grid-template-columns:repeat(2,1fr)}
+}
+@media print{.ei-actions,.ei-filters,.dataTables_length,.dataTables_filter,.dataTables_paginate,.ei-rowactions{display:none!important}}
+
+/* ---------- action-cell normalisation (see normaliseActions in enterprise-index.js) ---------- */
+.ei-page td .ei-iconlist{display:inline-flex;gap:6px;margin:0;padding:0;list-style:none}
+.ei-page td .ei-iconlist>li{margin:0;padding:0;display:inline-block}
+.ei-page td .btn-icon i{margin:0;font-size:14px;line-height:1}
+
+/* ---------- pages that already use the ent-* header / filter / list card (Employee, Attendance, Leave) ---------- */
+.ent-page-header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;margin-bottom:16px}
+.ent-page-header h4{font-size:20px;color:var(--ei-navy)}
+.ent-page-header-actions .btn,.ei-page .heading-elements .btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:8px;font-weight:600;font-size:13px}
+.ent-page-header-actions .btn i,.ei-page .heading-elements .btn i{margin:0}
+.ent-filter-card .form-control,.ent-filter-card select.form-control{height:var(--ei-ctl)}
+.ent-list-card.ei-page{border-radius:var(--ei-radius)}
+.panel-heading>.ei-head{margin:0;width:100%}
+@media (max-width:767px){.ent-page-header{flex-direction:column;align-items:stretch}.ent-page-header-actions{width:100%}.ent-page-header-actions .btn{flex:1 1 auto;justify-content:center}}
+
+/* ---------- standard three-dots row menu ---------- */
+.ei-menu{display:inline-block;position:relative}
+.ei-menu .ei-dots{width:34px;height:34px;padding:0;border-radius:8px!important;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1;font-weight:700}
+.ei-menu .dropdown-menu{min-width:180px;padding:6px;border-radius:10px;border:1px solid var(--ei-border);box-shadow:0 10px 28px rgba(15,39,71,.16);z-index:1060}
+.ei-menu .dropdown-menu>li.ei-mi{padding:0;margin:0}
+.ei-menu .dropdown-menu .ei-mi-item,
+.ei-menu .dropdown-menu>li>form.ei-mi-item>button,
+.ei-menu .dropdown-menu>li>a{
+  display:flex!important;align-items:center;gap:10px;width:100%;height:auto;min-height:36px;margin:0;padding:7px 12px!important;text-align:left;
+  background:none!important;border:0!important;box-shadow:none!important;border-radius:7px!important;color:#2d3b52!important;
+  font-size:13px;font-weight:500;white-space:nowrap;cursor:pointer}
+.ei-menu .dropdown-menu .ei-mi-item:hover,
+.ei-menu .dropdown-menu>li>form.ei-mi-item>button:hover,
+.ei-menu .dropdown-menu>li>a:hover{background:#f1f5fb!important}
+.ei-menu .dropdown-menu form.ei-mi-item{display:block!important;padding:0!important;min-height:0}
+.ei-menu .dropdown-menu .ei-mi-item i{width:16px;margin:0!important;text-align:center;font-size:14px;color:var(--ei-muted)}
+.ei-menu .dropdown-menu .ei-mi-danger .ei-mi-item,
+.ei-menu .dropdown-menu .ei-mi-danger .ei-mi-item i,
+.ei-menu .dropdown-menu .ei-mi-danger button{color:#c43c3c!important}
+.ei-menu .dropdown-menu .ei-mi-danger .ei-mi-item:hover,.ei-menu .dropdown-menu .ei-mi-danger button:hover{background:#fdeaea!important}
+.ei-menu .dropdown-menu>li.divider{margin:6px 0}
+.ei-menu.dropup .dropdown-menu{top:auto;bottom:100%;margin-bottom:4px}
+/* the menu must not be clipped by the table card / scroll wrapper */
+.ei-page .dataTables_wrapper,.ei-card{overflow:visible}
+@media (max-width:991px){.ei-page .dataTables_wrapper{overflow-x:auto;padding-bottom:140px;margin-bottom:-140px}}
+
+/* floating row-menu layer (moved to <body> while open) */
+.ei-menu.ei-float{position:static;display:block;width:0;height:0}

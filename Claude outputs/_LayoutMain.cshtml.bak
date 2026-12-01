@@ -1,0 +1,825 @@
+@{
+    Layout = null;
+    var pageTitle = ViewBag.Title ?? "HRMS Dashboard";
+}
+
+@using Microsoft.AspNetCore.Http
+@using APP.Services.Interfaces
+@using APP.Models.DTOs
+@using Microsoft.Extensions.Configuration
+@using System.Text.Json
+
+@inject IConfiguration Configuration
+@inject IApiService apiService
+@inject IHttpContextAccessor HttpContextAccessor
+
+
+@{
+    var fullName = HttpContextAccessor.HttpContext.Session.GetString("FullName");
+    var designation = HttpContextAccessor.HttpContext.Session.GetString("Designation");
+    var rolename = HttpContextAccessor.HttpContext.Session.GetString("RoleName");
+    var userId = HttpContextAccessor.HttpContext.Session.GetString("UserId");
+
+    //var profileImage = HttpContextAccessor.HttpContext.Session.GetString("ProfileImage");
+
+    List<AppFeatureDto> menus = new();
+
+    try
+    {
+        var apiBaseUrl = @Configuration["ApiSettings:BaseUrl"];
+
+        // Role-based menu for the signed-in user; falls back to the full menu.
+        var menuUrl = string.IsNullOrEmpty(userId)
+            ? $"{apiBaseUrl}AppFeatures/menu"
+            : $"{apiBaseUrl}AppFeatures/menu/user/{userId}";
+
+        menus = await apiService
+            .GetAsync<List<AppFeatureDto>>(menuUrl);
+    }
+    catch
+    {
+        menus = new List<AppFeatureDto>();
+    }
+
+    var parentMenus = menus
+        .Where(x => x.ParentFeatureId == null)
+        .OrderBy(x => x.DisplayOrder)
+        .ToList();
+
+	string currentPath = Context.Request.Path.Value?.ToLower() ?? "";
+
+    // ==================================================================
+    // MENU BAR REDESIGN - Favorites / Quick Access
+    // ==================================================================
+    // Fetched alongside the menu itself (same request-per-page-load
+    // pattern as `menus` above) so the Quick Access section renders on
+    // first paint with no extra client round-trip. Failure here (API down,
+    // brand new user with no favorites yet) degrades to "no Quick Access
+    // section" - it never blocks the rest of the sidebar from rendering.
+    List<AppFeatureDto> favorites = new();
+
+    if (!string.IsNullOrEmpty(userId))
+    {
+        try
+        {
+            var apiBaseUrl = @Configuration["ApiSettings:BaseUrl"];
+            favorites = await apiService
+                .GetAsync<List<AppFeatureDto>>($"{apiBaseUrl}AppFeatures/favorites/user/{userId}");
+        }
+        catch
+        {
+            favorites = new List<AppFeatureDto>();
+        }
+    }
+
+    var favoriteIds = (favorites ?? new List<AppFeatureDto>())
+        .Where(f => !string.IsNullOrEmpty(f.Id))
+        .Select(f => f.Id)
+        .ToHashSet();
+
+    // ==================================================================
+    // MENU BAR REDESIGN - dynamic breadcrumbs
+    // ==================================================================
+    // Every previous page showed a hardcoded "Home" breadcrumb regardless
+    // of where you were. Resolve the current page's own AppFeature (by URL
+    // prefix match, same rule already used for sidebar active-highlighting
+    // above) and, if it has a parent group, that parent too - built from
+    // data already loaded for the sidebar, no extra query.
+    AppFeatureDto currentFeature = menus
+        .Where(x => !string.IsNullOrEmpty(x.Url) && currentPath.StartsWith(Url.Content(x.Url).ToLower()))
+        .OrderByDescending(x => Url.Content(x.Url).Length) // longest/most specific URL match wins
+        .FirstOrDefault();
+
+    AppFeatureDto currentFeatureParent = currentFeature?.ParentFeatureId != null
+        ? menus.FirstOrDefault(x => x.Id == currentFeature.ParentFeatureId)
+        : null;
+
+    // ==================================================================
+    // MENU BAR REDESIGN - client-side global menu search index
+    // ==================================================================
+    // Leaf items only (a bare group header has no Url to navigate to and
+    // would just be dead weight in search results). Built from the same
+    // already role/permission-filtered `menus` list - search can never
+    // surface something the user is not otherwise allowed to see.
+    var searchIndex = menus
+        .Where(x => !string.IsNullOrEmpty(x.Url) && !string.IsNullOrEmpty(x.ControllerName))
+        .Select(x => new
+        {
+            id = x.Id,
+            name = x.Name,
+            url = Url.Content(x.Url),
+            icon = string.IsNullOrEmpty(x.Icon) ? "bi bi-dot" : x.Icon,
+            group = menus.FirstOrDefault(p => p.Id == x.ParentFeatureId)?.Name ?? ""
+        })
+        .ToList();
+
+    var searchIndexJson = JsonSerializer.Serialize(searchIndex);
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+
+	<link rel="apple-touch-icon" sizes="180x180" href="~/images/favicon_io/apple-touch-icon.png">
+	<link rel="icon" type="image/png" sizes="32x32" href="~/images/favicon_io/favicon-32x32.png">
+	<link rel="icon" type="image/png" sizes="16x16" href="~/images/favicon_io/favicon-16x16.png">
+	<link rel="manifest" href="~/images/favicon_io/site.webmanifest">
+	<title>PROSAEC TOTAL | HRMS </title>
+
+	<!-- Global stylesheets -->
+	<link href="https://fonts.googleapis.com/css?family=Roboto:400,300,100,500,700,900" rel="stylesheet" type="text/css">
+	<link href="~/global_assets/css/icons/icomoon/styles.css" rel="stylesheet" type="text/css">
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" type="text/css">
+	<link href="~/assets/css/bootstrap.min.css" rel="stylesheet" type="text/css">
+	<link href="~/assets/css/core.min.css" rel="stylesheet" type="text/css">
+	<link href="~/assets/css/components.min.css" rel="stylesheet" type="text/css">
+	<link href="~/assets/css/colors.min.css" rel="stylesheet" type="text/css">
+
+	<!-- Enterprise design system - centralized tokens + reusable component
+	     classes (KPI cards, panels, feed lists, empty/loading states, table
+	     toolbar, form sections, status pills) shared across every module.
+	     Loaded once here so any view can use the "ent-*" classes without
+	     re-declaring them in a page-local <style> block. -->
+	<link href="~/css/design-system.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<!-- Collapsed-sidebar tooltips + nested flyout menus (see wwwroot/js/sidebar-flyout.js). -->
+	<link href="~/css/sidebar-flyout.css" rel="stylesheet" type="text/css" asp-append-version="true">
+
+	<!-- Sidebar redesign -->
+	<style>
+		.sidebar-main .sidebar-content { background: #1b2a4a; }
+		.navigation-main > li > a {
+			color: #cfd8e6; padding: 11px 20px; font-size: 13px;
+			border-left: 3px solid transparent; transition: all .15s ease;
+		}
+		.navigation-main > li > a > i,
+		.navigation-main > li > a > [class^="bi-"],
+		.navigation-main > li > a > [class^="icon-"] {
+			margin-right: 12px; font-size: 16px; min-width: 18px; text-align: center;
+			display: inline-block; vertical-align: middle; opacity: .9;
+		}
+		.navigation-main > li > a:hover {
+			background: rgba(255,255,255,.06); color: #fff; border-left-color: #4e9cff;
+		}
+		.navigation-main > li.active > a,
+		.navigation-main > li.active > a:hover {
+			background: linear-gradient(90deg, rgba(78,156,255,.22), rgba(78,156,255,0));
+			color: #fff; border-left-color: #4e9cff;
+		}
+		.navigation-main .navigation-header {
+			color: #6b7a99; font-size: 11px; letter-spacing: .6px; text-transform: uppercase;
+			padding: 14px 20px 6px; font-weight: 600;
+		}
+		.navigation-main li ul { background: rgba(0,0,0,.18); }
+		.navigation-main li ul > li > a {
+			color: #b4c0d4; padding: 9px 20px 9px 50px; font-size: 12.5px;
+			border-left: 3px solid transparent;
+		}
+		.navigation-main li ul > li > a:hover { color: #fff; background: rgba(255,255,255,.05); }
+		.navigation-main li ul > li.active > a { color: #fff; border-left-color: #4e9cff; font-weight: 500; }
+		.navigation-main li ul > li > a > i,
+		.navigation-main li ul > li > a > [class^="bi-"],
+		.navigation-main li ul > li > a > [class^="icon-"] { margin-right: 9px; font-size: 13px; opacity: .8; }
+		.navigation-main > li.has-children > a:after {
+			content: "\f282"; font-family: "bootstrap-icons"; font-size: 11px;
+			float: right; margin-top: 3px; opacity: .6; transition: transform .2s ease;
+		}
+		.navigation-main > li.has-children.active > a:after { transform: rotate(90deg); }
+
+		/* ---------- Enterprise top navbar ---------- */
+		.navbar.navbar-inverse.navbar-enterprise {
+			background: linear-gradient(90deg, #16233f, #1b2a4a 55%, #203258);
+			border: none;
+			box-shadow: 0 2px 10px rgba(0,0,0,.18);
+			min-height: 58px;
+		}
+		.navbar-enterprise .navbar-header { display: flex; align-items: center; }
+		.navbar-enterprise .navbar-brand {
+			display: flex; align-items: center; height: 58px; padding: 0 20px 0 18px;
+		}
+		.navbar-enterprise .brand-logo-panel {
+			background: #fff; border-radius: 7px; padding: 6px 14px;
+			display: inline-flex; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,.15);
+		}
+		.navbar-enterprise .brand-logo-panel img { height: 26px; display: block; }
+		.navbar-enterprise .brand-divider {
+			width: 1px; height: 26px; background: rgba(255,255,255,.18); margin: 0 4px 0 18px;
+		}
+		.navbar-enterprise .brand-title {
+			color: #eef2fa; font-size: 15px; font-weight: 600; letter-spacing: .2px; margin-left: 14px;
+			display: flex; flex-direction: column; line-height: 1.15;
+		}
+		.navbar-enterprise .brand-title small {
+			color: #93a3c4; font-size: 10.5px; font-weight: 400; letter-spacing: .8px; text-transform: uppercase;
+		}
+		.navbar-enterprise .sidebar-control { color: #cfd8e6 !important; }
+		.navbar-enterprise .sidebar-control:hover { color: #fff !important; }
+		.navbar-enterprise .dropdown-user > .dropdown-toggle {
+			display: flex; align-items: center; padding: 10px 18px !important; color: #eef2fa !important;
+		}
+		.navbar-enterprise .dropdown-user .user-avatar-circle {
+			width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg,#4e9cff,#2b6fd9);
+			color: #fff; display: inline-flex; align-items: center; justify-content: center;
+			font-size: 13px; font-weight: 700; margin-right: 10px; flex-shrink: 0;
+		}
+		.navbar-enterprise .dropdown-user .user-meta { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
+		.navbar-enterprise .dropdown-user .user-meta small { color: #93a3c4; font-size: 11px; font-weight: 400; }
+		.navbar-enterprise .dropdown-user.open .dropdown-toggle,
+		.navbar-enterprise .dropdown-user > .dropdown-toggle:hover { background: rgba(255,255,255,.06); }
+		.navbar-enterprise .dropdown-menu { border: none; box-shadow: 0 6px 24px rgba(0,0,0,.18); border-radius: 6px; overflow: hidden; }
+		.navbar-enterprise .dropdown-menu > li > a { padding: 9px 16px; font-size: 13px; }
+		.navbar-enterprise .dropdown-menu > li > a > i { margin-right: 8px; opacity: .75; }
+
+		/* ---------- Global menu search ---------- */
+		.navbar-menu-search { position: relative; margin: 0; padding: 0 6px 0 4px; display: flex; align-items: center; }
+		.navbar-menu-search .search-input-wrap { position: relative; }
+		.navbar-menu-search input.menu-search-input {
+			width: 260px; max-width: 42vw; height: 36px; border-radius: 6px; border: 1px solid rgba(255,255,255,.14);
+			background: rgba(255,255,255,.08); color: #eef2fa; font-size: 13px; padding: 0 34px 0 34px;
+			transition: all .15s ease;
+		}
+		.navbar-menu-search input.menu-search-input::placeholder { color: #93a3c4; }
+		.navbar-menu-search input.menu-search-input:focus {
+			outline: none; background: rgba(255,255,255,.14); border-color: #4e9cff; width: 320px;
+		}
+		.navbar-menu-search .search-icon {
+			position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: #93a3c4; font-size: 13px; pointer-events: none;
+		}
+		.navbar-menu-search .search-kbd-hint {
+			position: absolute; right: 9px; top: 50%; transform: translateY(-50%); color: #6b7a99; font-size: 10.5px;
+			border: 1px solid rgba(255,255,255,.16); border-radius: 4px; padding: 1px 5px; pointer-events: none;
+		}
+		.navbar-menu-search input.menu-search-input:focus ~ .search-kbd-hint { display: none; }
+		.menu-search-results {
+			display: none; position: absolute; top: 44px; left: 0; width: 340px; max-width: 80vw; max-height: 420px;
+			overflow-y: auto; background: #fff; border-radius: 8px; box-shadow: 0 10px 32px rgba(0,0,0,.22);
+			z-index: 1050; padding: 6px 0;
+		}
+		.menu-search-results.show { display: block; }
+		.menu-search-results .search-result-group {
+			padding: 8px 16px 4px; font-size: 10.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #93a3c4;
+		}
+		.menu-search-results a.search-result-item {
+			display: flex; align-items: center; padding: 8px 16px; font-size: 13px; color: #333; text-decoration: none;
+		}
+		.menu-search-results a.search-result-item i { margin-right: 10px; color: #4e9cff; width: 16px; text-align: center; }
+		.menu-search-results a.search-result-item:hover,
+		.menu-search-results a.search-result-item.active-result { background: #f1f5fb; }
+		.menu-search-results .search-empty { padding: 14px 16px; font-size: 12.5px; color: #93a3c4; text-align: center; }
+
+		/* ---------- Favorites / Quick Access ---------- */
+		.navigation-main .favorite-star {
+			opacity: 0; float: right; margin-top: 1px; font-size: 13px; color: #93a3c4;
+			transition: opacity .15s ease, color .15s ease; padding: 2px 4px;
+		}
+		.navigation-main > li > a:hover .favorite-star,
+		.navigation-main li ul > li > a:hover .favorite-star { opacity: .85; }
+		.navigation-main .favorite-star:hover { color: #ffc94d !important; opacity: 1; }
+		.navigation-main .favorite-star.is-favorite { opacity: 1; color: #ffc94d; }
+		.navigation-main .quick-access-section > li > a { padding-left: 20px; }
+		.navigation-main .quick-access-section .navigation-header { padding-top: 10px; }
+		body.sidebar-xs .navigation-main .favorite-star { display: none; }
+
+		/* ---------- Dynamic breadcrumbs ---------- */
+		.breadcrumb-line .breadcrumb li + li:before { content: "/"; padding: 0 8px; color: #b9c2d4; }
+
+		/* ---------- Mobile drawer polish ---------- */
+		/* Off-canvas drawer backdrop - dims the page behind the sidebar on
+		   mobile and closes the drawer on tap-outside. .sidebar-main itself
+		   is z-index:99 (see components.min.css), so 90 sits safely behind
+		   it and above ordinary page content. Hidden outright at tablet/
+		   desktop widths so it can never appear once the sidebar is back
+		   in its normal in-flow position. */
+		.sidebar-mobile-overlay {
+			display: none; position: fixed; inset: 0; background: rgba(15,23,42,.45);
+			z-index: 90;
+		}
+		body.sidebar-mobile-main .sidebar-mobile-overlay { display: block; }
+		@@media (min-width: 769px) {
+			.sidebar-mobile-overlay { display: none !important; }
+		}
+		@@media (max-width: 767px) {
+			.navbar-menu-search input.menu-search-input { width: 160px; }
+			.navbar-menu-search input.menu-search-input:focus { width: 200px; }
+
+			/* Slightly taller tap targets for touch on phones - existing
+			   desktop/tablet sizing (11px/9px) is untouched. */
+			.navigation-main > li > a { padding-top: 13px; padding-bottom: 13px; }
+			.navigation-main li ul > li > a { padding-top: 11px; padding-bottom: 11px; }
+
+			/* The open drawer already covers the full viewport, so hiding
+			   overflow while it's open costs nothing and guarantees the
+			   drawer itself never introduces horizontal scroll. Pages are
+			   otherwise untouched - any table that intentionally scrolls
+			   sideways inside its own wrapper still can. */
+			body.sidebar-mobile-main { overflow-x: hidden; }
+		}
+	</style>
+	<!-- /global stylesheets -->
+	<!-- Core JS files -->
+	<script src="~/global_assets/js/plugins/loaders/pace.min.js"></script>
+	<script src="~/global_assets/js/core/libraries/jquery.min.js"></script>
+	<script src="~/global_assets/js/core/libraries/bootstrap.min.js"></script>
+	<script src="~/global_assets/js/plugins/loaders/blockui.min.js"></script>
+	<!-- sweet_alert.min.js ships in wwwroot but was never actually included
+	     here - every swal(...) call across the app (46 views, including the
+	     Reset Password result and most create/edit success messages) was
+	     throwing "swal is not defined" in the console and silently doing
+	     nothing. -->
+	<script src="~/global_assets/js/plugins/notifications/sweet_alert.min.js"></script>
+	<!-- /core JS files -->
+	<!-- Theme JS files -->
+	<script src="~/global_assets/js/plugins/visualization/d3/d3.min.js"></script>
+	<script src="~/global_assets/js/plugins/visualization/d3/d3_tooltip.js"></script>
+
+	<script src="~/assets/js/app.js"></script>
+	<!-- general_widgets_stats.js removed (was loaded globally here) - it's
+	     leftover Limitless theme demo JS for a "Widgets - Stats" demo page
+	     that this app never built. On document ready it unconditionally
+	     calls d3.select("#chart_area_basic").node().getBoundingClientRect(),
+	     and neither #chart_area_basic nor #chart_area_color exists anywhere
+	     in APP/Views (confirmed via search) - so .node() is always null and
+	     that line throws on EVERY page using this layout, e.g. surfacing as
+	     a console error on Payroll/Generate. Safe to remove outright: no
+	     view depends on it. If a real "area chart" widget is ever wanted on
+	     an actual dashboard, wire this script (or its logic) into that
+	     page's own Scripts section instead of the shared layout, matching
+	     the pattern already used by DataTables/other per-page JS below. -->
+	<!-- /theme JS files -->
+
+	<!-- Enables client-side pagination (DataTables) on Index/list pages
+	     via the '.datatable-basic' convention - see each Index.cshtml's
+	     own DataTable() init in its Scripts section. -->
+	<script src="~/global_assets/js/plugins/tables/datatables/datatables.min.js"></script>
+
+	<!-- Project-wide SweetAlert delete-confirmation handler (js-swal-delete /
+	     js-swal-delete-form) - see wwwroot/js/site.js's header comment. Was
+	     previously missing here entirely (site.js was only referenced from
+	     the unused _Layout.cshtml, never from this, the actual admin layout). -->
+	<script src="~/js/site.js" asp-append-version="true"></script>
+	<script src="~/js/sidebar-flyout.js" asp-append-version="true" defer></script>
+
+	<style>
+		/* Fix: native dropdowns were rendering with
+		   invisible text (blank rows, the highlighted row a solid color
+		   with no visible label) whenever the OS/browser is in dark mode.
+		   The page itself is always light-themed, but without an explicit
+		   color-scheme the browser paints a plain <select>'s native
+		   popup list using dark-mode system colors while this page's own
+		   CSS keeps the closed control light - the mismatch is what hides
+		   the option text. Forcing color-scheme: light (plus an explicit
+		   background/text color as a fallback for browsers that don't
+		   support color-scheme) makes every dropdown across the app -
+		   including plain selects with no JS plugin at all -
+		   always render with dark text on a light background,
+		   regardless of the user's OS theme. */
+		select.form-control,
+		select {
+			color-scheme: light;
+			background-color: #fff;
+			color: #333333;
+		}
+
+		/* Active/hover coloring for the sidebar now lives in one place -
+		   the "Sidebar redesign" style block near the top of this file
+		   (.navigation-main greater-than li.active greater-than a, etc.)
+		   - this used to also be redefined here with a flat #2196F3,
+		   which (same CSS specificity, but declared later) silently
+		   overrode that design and made hover/active look inconsistent.
+		   Only the submenu collapse mechanics stay here. */
+		.navigation-main li ul {
+		display: none;
+		}
+
+		.navigation-main li.active > ul {
+		display: block;
+		}
+	</style>
+</head>
+
+<body>
+	<!-- Menu Bar redesign - restore the sidebar's collapsed/compact state
+	     (localStorage: "hrmsSidebarXs") before first paint, so a user who
+	     collapsed the sidebar does not see it flash open on every page
+	     navigation. `document.body` already exists the instant the parser
+	     reaches this point (right after the <body> start tag), so this
+	     applies the theme's own real "sidebar-xs" class (the same one
+	     assets/js/app.js's .sidebar-main-toggle handler toggles) directly -
+	     no separate approximate style to keep in sync with the theme. -->
+	<script>
+		(function () {
+			try {
+				var pref = localStorage.getItem('hrmsSidebarXs');
+				if (pref === '1') {
+					document.body.classList.add('sidebar-xs');
+				} else if (pref === null) {
+					// First-ever visit, no saved preference yet. On tablet-
+					// width screens default to compact/icon-only mode so
+					// the content area gets more room - this is a one-time
+					// default, never forced again: the user's very first
+					// manual toggle (either direction) writes '0' or '1'
+					// above and is honoured on every later visit/device.
+					var w = window.innerWidth || document.documentElement.clientWidth;
+					if (w >= 769 && w <= 991) {
+						document.body.classList.add('sidebar-xs');
+					}
+				}
+			} catch (e) { /* localStorage unavailable (privacy mode etc.) - fall back to default expanded sidebar */ }
+		})();
+	</script>
+
+	<!-- Main navbar -->
+	<div class="navbar navbar-inverse navbar-enterprise">
+		<div class="navbar-header" style="margin-top:5px;">
+			<a class="navbar-brand" asp-controller="Dashboard" asp-action="Index">
+				<span class="brand-logo-panel">
+					<img src="~/images/PT-03.png" style="height:39px;" alt="PROSAEC Total" />
+				</span>
+				<span class="brand-divider"></span>
+				<span class="brand-title">
+					HRMS Suite
+					<small>PROSAEC Total</small>
+				</span>
+			</a>
+
+			<ul class="nav navbar-nav visible-xs-block">
+				<li><a data-toggle="collapse" data-target="#navbar-mobile"><i class="icon-tree5"></i></a></li>
+				<li><a class="sidebar-mobile-main-toggle"><i class="icon-paragraph-justify3"></i></a></li>
+			</ul>
+		</div>
+
+		<div class="navbar-collapse collapse" id="navbar-mobile">
+			<ul class="nav navbar-nav">
+				<li><a class="sidebar-control sidebar-main-toggle hidden-xs" title="Collapse / expand sidebar"><i class="icon-paragraph-justify3"></i></a></li>
+			</ul>
+
+			<!-- Menu Bar redesign - global menu search. Client-side only:
+			     filters searchIndex (below) built server-side from the
+			     same role/permission-filtered `menus` this sidebar itself
+			     renders from, so results never exceed what this user is
+			     already allowed to see. Press "/" anywhere on the page to
+			     jump here (see the Scripts block near the end of body). -->
+			<div class="navbar-menu-search">
+				<div class="search-input-wrap">
+					<i class="bi bi-search search-icon"></i>
+					<input type="text" id="menuSearchInput" class="menu-search-input" placeholder="Search menu... ( / )" autocomplete="off" />
+					<span class="search-kbd-hint">/</span>
+				</div>
+				<div id="menuSearchResults" class="menu-search-results"></div>
+			</div>
+
+			<div class="navbar-right">
+				<ul class="nav navbar-nav">
+
+					@await Html.PartialAsync("_NotificationBell")
+
+					<li class="dropdown dropdown-user">
+						<a class="dropdown-toggle" data-toggle="dropdown">
+							<span class="user-avatar-circle">@(string.IsNullOrWhiteSpace(fullName) ? "?" : fullName.Trim().Substring(0, 1).ToUpper())</span>
+							<span class="user-meta">
+								@fullName
+								<small>@designation</small>
+							</span>
+							<i class="caret"></i>
+						</a>
+
+						<ul class="dropdown-menu dropdown-menu-right">
+							<li>
+								<a asp-action="Details" asp-controller="Auth"
+								   asp-route-id="@userId"><i class="icon-user-plus"></i> My profile</a>
+							</li>
+							<li>
+								<a asp-controller="Auth"
+								   asp-action="ChangePassword"><i class="icon-lock"></i> Change Password</a>
+							</li>
+							<li class="divider"></li>
+							<li>
+								<a asp-controller="Auth"
+								   asp-action="Logout"><i class="icon-switch2"></i> Logout</a>
+							</li>
+						</ul>
+					</li>
+				</ul>
+			</div>
+		</div>
+	</div>
+	<!-- /main navbar -->
+	<!-- Page container -->
+	<div class="page-container">
+
+		<!-- Page content -->
+		<div class="page-content">
+
+			<!-- Off-canvas mobile drawer backdrop - see .sidebar-mobile-overlay
+			     CSS above. Tapping it, or picking any real menu link,
+			     closes the drawer (see the Scripts block near the end of
+			     body). -->
+			<div class="sidebar-mobile-overlay" id="sidebarMobileOverlay"></div>
+
+			<!-- Main sidebar -->
+			<div class="sidebar sidebar-main">
+				<div class="sidebar-content">
+					<!-- /user menu -->
+					<!-- Main navigation -->
+					<div class="sidebar-rail-logo"><img src="~/images/favicon_io/favicon-32x32.png" alt="PROSAEC Total" /></div>
+					<div class="sidebar-category sidebar-category-visible">
+						<div class="category-content no-padding">
+							<ul class="navigation navigation-main">
+
+								@if (favorites != null && favorites.Any())
+								{
+									<!-- Menu Bar redesign - Quick Access. Flat list (no
+									     nesting) of the user's own pinned items, in the
+									     order they pinned them. Only rendered when the
+									     user actually has at least one favorite - an
+									     empty "Quick Access" header for every brand new
+									     user would just be clutter. -->
+									<li class="navigation-header">
+										<span>Quick Access</span>
+										<i class="bi bi-star-fill" title="Your pinned modules"></i>
+									</li>
+
+									foreach (var fav in favorites)
+									{
+										bool isFavActive = !string.IsNullOrEmpty(fav.Url) && currentPath.StartsWith(Url.Content(fav.Url).ToLower());
+
+										<li class="quick-access-section @(isFavActive ? "active" : "")">
+											<a href="@Url.Content(fav.Url ?? "#")" data-feature-id="@fav.Id" data-label="@fav.Name">
+												<i class="@(string.IsNullOrEmpty(fav.Icon) ? "bi bi-star" : fav.Icon)"></i>
+												<span class="nav-label">@fav.Name</span>
+												<i class="bi bi-star-fill favorite-star is-favorite" data-feature-id="@fav.Id" title="Remove from Quick Access" data-popup="tooltip"></i>
+											</a>
+										</li>
+									}
+								}
+
+								<!-- Main -->
+								<li class="navigation-header">
+									<span>Main</span>
+									<i class="icon-menu" title="Main pages"></i>
+								</li>
+
+								@foreach (var parent in parentMenus.OrderBy(x => x.DisplayOrder))
+								{
+									@await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
+									{
+										Item = parent,
+										Menus = menus,
+										CurrentPath = currentPath,
+										FavoriteIds = favoriteIds,
+										Level = 0
+									})
+								}
+
+								</ul>
+							</div>
+						</div>
+						<!-- /main navigation -->
+
+					</div>
+				</div>
+			<!-- /main sidebar -->
+
+			<!-- Main content -->
+			<div class="content-wrapper">
+
+				<div class="content">
+
+				<!-- Page header -->
+				<div class="page-header page-header-default">
+					<div class="page-header-content">
+						<div class="page-title">
+							<h4><i class="icon-arrow-left52 position-left"></i> <span class="text-semibold">@pageTitle</span></h4>
+						</div>
+						<div class="heading-elements">
+							<div class="heading-btn-group">
+								@await Html.PartialAsync("_AlertMessage")
+							</div>
+						</div>
+					</div>
+
+					<!-- Menu Bar redesign - dynamic breadcrumbs. Was a static
+					     "Home" link on every single page regardless of where
+					     you actually were; now resolved from the current
+					     page's own AppFeature (currentFeature/
+					     currentFeatureParent, computed above from the same
+					     menu data the sidebar renders from). Falls back to
+					     just "Home" when the current page has no matching
+					     AppFeature (e.g. Login, Error pages). -->
+					<div class="breadcrumb-line">
+						<ul class="breadcrumb">
+							<li><a asp-controller="Dashboard" asp-action="Index"><i class="icon-home2 position-left"></i> Home</a></li>
+							@if (currentFeatureParent != null)
+							{
+								<li><span>@currentFeatureParent.Name</span></li>
+							}
+							@if (currentFeature != null)
+							{
+								<li class="active"><span>@currentFeature.Name</span></li>
+							}
+						</ul>
+					</div>
+				</div>
+				<!-- /page header -->
+
+					@RenderBody()
+
+				<!-- Footer -->
+				<div class="footer text-muted">
+					&copy; 2015. <a href="https://prosaectotal.com/">Prosaec Total PVT. LTD. </a>
+				</div>
+				<!-- /footer -->
+				</div>
+			</div>
+			<!-- /main content -->
+
+		</div>
+		<!-- /page content -->
+
+	</div>
+	<!-- /page container -->
+
+	<script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+	<script src="~/lib/jquery-validation-unobtrusive/jquery.validate.unobtrusive.min.js"></script>
+
+	<!-- Menu Bar redesign - global search + Favorites toggle + sidebar
+	     collapse persistence + "/" keyboard shortcut. Vanilla JS + jQuery
+	     (both already loaded above) - no new library. -->
+	<script>
+		var hrmsMenuSearchIndex = @Html.Raw(searchIndexJson);
+
+		$(function () {
+			// ---- Sidebar collapse persistence ----
+			// app.js already toggles body.sidebar-xs on
+			// .sidebar-main-toggle click (see assets/js/app.js) - this just
+			// mirrors that same class into localStorage so the next page
+			// load's inline <script> (top of body) can restore it before
+			// paint. Does not replace app.js's own handler, both fire.
+			$(document).on('click', '.sidebar-main-toggle', function () {
+				try {
+					setTimeout(function () {
+						var collapsed = document.body.classList.contains('sidebar-xs');
+						localStorage.setItem('hrmsSidebarXs', collapsed ? '1' : '0');
+					}, 0);
+				} catch (e) { /* localStorage unavailable - collapse still works, just doesn't persist */ }
+			});
+
+			// ---- Mobile drawer: tap-outside-to-close + auto-close after
+			// picking a real menu link. Group headers use href="#" (they
+			// only expand/collapse a submenu) so they never close the
+			// drawer; only a link with a real Url does. The favorite-star
+			// icon already calls stopPropagation() on its own click
+			// handler below, so starring an item never triggers this.
+			$('#sidebarMobileOverlay').on('click', function () {
+				$('body').removeClass('sidebar-mobile-main');
+			});
+
+			$(document).on('click', '.navigation-main a[href]', function () {
+				var href = $(this).attr('href');
+				if (href && href !== '#' && window.innerWidth <= 768) {
+					$('body').removeClass('sidebar-mobile-main');
+				}
+			});
+
+			// ---- Global menu search ----
+			var $input = $('#menuSearchInput');
+			var $results = $('#menuSearchResults');
+			var activeIndex = -1;
+
+			function renderResults(matches, query) {
+				$results.empty();
+				activeIndex = -1;
+
+				if (!query) {
+					$results.removeClass('show');
+					return;
+				}
+
+				if (matches.length === 0) {
+					$results.append('<div class="search-empty">No matching module for "' + $('<div>').text(query).html() + '"</div>');
+					$results.addClass('show');
+					return;
+				}
+
+				var lastGroup = null;
+				matches.slice(0, 20).forEach(function (m) {
+					if (m.group && m.group !== lastGroup) {
+						$results.append('<div class="search-result-group">' + $('<div>').text(m.group).html() + '</div>');
+						lastGroup = m.group;
+					}
+					var $item = $('<a class="search-result-item"></a>')
+						.attr('href', m.url)
+						.attr('data-url', m.url)
+						.append('<i class="' + m.icon + '"></i><span></span>');
+					$item.find('span').text(m.name);
+					$results.append($item);
+				});
+
+				$results.addClass('show');
+			}
+
+			function doSearch() {
+				var query = $input.val().trim().toLowerCase();
+
+				if (!query) {
+					renderResults([], '');
+					return;
+				}
+
+				var matches = hrmsMenuSearchIndex.filter(function (m) {
+					return m.name.toLowerCase().indexOf(query) !== -1 ||
+						(m.group && m.group.toLowerCase().indexOf(query) !== -1);
+				});
+
+				renderResults(matches, query);
+			}
+
+			$input.on('input', doSearch);
+			$input.on('focus', function () { if ($input.val().trim()) doSearch(); });
+
+			$input.on('keydown', function (e) {
+				var $items = $results.find('.search-result-item');
+
+				if (e.key === 'Escape') {
+					$results.removeClass('show');
+					$input.blur();
+					return;
+				}
+
+				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+					e.preventDefault();
+					if ($items.length === 0) return;
+
+					$items.removeClass('active-result');
+					if (e.key === 'ArrowDown') activeIndex = (activeIndex + 1) % $items.length;
+					else activeIndex = (activeIndex - 1 + $items.length) % $items.length;
+
+					var $active = $items.eq(activeIndex).addClass('active-result');
+					$active[0].scrollIntoView({ block: 'nearest' });
+					return;
+				}
+
+				if (e.key === 'Enter') {
+					if (activeIndex >= 0 && $items.eq(activeIndex).length) {
+						window.location.href = $items.eq(activeIndex).attr('data-url');
+					} else if ($items.length > 0) {
+						window.location.href = $items.eq(0).attr('data-url');
+					}
+				}
+			});
+
+			// "/" anywhere on the page (unless already typing in a field) jumps to search.
+			$(document).on('keydown', function (e) {
+				if (e.key === '/' && !$(e.target).is('input, textarea, select') && !e.target.isContentEditable) {
+					e.preventDefault();
+					$input.focus();
+				}
+			});
+
+			$(document).on('click', function (e) {
+				if (!$(e.target).closest('.navbar-menu-search').length) {
+					$results.removeClass('show');
+				}
+			});
+
+			// ---- Favorites / Quick Access star toggle ----
+			$(document).on('click', '.favorite-star', function (e) {
+				e.preventDefault();
+				e.stopPropagation();
+
+				var $star = $(this);
+				var featureId = $star.data('feature-id');
+				var isPinned = $star.hasClass('is-favorite');
+
+				if (!featureId) return;
+
+				$.post('@Url.Action("ToggleFavorite", "AppFeatures")', {
+					appFeatureId: featureId,
+					pin: !isPinned
+				})
+					.done(function (resp) {
+						if (resp && resp.success) {
+							// Simplest correct refresh: the Quick Access
+							// section and every star's state are all
+							// server-rendered from `favorites`/`favoriteIds`
+							// above - reloading guarantees they stay
+							// consistent with the DB rather than
+							// hand-patching the DOM in two places.
+							window.location.reload();
+						} else {
+							alert((resp && resp.message) || 'Could not update Quick Access. Please try again.');
+						}
+					})
+					.fail(function () {
+						alert('Could not update Quick Access. Please try again.');
+					});
+			});
+		});
+	</script>
+
+	@await RenderSectionAsync("Scripts", required: false)
+
+</body>
+</html>

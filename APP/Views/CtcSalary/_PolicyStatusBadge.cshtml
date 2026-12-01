@@ -1,0 +1,4 @@
+@model string
+@* Shared status badge: Draft | Pending | Approved | Active | Inactive | Rejected *@
+@{ var s = string.IsNullOrWhiteSpace(Model) ? "Draft" : Model; }
+<span class="cp-badge cp-st-@(s.ToLowerInvariant())">@s</span>

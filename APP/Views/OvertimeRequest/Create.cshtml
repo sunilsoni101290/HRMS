@@ -1,0 +1,99 @@
+@using Application.DTOs.Overtime
+@model CreateOvertimeRequestDto
+@{
+    ViewData["Title"] = "Apply for Overtime";
+    bool noProfile = ViewBag.NoEmployeeProfile ?? false;
+    string empName = ViewBag.EmployeeDisplayName ?? "";
+    var policy = (OvertimePolicyDto)(ViewBag.Policy ?? new OvertimePolicyDto());
+}
+<partial name="_OvertimeStyles" />
+
+<div class="ot-head">
+    <div class="ot-title"><span class="ot-ico"><i class="bi bi-send-plus"></i></span>
+        <div><h1>Apply for Overtime</h1><p>OT must be approved <strong>before</strong> the overtime work starts.</p></div></div>
+    <a asp-action="Index" class="btn btn-default"><i class="bi bi-arrow-left"></i> Back</a>
+</div>
+
+@if (noProfile) { <div class="alert alert-warning">Your login isn't linked to an employee profile, so you can't apply for OT. Please contact HR.</div> }
+
+<form asp-action="Create" method="post" enctype="multipart/form-data" id="otForm">
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <input asp-for="EmployeeId" type="hidden" />
+
+    <div class="pt-form-section">
+        <div class="pt-section-title">Employee &amp; Shift</div>
+        <div class="pt-section-body"><div class="row">
+            <div class="col-md-3 form-group"><label>Employee ID</label><input id="cEmpCode" class="form-control" readonly /></div>
+            <div class="col-md-3 form-group"><label>Employee Name</label><input id="cEmpName" class="form-control" value="@empName" readonly /></div>
+            <div class="col-md-3 form-group"><label>Department</label><input id="cDept" class="form-control" readonly /></div>
+            <div class="col-md-3 form-group"><label>Designation</label><input id="cDesig" class="form-control" readonly /></div>
+        </div>
+        <div class="row">
+            <div class="col-md-3 form-group"><label asp-for="OtDate">OT Date <span class="text-danger">*</span></label>
+                <input asp-for="OtDate" type="date" class="form-control" required /><span asp-validation-for="OtDate" class="text-danger"></span></div>
+            <div class="col-md-3 form-group"><label>Shift</label><input id="cShift" class="form-control" readonly /></div>
+            <div class="col-md-2 form-group"><label>Scheduled Start</label><input id="cShiftStart" class="form-control" readonly /></div>
+            <div class="col-md-2 form-group"><label>Scheduled End</label><input id="cShiftEnd" class="form-control" readonly /></div>
+            <div class="col-md-2 form-group"><label>Day Type</label><input id="cDayType" class="form-control" readonly /></div>
+        </div>
+        <div id="otCtxMsg" class="ot-hint" style="display:none"></div></div>
+    </div>
+
+    <div class="pt-form-section">
+        <div class="pt-section-title">Planned Overtime</div>
+        <div class="pt-section-body"><div class="row">
+            <div class="col-md-3 form-group"><label asp-for="PlannedStart">Planned OT Start <span class="text-danger">*</span></label>
+                <input asp-for="PlannedStart" type="time" class="form-control" required /><span asp-validation-for="PlannedStart" class="text-danger"></span></div>
+            <div class="col-md-3 form-group"><label asp-for="PlannedEnd">Planned OT End <span class="text-danger">*</span></label>
+                <input asp-for="PlannedEnd" type="time" class="form-control" required /><span asp-validation-for="PlannedEnd" class="text-danger"></span></div>
+            <div class="col-md-3 form-group"><label>Requested OT Hours</label><input id="cHours" class="form-control" readonly value="0.00" /></div>
+            <div class="col-md-3 form-group"><label>Supporting Document <span class="ot-note">(optional)</span></label>
+                <input type="file" name="supportingDocument" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" class="form-control" /><span class="ot-note">PDF / image / Word, max 2 MB</span></div>
+        </div>
+        <div class="row">
+            <div class="col-md-12 form-group"><label asp-for="Reason">Reason for Overtime <span class="text-danger">*</span></label>
+                <textarea asp-for="Reason" class="form-control" rows="2" maxlength="500" required></textarea><span asp-validation-for="Reason" class="text-danger"></span></div>
+            <div class="col-md-12 form-group"><label asp-for="Remarks">Remarks</label>
+                <textarea asp-for="Remarks" class="form-control" rows="2" maxlength="500"></textarea></div>
+        </div></div>
+    </div>
+
+    <div class="pt-form-actions">
+        <a asp-action="Index" class="btn btn-default">Cancel</a>
+        <button type="submit" id="otSubmit" class="btn bg-primary" @(noProfile ? "disabled" : "")><i class="bi bi-send"></i> Submit for Approval</button>
+    </div>
+</form>
+
+@section Scripts {
+<partial name="_ValidationScriptsPartial" />
+<script>
+    (function () {
+        var $d = $('#OtDate'), $s = $('#PlannedStart'), $e = $('#PlannedEnd');
+        function mins(t) { if (!t) return null; var p = t.split(':'); return (+p[0]) * 60 + (+p[1]); }
+        function calc() {
+            var a = mins($s.val()), b = mins($e.val());
+            if (a === null || b === null || a === b) { $('#cHours').val('0.00'); return; }
+            var d = b > a ? b - a : b + 1440 - a;              // end <= start rolls past midnight
+            $('#cHours').val((d / 60).toFixed(2));
+        }
+        function ctx() {
+            if (!$d.val()) return;
+            $.getJSON('@Url.Action("Context", "OvertimeRequest")', { date: $d.val() }).done(function (c) {
+                $('#cEmpCode').val(c.employeeCode); $('#cEmpName').val(c.employeeName);
+                $('#cDept').val(c.departmentName || '-'); $('#cDesig').val(c.designationName || '-');
+                $('#cShift').val(c.shiftName || '-'); $('#cDayType').val(c.dayTypeName);
+                $('#cShiftStart').val(c.scheduledStart ? c.scheduledStart.substring(0, 5) : '-');
+                $('#cShiftEnd').val(c.scheduledEnd ? c.scheduledEnd.substring(0, 5) : '-');
+                var m = $('#otCtxMsg');
+                if (c.message) { m.text(c.message).toggleClass('warn', !c.allowed).show(); } else m.hide();
+                $('#otSubmit').prop('disabled', !c.allowed || @(noProfile ? "true" : "false"));
+            }).fail(function (x) {
+                var msg = (x.responseJSON && x.responseJSON.message) || 'Unable to load shift details.';
+                $('#otCtxMsg').text(msg).addClass('warn').show();
+            });
+        }
+        $s.on('input change', calc); $e.on('input change', calc); $d.on('change', ctx);
+        calc(); ctx();
+    })();
+</script>
+}

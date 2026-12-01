@@ -50,13 +50,18 @@ namespace API.BackgroundServices
         private readonly IAttendanceProcessingJobQueue _processingQueue;
         private readonly ILogger<EsslAttendanceSyncBackgroundService> _logger;
 
+        // Passive, read-only runtime view for the eSSL Sync status page.
+        private readonly Application.Interfaces.Attendances.IEsslSyncRuntimeState _runtime;
+
         public EsslAttendanceSyncBackgroundService(
             IServiceScopeFactory scopeFactory,
             IConfiguration configuration,
             IEsslSyncJobQueue jobQueue,
             IAttendanceProcessingJobQueue processingQueue,
-            ILogger<EsslAttendanceSyncBackgroundService> logger)
+            ILogger<EsslAttendanceSyncBackgroundService> logger,
+            Application.Interfaces.Attendances.IEsslSyncRuntimeState runtime)
         {
+            _runtime = runtime;
             _scopeFactory = scopeFactory;
             _configuration = configuration;
             _jobQueue = jobQueue;
@@ -77,6 +82,7 @@ namespace API.BackgroundServices
             // needed (unlike ResetStuckSyncAsync's manual UI reset, which
             // DOES need one, since it can be clicked while a same-process
             // sync is genuinely still running).
+            _runtime.MarkStarted();
             await ReconcileStaleLocksOnStartupAsync(stoppingToken);
 
             // Two independent loops share this one host-managed service:
@@ -233,29 +239,39 @@ namespace API.BackgroundServices
         {
             try
             {
+                _runtime.MarkNextCycle(DateTime.Now.AddMinutes(2), 5);
                 await Task.Delay(TimeSpan.FromMinutes(2), stoppingToken);
             }
             catch (TaskCanceledException)
             {
+                _runtime.MarkStopped();
                 return;
             }
 
             while (!stoppingToken.IsCancellationRequested)
             {
                 var intervalMinutes = 5;
+                var cycleFaulted = false;
+                string? cycleError = null;
 
+                _runtime.MarkCycleStarted();
                 try
                 {
                     intervalMinutes = await RunCycleAsync(stoppingToken);
                 }
                 catch (Exception ex)
                 {
+                    cycleFaulted = true;
+                    cycleError = ex.GetType().Name;
                     // A failed cycle must never crash the host.
                     _logger.LogError(ex, "eSSL attendance sync cycle failed.");
                     await TryLogToErrorLogAsync(ex, nameof(RunCycleAsync));
                 }
 
                 if (intervalMinutes < 1) intervalMinutes = 5;
+
+                _runtime.MarkCycleCompleted(cycleFaulted, cycleError);
+                _runtime.MarkNextCycle(DateTime.Now.AddMinutes(intervalMinutes), intervalMinutes);
 
                 try
                 {
@@ -264,6 +280,7 @@ namespace API.BackgroundServices
                 catch (TaskCanceledException)
                 {
                     // Host is shutting down.
+                    _runtime.MarkStopped();
                 }
             }
         }

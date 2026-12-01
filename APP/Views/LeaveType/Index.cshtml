@@ -201,7 +201,8 @@
 
                             <li>
                                 <a asp-action="Delete"
-                                   asp-route-id="@item.Id">
+                                   asp-route-id="@item.Id"
+ onclick="return confirmSweetDelete(event, this, 'Delete this leave type?');">
                                     <i class="icon-trash"></i>
                                 </a>
                             </li>

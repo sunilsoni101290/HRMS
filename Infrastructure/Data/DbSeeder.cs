@@ -16,19 +16,37 @@ namespace Infrastructure.Data
     {
         public static async Task SeedAsync(ApplicationDbContext context)
         {
-            if (context == null) return;
-
-            //context.Database.EnsureCreated();
-
-
             if (context == null)
                 return;
 
-            // Database accessible?
-            if (!await context.Database.CanConnectAsync())
+            // =====================================================
+            // DATABASE CONNECTION VALIDATION
+            // =====================================================
+
+            try
             {
-                throw new Exception(
-                    "Cannot connect to SQL Server. Please verify the connection string and ensure the database already exists.");
+                // Direct SQL Server connection test
+                await context.Database.OpenConnectionAsync();
+
+                // Connection successful
+                Console.WriteLine(
+                    "PROSAEC HRMS: SQL Server connection successful.");
+
+                await context.Database.CloseConnectionAsync();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(
+                    "PROSAEC HRMS: SQL Server connection failed.");
+
+                Console.WriteLine(ex.ToString());
+
+                throw new InvalidOperationException(
+                    "PROSAEC HRMS API startup failed. " +
+                    "Unable to connect to SQL Server. " +
+                    "Please verify SQL Server address, database name, " +
+                    "credentials, firewall and SSL certificate configuration.",
+                    ex);
             }
 
             // Apply pending migrations only.
@@ -550,155 +568,7 @@ namespace Infrastructure.Data
 
             #endregion
 
-            // =========================
-            // 10. EMPLOYEE
-            // =========================
-            // Production deployment: exactly 2 default employee records,
-            // one per default login account (Admin, System Configurator).
-            // No sample HR/developer employees are seeded - the client adds
-            // their real workforce after go-live via the Employee module
-            // (or the bulk Excel import).
-            //if (!context.Employees.Any())
-            //{
-            //    var hrDept = await context.Departments.FirstOrDefaultAsync(x => x.Code == "HR");
-            //    var itDept = await context.Departments.FirstOrDefaultAsync(x => x.Code == "IT");
-
-            //    var ceoDesg = await context.Designations.FirstOrDefaultAsync(x => x.Code == "CEO");
-            //    var sysCfgDesg = await context.Designations.FirstOrDefaultAsync(x => x.Code == "SYS-CFG");
-
-            //    var defaultShift = await context.Shifts.FirstOrDefaultAsync();
-            //    var india = await context.Countries.FirstOrDefaultAsync(x => x.Name == "India");
-
-            //    if (tenantId == null ||
-            //        companyId == null ||
-            //        hrDept == null ||
-            //        itDept == null ||
-            //        ceoDesg == null ||
-            //        sysCfgDesg == null ||
-            //        defaultShift == null)
-            //    {
-            //        throw new Exception("Required master data not found.");
-            //    }
-
-            //    // ================= Admin =================
-            //    // NOTE FOR DEPLOYMENT: update Email/Phone to the client's
-            //    // real administrator details, and change the default
-            //    // password (see the Admin user below) immediately after
-            //    // first login.
-
-            //    var admin = new Employee
-            //    {
-            //        Id = IDManager.GetNewId(new Employee()),
-            //        EmployeeCode = "EMP001",
-
-            //        FirstName = "Admin",
-            //        LastName = "User",
-
-            //        TenantId = tenantId,
-            //        CompanyId = companyId,
-            //        BranchId = null,
-
-            //        DepartmentId = hrDept.Id,
-            //        DesignationId = ceoDesg.Id,
-
-            //        ReportingManagerId = null,
-
-            //        ShiftId = defaultShift.Id,
-
-            //        Gender = Gender.Male,
-            //        MaritalStatus = MaritalStatus.Unmarried,
-
-            //        Phone = "9000000001",
-            //        Email = "admin@yourcompany.com",
-
-            //        Address = "Mumbai",
-            //        Pincode = "400001",
-
-            //        JoiningDate = DateTime.UtcNow,
-
-            //        EmploymentType = EmploymentType.Permanent,
-
-            //        Nationality = Nationality.Indian,
-
-            //        CountryId = india?.Id,
-
-            //        CreatedBy = "System"
-            //    };
-
-            //    // ================= System Configurator =================
-            //    // Owns application/master-data setup (roles, app features,
-            //    // company/branch/department structure, salary components,
-            //    // etc.) - kept separate from the Admin account so day-to-day
-            //    // configuration work is auditable under its own login.
-
-            //    var systemConfigurator = new Employee
-            //    {
-            //        Id = IDManager.GetNewId(new Employee()),
-            //        EmployeeCode = "EMP002",
-
-            //        FirstName = "System",
-            //        LastName = "Configurator",
-
-            //        TenantId = tenantId,
-            //        CompanyId = companyId,
-            //        BranchId = null,
-
-            //        DepartmentId = itDept.Id,
-            //        DesignationId = sysCfgDesg.Id,
-
-            //        ReportingManagerId = null,
-
-            //        ShiftId = defaultShift.Id,
-
-            //        Gender = Gender.Male,
-            //        MaritalStatus = MaritalStatus.Unmarried,
-
-            //        Phone = "9000000002",
-            //        Email = "sysconfig@yourcompany.com",
-
-            //        Address = "Mumbai",
-            //        Pincode = "400001",
-
-            //        JoiningDate = DateTime.UtcNow,
-
-            //        EmploymentType = EmploymentType.Permanent,
-
-            //        Nationality = Nationality.Indian,
-
-            //        CountryId = india?.Id,
-
-            //        CreatedBy = "System"
-            //    };
-
-            //    await context.Employees.AddRangeAsync(admin, systemConfigurator);
-            //    await context.SaveChangesAsync();
-            //}
-
-            // =========================
-            // 12. PERMISSIONS
-            // =========================
-            if (!context.Permissions.Any())
-            {
-                var permissions = new List<Permission>
-                {
-                    // 👨‍💼 Employee
-                    new Permission { Id = IDManager.GetNewId(new Permission()), Name = "Create Employee", Code = "EMP_CREATE", Module = Modules.HRMS, FeatureId = AppFeatureConstants.EMPLOYEE, Action = Actions.Create, DisplayOrder = 1,CreatedBy="System"},
-                    new Permission { Id = IDManager.GetNewId(new Permission()), Name = "View Employee", Code = "EMP_VIEW", Module = Modules.HRMS, FeatureId = AppFeatureConstants.EMPLOYEE, Action = Actions.View, DisplayOrder = 2,CreatedBy="System"},
-                    new Permission {Id = IDManager.GetNewId(new Permission()),   Name = "Edit Employee", Code = "EMP_EDIT", Module = Modules.HRMS, FeatureId = AppFeatureConstants.EMPLOYEE, Action = Actions.Edit, DisplayOrder = 3,CreatedBy="System"},
-                    new Permission { Id = IDManager.GetNewId(new Permission()), Name = "Delete Employee", Code = "EMP_DELETE", Module = Modules.HRMS, FeatureId = AppFeatureConstants.EMPLOYEE, Action = Actions.Delete, DisplayOrder = 4 , CreatedBy = "System"},
-
-                    // 🏖 Leave
-                    new Permission { Id = IDManager.GetNewId(new Permission()), Name = "Apply Leave", Code = "LEAVE_APPLY", Module = Modules.HRMS, FeatureId = AppFeatureConstants.LEAVE_APPLICATION, Action = Actions.Create,CreatedBy="System"},
-                    new Permission {Id = IDManager.GetNewId(new Permission()),   Name = "Approve Leave", Code = "LEAVE_APPROVE", Module = Modules.HRMS, FeatureId = AppFeatureConstants.LEAVE_APPROVAL, Action = Actions.Approve,CreatedBy="System"},
-
-                    // 💰 Payroll
-                    new Permission {Id = IDManager.GetNewId(new Permission()),   Name = "View Payroll", Code = "PAYROLL_VIEW", Module = Modules.HRMS, FeatureId = AppFeatureConstants.PAYROLL, Action = Actions.View,CreatedBy="System"},
-                };
-
-                await context.Permissions.AddRangeAsync(permissions);
-                await context.SaveChangesAsync();
-            }
-
+            
             // =========================
             // 13. ROLE
             // =========================
@@ -743,6 +613,22 @@ namespace Infrastructure.Data
                         Code = ConstantHelper.EMPLOYEE,
                         TenantId = tenantId,
                         CreatedBy="System"
+                    },
+                    new Role
+                    {
+                        Id = IDManager.GetNewId(new Role()),
+                        Name = "Finance Manager",
+                        Code = ConstantHelper.FINANCE_MANAGER,
+                        TenantId = tenantId,
+                        CreatedBy="System"
+                    },
+                    new Role
+                    {
+                        Id = IDManager.GetNewId(new Role()),
+                        Name = "Manager",
+                        Code = ConstantHelper.MANAGER,
+                        TenantId = tenantId,
+                        CreatedBy="System"
                     }
                 };
 
@@ -751,85 +637,6 @@ namespace Infrastructure.Data
             }
 
             //await AppFeatureSeeder.SeedRoleFeatureAsync(context);
-
-            if (!context.RolePermissions.Any())
-            {
-                var roles = await context.Roles.ToListAsync();
-                var permissions = await context.Permissions.ToListAsync();
-
-                var superAdmin = roles.First(x => x.Code == ConstantHelper.SUPER_ADMIN);
-                var systemConfigurator = roles.First(x => x.Code == ConstantHelper.SYSTEM_CONFIGURATOR);
-                var hrManager = roles.First(x => x.Code == "HR_MANAGER");
-                var employee = roles.First(x => x.Code == "EMPLOYEE");
-
-                var rolePermissions = new List<RolePermission>();
-
-                // 👑 Admin + System Configurator → All Permissions (both are
-                // full application-management accounts).
-                foreach (var perm in permissions)
-                {
-                    rolePermissions.Add(new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = superAdmin.Id,
-                        PermissionId = perm.Id,
-                        IsAllowed = true,
-                        CreatedBy = "System"
-                    });
-
-                    rolePermissions.Add(new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = systemConfigurator.Id,
-                        PermissionId = perm.Id,
-                        IsAllowed = true,
-                        CreatedBy = "System"
-                    });
-                }
-
-                // 👨‍💼 HR Manager → Employee + Leave (including LEAVE_APPROVAL/
-                // Approve - IsAuthorizedForLevelAsync's Level 3 check is
-                // permission-based, not a substring match on role name, so
-                // the HR Manager role must actually hold this permission or
-                // no HR user could ever approve a Level 3 leave request).
-                var hrPermissions = permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE ||
-                                p.FeatureId == AppFeatureConstants.LEAVE_APPLICATION ||
-                                p.FeatureId == AppFeatureConstants.LEAVE_APPROVAL)
-                    .ToList();
-
-                foreach (var perm in hrPermissions)
-                {
-                    rolePermissions.Add(new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManager.Id,
-                        PermissionId = perm.Id,
-                        IsAllowed = true,
-                        CreatedBy = "System"
-                    });
-                }
-
-                // 👤 Employee → View only
-                var empPermissions = permissions
-                    .Where(p => p.Action == Actions.View)
-                    .ToList();
-
-                foreach (var perm in empPermissions)
-                {
-                    rolePermissions.Add(new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employee.Id,
-                        PermissionId = perm.Id,
-                        IsAllowed = true,
-                        CreatedBy = "System"
-                    });
-                }
-
-                await context.RolePermissions.AddRangeAsync(rolePermissions);
-                await context.SaveChangesAsync();
-            }
 
             // =========================
             // 11. USERS (production defaults)
@@ -938,9 +745,6 @@ namespace Infrastructure.Data
                 await context.SaveChangesAsync();
             }
 
-            // Idempotent RBAC: generate permissions for every screen feature and
-            // grant them to Super Admin. Runs after roles/features are in place.
-            await AppFeatureSeeder.ReconcilePermissionsAsync(context, tenantId);
         }
 
         public static string GetNextCodeSequence(ApplicationDbContext _context, string module)
@@ -1168,6 +972,17 @@ namespace Infrastructure.Data
                 "bi bi-key-fill",
                 AppFeatureType.Security,
                 23, canEdit: true);
+
+            // RBAC console (summary, Role Permissions matrix, User Roles,
+            // audit). System Configurator ONLY - see the carve-out list in
+            // ReconcilePermissionsAsync below.
+            Add("RBAC Console", AppFeatureConstants.RBAC, AppFeatureConstants.HRMS,
+                AppFeatureConstants.RBAC_CONTROLLER,
+                AppFeatureConstants.RBAC_ACTION,
+                security.Id,
+                "bi bi-shield-check",
+                AppFeatureType.Security,
+                24, canEdit: true);
 
             Add("Login History", AppFeatureConstants.LOGIN_HISTORY, AppFeatureConstants.HRMS,
                 AppFeatureConstants.LOGIN_HISTORY_CONTROLLER,
@@ -1430,7 +1245,8 @@ namespace Infrastructure.Data
                 bool canDelete = false,
                 bool canApprove = false,
                 bool canExport = false,
-                bool canPrint = false)
+                bool canPrint = false,
+                string? url = null)
             {
                 var f = new AppFeature
                 {
@@ -1441,6 +1257,7 @@ namespace Infrastructure.Data
                     AppFeatureType = category,
                     ControllerName = controller,
                     ActionName = action,
+                    Url = url,
                     ParentFeatureId = parentCode,
                     Icon = icon,
                     DisplayOrder = order,
@@ -1494,6 +1311,13 @@ namespace Infrastructure.Data
                 AppFeatureConstants.ESSL_INTEGRATION_CONTROLLER, AppFeatureConstants.ESSL_INTEGRATION_ACTION,
                 AppFeatureConstants.ATTENDANCE_MANAGEMENT, "bi bi-database-fill-gear", AppFeatureType.Master, 70,
                 canEdit: true);
+
+            // eSSL Sync - auto-synchronization status page (View / Sync /
+            // Configure; Sync and Configure are added in
+            // ReconcilePermissionsAsync as custom actions).
+            Def("eSSL Sync", AppFeatureConstants.ESSL_SYNC,
+                AppFeatureConstants.ESSL_SYNC_CONTROLLER, AppFeatureConstants.ESSL_SYNC_ACTION,
+                AppFeatureConstants.ATTENDANCE_MANAGEMENT, "bi bi-fingerprint", AppFeatureType.Master, 71);
 
             // Employee Bank Details - child of the existing Employee
             // Management group (same level as Employee Document/Employee
@@ -1622,6 +1446,38 @@ namespace Infrastructure.Data
                 AppFeatureConstants.ATTENDANCE_MANAGEMENT, "bi bi-calendar-plus", AppFeatureType.Transaction, 67,
                 canApprove: true);
 
+            // ---------------- OVERTIME (OT) ----------------
+            // Top-level module between Attendance/Leave and Payroll. OT Apply
+            // Request and OT Approval are dual-audience (Employee submits and
+            // views own; Reporting Manager / HR approve) - grant them to the
+            // Employee/HR roles from Roles & Permissions. Policy is HR-only.
+            Def("Overtime (OT)", AppFeatureConstants.OVERTIME_MANAGEMENT, "", "",
+                null, "bi bi-clock-history", AppFeatureType.Transaction, 68);
+
+            Def("OT Apply Request", AppFeatureConstants.OVERTIME_REQUEST,
+                AppFeatureConstants.OVERTIME_REQUEST_CONTROLLER, AppFeatureConstants.OVERTIME_REQUEST_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-send-plus", AppFeatureType.Transaction, 681,
+                canAdd: true, canExport: true);
+
+            Def("OT Approval", AppFeatureConstants.OVERTIME_APPROVAL,
+                AppFeatureConstants.OVERTIME_REQUEST_CONTROLLER, AppFeatureConstants.OVERTIME_APPROVAL_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-check2-square", AppFeatureType.Transaction, 682,
+                canApprove: true);
+
+            Def("Weekly Working Hours", AppFeatureConstants.WEEKLY_WORKING_HOURS,
+                AppFeatureConstants.WEEKLY_WORKING_HOURS_CONTROLLER, AppFeatureConstants.WEEKLY_WORKING_HOURS_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-calendar-week", AppFeatureType.Dashboard, 683);
+
+            Def("OT Reports", AppFeatureConstants.OVERTIME_REPORT,
+                AppFeatureConstants.OVERTIME_REPORT_CONTROLLER, AppFeatureConstants.OVERTIME_REPORT_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-file-earmark-bar-graph", AppFeatureType.Report, 684,
+                canExport: true, canPrint: true);
+
+            Def("OT Policy", AppFeatureConstants.OVERTIME_POLICY,
+                AppFeatureConstants.OVERTIME_POLICY_CONTROLLER, AppFeatureConstants.OVERTIME_POLICY_ACTION,
+                AppFeatureConstants.OVERTIME_MANAGEMENT, "bi bi-gear", AppFeatureType.Setting, 685,
+                canEdit: true);
+
             // ---------------- PAYROLL (ensure parent + children + fixes) ----------------
             Def("Payroll", AppFeatureConstants.PAYROLL, "", "",
                 null, "bi bi-cash-stack", AppFeatureType.Transaction, 70);
@@ -1630,6 +1486,41 @@ namespace Infrastructure.Data
                 AppFeatureConstants.SALARY_COMPONENT_CONTROLLER, AppFeatureConstants.SALARY_COMPONENT_ACTION,
                 AppFeatureConstants.PAYROLL, "bi bi-cash-coin", AppFeatureType.Master, 70,
                 canAdd: true, canEdit: true, canDelete: true);
+
+            // CTC Salary Policies - versioned rules behind the CTC -> salary
+            // breakup. Approve = HR approval of a policy version. Role access
+            // is granted from Roles & Permissions like every other feature.
+            Def("CTC Salary Policies", AppFeatureConstants.CTC_POLICY,
+                AppFeatureConstants.CTC_POLICY_CONTROLLER, AppFeatureConstants.CTC_POLICY_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-file-earmark-ruled", AppFeatureType.Master, 71,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // Stipend Salary Management (interns / trainees / apprentices) - separate from regular payroll.
+            // Phase 1: Stipend Salary Structure. Approve = HR/payroll approval of a structure version.
+            Def("Stipend Salary Structure", AppFeatureConstants.STIPEND_STRUCTURE,
+                AppFeatureConstants.STIPEND_STRUCTURE_CONTROLLER, AppFeatureConstants.STIPEND_STRUCTURE_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-mortarboard", AppFeatureType.Master, 72,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // Stipend Assignment (Phase 2): assigns an approved stipend structure to an intern / trainee / apprentice.
+            // Approve = authorise a rule override (overlap / eligibility) and cancel an assignment.
+            Def("Stipend Assignment", AppFeatureConstants.STIPEND_ASSIGNMENT,
+                AppFeatureConstants.STIPEND_ASSIGNMENT_CONTROLLER, AppFeatureConstants.STIPEND_ASSIGNMENT_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-person-badge", AppFeatureType.Transaction, 73,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // Stipend Processing (Phase 3): monthly stipend runs, separate from regular payroll.
+            // Approve = approve / reject / process / pay / reverse a run.
+            Def("Stipend Processing", AppFeatureConstants.STIPEND_PROCESSING,
+                AppFeatureConstants.STIPEND_PROCESSING_CONTROLLER, AppFeatureConstants.STIPEND_PROCESSING_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-calendar-check", AppFeatureType.Transaction, 74,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // Stipend Payslip (Phase 4): View = view / print / PDF; Edit = email the payslip.
+            Def("Stipend Payslip", AppFeatureConstants.STIPEND_PAYSLIP,
+                AppFeatureConstants.STIPEND_PAYSLIP_CONTROLLER, AppFeatureConstants.STIPEND_PAYSLIP_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-file-earmark-text", AppFeatureType.Transaction, 75,
+                canAdd: false, canEdit: true, canDelete: false, canApprove: false, canExport: true);
 
             // Relabeled from "Salary Structure" to "Salary Assignments" -
             // this is the per-employee assignment screen (Employee +
@@ -1809,37 +1700,6 @@ namespace Infrastructure.Data
                 AppFeatureConstants.PROBATION_CONFIRMATION_MANAGEMENT, "bi bi-arrow-repeat", AppFeatureType.Transaction, 125,
                 canAdd: true);
 
-            // ---------------- TAXATION (Income Tax / TDS - India) ----------------
-            // New top-level module (sibling of Probation & Confirmation/
-            // Payroll above) - see AppFeatureConstants.TAXATION_MANAGEMENT.
-            Def("Taxation", AppFeatureConstants.TAXATION_MANAGEMENT, "", "",
-                null, "bi bi-cash-coin", AppFeatureType.Transaction, 126);
-
-            // Tax Slabs - Admin-only master data, plain CRUD.
-            Def("Tax Slabs", AppFeatureConstants.TAX_SLAB,
-                AppFeatureConstants.TAX_SLAB_CONTROLLER, AppFeatureConstants.TAX_SLAB_ACTION,
-                AppFeatureConstants.TAXATION_MANAGEMENT, "bi bi-bar-chart-steps", AppFeatureType.Master, 127,
-                canAdd: true, canEdit: true, canDelete: true);
-
-            // Tax Declaration - BROADER audience than most Probation &
-            // Confirmation siblings (like Employee Feedback): every
-            // Employee needs Create/View on their OWN declaration in
-            // addition to the HR Manager's full View/Create/Approve grant
-            // below - see the dual RolePermission grant blocks.
-            //Def("Tax Declaration", AppFeatureConstants.TAX_DECLARATION,
-            //    AppFeatureConstants.TAX_DECLARATION_CONTROLLER, AppFeatureConstants.TAX_DECLARATION_ACTION,
-            //    AppFeatureConstants.TAXATION_MANAGEMENT, "bi bi-file-earmark-text", AppFeatureType.Transaction, 128,
-            //    canAdd: true, canApprove: true);
-
-            // Tax Computation - HR/Payroll-only (View only; the actual
-            // compute-trigger action is gated by TAX_DECLARATION's Approve
-            // permission inside TaxComputationService, not a separate
-            // permission check - this feature entry exists for menu/
-            // routing purposes on the APP side).
-            Def("Tax Computation", AppFeatureConstants.TAX_COMPUTATION,
-                AppFeatureConstants.TAX_COMPUTATION_CONTROLLER, AppFeatureConstants.TAX_COMPUTATION_ACTION,
-                AppFeatureConstants.TAXATION_MANAGEMENT, "bi bi-calculator", AppFeatureType.Transaction, 129);
-
             // ---------------- COMMUNICATION ----------------
             Def("Communication", AppFeatureConstants.COMMUNICATION, "", "",
                 null, "bi bi-megaphone-fill", AppFeatureType.Transaction, 100);
@@ -1880,13 +1740,36 @@ namespace Infrastructure.Data
                 canAdd: true, canEdit: true, canDelete: true);
 
             // Security / Role / Permission menu items already exist from the
-            // initial one-time seed above (see the "SECURITY" region) - just
-            // make sure Permission also gets a Delete permission generated,
-            // since the original seed only granted canEdit.
-            Def("Permissions", AppFeatureConstants.PERMISSION,
+            // initial one-time seed above (see the "SECURITY" region).
+            // Permission Management: the UI where the Permission master is
+            // created from AppFeatures + Actions (no seeded permissions).
+            Def("Permission Management", AppFeatureConstants.PERMISSION,
                 AppFeatureConstants.PERMISSION_CONTROLLER, AppFeatureConstants.PERMISSION_ACTION,
                 AppFeatureConstants.SECURITY, "bi bi-key-fill", AppFeatureType.Security, 23,
                 canAdd: true, canEdit: true, canDelete: true);
+
+            // Role menu entry becomes "Roles & Permissions".
+            // It is now a GROUP (no controller of its own) with three entries:
+            // Role List (the Roles & Permissions editor), Role Permissions and
+            // User Roles (the matching tabs of the RBAC console).
+            Def("Roles & Permissions", AppFeatureConstants.ROLE,
+                "", "",
+                AppFeatureConstants.SECURITY, "bi bi-shield-lock-fill", AppFeatureType.Security, 21,
+                canAdd: true, canEdit: true, canDelete: true);
+
+            Def("Role List", AppFeatureConstants.ROLE_LIST,
+                AppFeatureConstants.ROLE_CONTROLLER, AppFeatureConstants.ROLE_ACTION,
+                AppFeatureConstants.ROLE, "bi bi-card-list", AppFeatureType.Security, 1);
+
+            Def("Role Permissions", AppFeatureConstants.ROLE_PERMISSION_ASSIGN,
+                AppFeatureConstants.RBAC_CONTROLLER, AppFeatureConstants.RBAC_ACTION,
+                AppFeatureConstants.ROLE, "bi bi-shield-check", AppFeatureType.Security, 2,
+                url: "/Rbac/Index#tab-roleperms");
+
+            Def("User Roles", AppFeatureConstants.USER_ROLE_ASSIGN,
+                AppFeatureConstants.RBAC_CONTROLLER, AppFeatureConstants.RBAC_ACTION,
+                AppFeatureConstants.ROLE, "bi bi-people-fill", AppFeatureType.Security, 3,
+                url: "/Rbac/Index#tab-userroles");
 
             // Feature Maintenance (AppFeatures screen) never had a menu entry
             // of its own - the controller/views have existed for a while but
@@ -1898,6 +1781,17 @@ namespace Infrastructure.Data
                 AppFeatureConstants.SECURITY, "bi bi-diagram-3", AppFeatureType.Security, 25,
                 canAdd: true, canEdit: true, canDelete: true);
 
+            // RBAC console (summary, Role Permissions matrix, User Roles,
+            // audit). System Configurator ONLY - RBAC is in the
+            // systemConfiguratorOnlyFeatureIds carve-out in
+            // ReconcilePermissionsAsync. This is the entry that adds the
+            // menu item + View/Edit permissions on EXISTING databases
+            // (SeedAsync only runs on a brand-new one).
+            Def("RBAC Console", AppFeatureConstants.RBAC,
+                AppFeatureConstants.RBAC_CONTROLLER, AppFeatureConstants.RBAC_ACTION,
+                AppFeatureConstants.SECURITY, "bi bi-shield-check", AppFeatureType.Security, 24,
+                canEdit: true);
+
             // Centralized Error Log - System Configurator/Super Admin only,
             // see AppFeatureConstants.ERROR_LOG's remarks. CanEdit backs the
             // "Resolve" action (updates IsResolved/ResolvedBy/ResolvedOn/
@@ -1906,7 +1800,21 @@ namespace Infrastructure.Data
             // this codebase using CanEdit rather than CanApprove).
             Def("Error Log", AppFeatureConstants.ERROR_LOG,
                 AppFeatureConstants.ERROR_LOG_CONTROLLER, AppFeatureConstants.ERROR_LOG_ACTION,
-                AppFeatureConstants.SECURITY, "bi bi-bug-fill", AppFeatureType.Report, 26,
+                AppFeatureConstants.SYSTEM_MANAGEMENT, "bi bi-bug-fill", AppFeatureType.Report, 26,
+                canEdit: true);
+
+            // Database Management (Phase A) - System Configurator ONLY, same
+            // carve-out as Error Log above (see the DATABASE_MANAGEMENT
+            // exclusion further down in ReconcilePermissionsAsync's
+            // fullAccessRoles loop). A single leaf menu item - the module's
+            // Update/Backup/Restore/Swap/Settings screens are all tabs
+            // inside one view (DatabaseManagement/Index.cshtml), not
+            // separate AppFeature rows, matching every other tabbed module
+            // in this codebase. CanEdit backs the Settings tab's Save
+            // action.
+            Def("Database Management", AppFeatureConstants.DATABASE_MANAGEMENT,
+                AppFeatureConstants.DATABASE_MANAGEMENT_CONTROLLER, AppFeatureConstants.DATABASE_MANAGEMENT_ACTION,
+                AppFeatureConstants.SYSTEM_MANAGEMENT, "bi bi-hdd-network-fill", AppFeatureType.Setting, 27,
                 canEdit: true);
 
 
@@ -1917,6 +1825,16 @@ namespace Infrastructure.Data
             // Parent Menu
             Def("Taxation", AppFeatureConstants.TAXATION, "", "",
                 null, "bi bi-cash-stack", AppFeatureType.Transaction, 70);
+
+            // Tax Slabs - Admin-only master data, plain CRUD.
+            Def("Tax Slabs", AppFeatureConstants.TAX_SLAB,
+                AppFeatureConstants.TAX_SLAB_CONTROLLER, AppFeatureConstants.TAX_SLAB_ACTION,
+                AppFeatureConstants.TAXATION, "bi bi-bar-chart-steps", AppFeatureType.Master, 127,
+                canAdd: true, canEdit: true, canDelete: true);
+
+            Def("Tax Computation", AppFeatureConstants.TAX_COMPUTATION,
+                AppFeatureConstants.TAX_COMPUTATION_CONTROLLER, AppFeatureConstants.TAX_COMPUTATION_ACTION,
+                AppFeatureConstants.TAXATION, "bi bi-calculator", AppFeatureType.Transaction, 129);
 
             // Income Tax
             Def("Income Tax", AppFeatureConstants.INCOME_TAX,
@@ -2094,6 +2012,9 @@ namespace Infrastructure.Data
                     current.Module = d.Module;
                     current.ControllerName = d.ControllerName;
                     current.ActionName = d.ActionName;
+                    // Only a Def that explicitly passes a url overrides it, so
+                    // URLs edited in Feature Maintenance are never wiped.
+                    if (d.Url != null) current.Url = d.Url;
                     current.ParentFeatureId = parentFinalId;
                     current.Icon = d.Icon;
                     current.DisplayOrder = d.DisplayOrder;
@@ -2122,1324 +2043,5 @@ namespace Infrastructure.Data
             await context.SaveChangesAsync();
         }
 
-        // =====================================================
-        // 🔐 IDEMPOTENT PERMISSION RECONCILE
-        //    - generates View/Create/Edit/Delete/Approve/Export/Print
-        //      permissions per screen feature (driven by its Can* flags)
-        //    - grants every permission to the Super Admin and System
-        //      Configurator roles (both are full application-management
-        //      accounts; new features should never silently lock them out)
-        //    Safe to run on every startup.
-        // =====================================================
-        public static async Task ReconcilePermissionsAsync(
-            ApplicationDbContext context,
-            string tenantId)
-        {
-            // Only features that map to an actual screen get permissions.
-            var features = await context.AppFeatures
-                .Where(f => f.IsActive
-                         && f.ControllerName != null
-                         && f.ControllerName != "")
-                .ToListAsync();
-
-            var existingByCode = (await context.Permissions.ToListAsync())
-                .Where(p => !string.IsNullOrEmpty(p.Code))
-                .GroupBy(p => p.Code)
-                .ToDictionary(g => g.Key, g => g.First());
-
-            var toAdd = new List<Permission>();
-
-            void AddPerm(AppFeature f, string action, string label)
-            {
-                var code = f.Code + "_" + action.ToUpper();
-                if (existingByCode.ContainsKey(code)) return;
-                if (toAdd.Any(p => p.Code == code)) return;
-
-                toAdd.Add(new Permission
-                {
-                    Id = IDManager.GetNewId(new Permission()),
-                    Name = label + " " + f.Name,
-                    Code = code,
-                    Module = string.IsNullOrEmpty(f.Module) ? Modules.HRMS : f.Module,
-                    FeatureId = f.Code,
-                    Action = action,
-                    DisplayOrder = f.DisplayOrder,
-                    TenantId = tenantId,
-                    CreatedBy = "System",
-                    CreatedOn = DateTime.UtcNow
-                });
-            }
-
-            foreach (var f in features)
-            {
-                AddPerm(f, Actions.View, "View");
-                if (f.CanAdd) AddPerm(f, Actions.Create, "Create");
-                if (f.CanEdit) AddPerm(f, Actions.Edit, "Edit");
-                if (f.CanDelete) AddPerm(f, Actions.Delete, "Delete");
-                if (f.CanApprove) AddPerm(f, Actions.Approve, "Approve");
-                if (f.CanExport) AddPerm(f, Actions.Export, "Export");
-                if (f.CanPrint) AddPerm(f, "Print", "Print");
-            }
-
-            if (toAdd.Count > 0)
-            {
-                await context.Permissions.AddRangeAsync(toAdd);
-                await context.SaveChangesAsync();
-            }
-
-            // Super Admin + System Configurator → every permission (fills
-            // the gaps for new features on every startup).
-            var fullAccessRoles = await context.Roles
-                .Where(r => r.Code == ConstantHelper.SUPER_ADMIN || r.Code == ConstantHelper.SYSTEM_CONFIGURATOR)
-                .ToListAsync();
-
-            if (fullAccessRoles.Count > 0)
-            {
-                var allPermissions = await context.Permissions
-                    .Select(p => new { p.Id, p.FeatureId })
-                    .ToListAsync();
-
-                var allPermissionIds = allPermissions.Select(p => p.Id).ToList();
-
-                // Error Log is System Configurator ONLY (explicit instruction) -
-                // Super Admin is otherwise auto-granted every permission by
-                // this loop, so it must be carved out here rather than relying
-                // solely on the [Authorize(Roles="System Configurator")]
-                // attribute; this keeps the Permission table itself accurate.
-                var errorLogPermissionIds = allPermissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.ERROR_LOG)
-                    .Select(p => p.Id)
-                    .ToHashSet();
-
-                var newLinks = new List<RolePermission>();
-
-                foreach (var role in fullAccessRoles)
-                {
-                    var linked = (await context.RolePermissions
-                            .Where(rp => rp.RoleId == role.Id)
-                            .Select(rp => rp.PermissionId)
-                            .ToListAsync())
-                        .ToHashSet();
-
-                    var grantablePermissionIds = role.Code == ConstantHelper.SUPER_ADMIN
-                        ? allPermissionIds.Where(pid => !errorLogPermissionIds.Contains(pid))
-                        : allPermissionIds;
-
-                    newLinks.AddRange(grantablePermissionIds
-                        .Where(pid => !linked.Contains(pid))
-                        .Select(pid => new RolePermission
-                        {
-                            Id = IDManager.GetNewId(new RolePermission()),
-                            RoleId = role.Id,
-                            PermissionId = pid,
-                            IsAllowed = true,
-                            CreatedBy = "System",
-                            CreatedOn = DateTime.UtcNow
-                        }));
-                }
-
-                if (newLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(newLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // HR Manager → Approve Leave (LEAVE_APPROVAL/Approve).
-            // LeaveApplicationService.IsAuthorizedForLevelAsync's Level 3
-            // check was formalized from a loose actingRoleName.Contains("HR")
-            // substring match to a real permission check (does the acting
-            // user hold an allowed RolePermission for this Permission,
-            // regardless of what their role happens to be named). Databases
-            // seeded before this permission existed - or before it was
-            // included in the one-time HR Manager seed above - would
-            // otherwise have an HR Manager role that can no longer approve
-            // anything at Level 3. Runs on every startup, so it also
-            // backfills any tenant/role created before this reconcile step
-            // existed.
-            var hrManagerRole = await context.Roles
-                .FirstOrDefaultAsync(r => r.Code == ConstantHelper.HR_MANAGER);
-
-            if (hrManagerRole != null)
-            {
-                var hrApprovalPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.LEAVE_APPROVAL && p.Action == Actions.Approve)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var hrNewLinks = hrApprovalPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (hrNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(hrNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // HR Manager → full access (View/Create/Edit/Delete) on the new
-            // Employee Onboarding tracker + checklist template screens.
-            // Super Admin / System Configurator already received every
-            // permission (including these) from the fullAccessRoles loop
-            // above; Onboarding is a straightforward HR-manages-this-list
-            // feature with no approval chain, so no separate Approve grant
-            // is needed here (mirrors Asset/Recruitment's simple CRUD
-            // permission style rather than Leave/Attendance Regularization's
-            // approval-chain style).
-            if (hrManagerRole != null)
-            {
-                var onboardingPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.ONBOARDING
-                             || p.FeatureId == AppFeatureConstants.ONBOARDING_TEMPLATE)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var onboardingNewLinks = onboardingPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (onboardingNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(onboardingNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // HR Manager → full access (View/Create/Edit/Delete) on the new
-            // Employee Bank Details screen. Same simple CRUD style as the
-            // Onboarding grant above - no approval chain involved. Super
-            // Admin / System Configurator already received every permission
-            // (including this one) from the fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var bankPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE_BANK)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var bankNewLinks = bankPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (bankNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(bankNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // HR Manager → full access (View/Create/Edit/Delete) on the new
-            // Attendance Policy screen. Same simple CRUD style as the
-            // Onboarding/Employee Bank Details grants above - no approval
-            // chain involved. Super Admin / System Configurator already
-            // received every permission (including this one) from the
-            // fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var attendancePolicyPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.ATTENDANCE_POLICY)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var attendancePolicyNewLinks = attendancePolicyPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (attendancePolicyNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(attendancePolicyNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Work From Home Request - dual-audience feature (unlike
-            // Attendance Correction above, which only ever granted HR
-            // Manager - Employee never actually got a View grant there,
-            // which would leave the menu unreachable for plain employees):
-            //   - HR Manager -> View/Create/Approve (the HR override path
-            //     inside WfhRequestService.EnsureApproverAuthorizedAsync).
-            //   - Employee -> View/Create (create their own request, view
-            //     their own list; a Reporting Manager approving a direct
-            //     report's request is still authorized purely by
-            //     Employee.ReportingManagerId inside the service - no
-            //     RolePermission check gates the Approve/Reject/Cancel API
-            //     actions themselves, only menu visibility does).
-            // Super Admin / System Configurator already received every
-            // permission from the fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var wfhPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.WFH_REQUEST)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var wfhNewLinks = wfhPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (wfhNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(wfhNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            var employeeRole = await context.Roles
-                .FirstOrDefaultAsync(r => r.Code == ConstantHelper.EMPLOYEE);
-
-            if (employeeRole != null)
-            {
-                var wfhSelfServicePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.WFH_REQUEST
-                             && (p.Action == Actions.View || p.Action == Actions.Create))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == employeeRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var wfhEmployeeNewLinks = wfhSelfServicePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employeeRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (wfhEmployeeNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(wfhEmployeeNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // On Duty Request - same dual-audience shape as Work From Home
-            // Request above:
-            //   - HR Manager -> View/Create/Approve (the HR override path
-            //     inside OnDutyRequestService.EnsureApproverAuthorizedAsync).
-            //   - Employee -> View/Create (create their own request, view
-            //     their own list; a Reporting Manager approving a direct
-            //     report's request is still authorized purely by
-            //     Employee.ReportingManagerId inside the service - no
-            //     RolePermission check gates the Approve/Reject/Cancel API
-            //     actions themselves, only menu visibility does).
-            // Super Admin / System Configurator already received every
-            // permission from the fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var onDutyPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.ON_DUTY_REQUEST)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var onDutyNewLinks = onDutyPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (onDutyNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(onDutyNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            if (employeeRole != null)
-            {
-                var onDutySelfServicePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.ON_DUTY_REQUEST
-                             && (p.Action == Actions.View || p.Action == Actions.Create))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == employeeRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var onDutyEmployeeNewLinks = onDutySelfServicePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employeeRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (onDutyEmployeeNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(onDutyEmployeeNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Short Leave Request - same dual-audience shape as Work From
-            // Home Request/On Duty Request above:
-            //   - HR Manager -> View/Create/Approve (the HR override path
-            //     inside ShortLeaveRequestService.EnsureApproverAuthorizedAsync).
-            //   - Employee -> View/Create (create their own request, view
-            //     their own list; a Reporting Manager approving a direct
-            //     report's request is still authorized purely by
-            //     Employee.ReportingManagerId inside the service - no
-            //     RolePermission check gates the Approve/Reject/Cancel API
-            //     actions themselves, only menu visibility does).
-            // Super Admin / System Configurator already received every
-            // permission from the fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var shortLeavePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.SHORT_LEAVE_REQUEST)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var shortLeaveNewLinks = shortLeavePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (shortLeaveNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(shortLeaveNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            if (employeeRole != null)
-            {
-                var shortLeaveSelfServicePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.SHORT_LEAVE_REQUEST
-                             && (p.Action == Actions.View || p.Action == Actions.Create))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == employeeRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var shortLeaveEmployeeNewLinks = shortLeaveSelfServicePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employeeRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (shortLeaveEmployeeNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(shortLeaveEmployeeNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Comp Off - unlike Work From Home Request/On Duty Request/Short
-            // Leave Request above, this is NOT dual-audience for ACTING:
-            //   - HR Manager -> View/Approve (full: review + Approve/Reject
-            //     every candidate tenant-wide - the only role that can act,
-            //     enforced inside CompOffService.ApproveAsync/RejectAsync
-            //     via IsHrOrAdminForAttendanceAsync).
-            //   - Employee -> View only (their own Comp Off history/status,
-            //     for transparency - they never create or act on a
-            //     candidate; candidates are only ever system-created by
-            //     CompOffDetectionService).
-            // Super Admin / System Configurator already received every
-            // permission from the fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var compOffPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.COMP_OFF)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var compOffNewLinks = compOffPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (compOffNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(compOffNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            if (employeeRole != null)
-            {
-                var compOffSelfServicePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.COMP_OFF
-                             && p.Action == Actions.View)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == employeeRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var compOffEmployeeNewLinks = compOffSelfServicePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employeeRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (compOffEmployeeNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(compOffEmployeeNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // HR Manager -> access to the 4 new Attendance Insights screens
-            // (Calendar/Team/Summary/Dashboard). Team Attendance also works
-            // for Reporting Managers who aren't HR Manager - that scoping is
-            // enforced server-side per-request (self/direct-reports/all),
-            // not via this role-permission grant, so no extra role needs a
-            // grant here beyond what already reaches this feature.
-            if (hrManagerRole != null)
-            {
-                var insightsFeatureIds = new[]
-                {
-                    AppFeatureConstants.ATTENDANCE_CALENDAR,
-                    AppFeatureConstants.TEAM_ATTENDANCE,
-                    AppFeatureConstants.ATTENDANCE_SUMMARY,
-                    AppFeatureConstants.ATTENDANCE_DASHBOARD
-                };
-
-                var insightsPermissionIds = await context.Permissions
-                    .Where(p => insightsFeatureIds.Contains(p.FeatureId))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var insightsNewLinks = insightsPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (insightsNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(insightsNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Probation Confirmation (Maker-Checker) - HR-only feature, no
-            // Employee self-service grant (unlike WFH/On Duty/Short Leave
-            // above): a Probation Confirmation is proposed by HR (the
-            // Maker) about an employee, never self-submitted. HR Manager
-            // gets full View/Create/Approve so the same role can both
-            // propose AND check records - the actingUserId != MakerId
-            // invariant enforced inside
-            // ProbationConfirmationService.ApproveAsync/RejectAsync (not a
-            // RolePermission grant) is what stops a single HR Manager user
-            // from checking their own submission; a different HR Manager
-            // user still can. Super Admin / System Configurator already
-            // received every permission from the fullAccessRoles loop
-            // above. LATER AGENTS building PIP/Transfer: mirror this exact
-            // grant block for your own feature's FeatureId constant.
-            if (hrManagerRole != null)
-            {
-                var probationConfirmationPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.PROBATION_CONFIRMATION)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var probationConfirmationNewLinks = probationConfirmationPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (probationConfirmationNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(probationConfirmationNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // PIP (Performance Improvement Plan) - Phase 2, same HR-only
-            // model as Probation Confirmation above (no Employee self-
-            // service grant): HR Manager gets full View/Create/Approve so
-            // the same role can both propose AND check outcome
-            // resolutions - the actingUserId != MakerId invariant enforced
-            // inside PipService.ApproveOutcomeAsync/RejectOutcomeAsync
-            // (not a RolePermission grant) is what stops a single HR
-            // Manager user from checking their own proposal; a different
-            // HR Manager user still can. Super Admin / System Configurator
-            // already received every permission from the fullAccessRoles
-            // loop above.
-            if (hrManagerRole != null)
-            {
-                var pipPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.PIP)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var pipNewLinks = pipPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (pipNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(pipNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Employee Transfer - Phase 3, same HR-only model as Probation
-            // Confirmation/PIP above (no Employee self-service grant): HR
-            // Manager gets full View/Create/Approve so the same role can
-            // both propose AND check transfers - the actingUserId !=
-            // MakerId invariant enforced inside
-            // EmployeeTransferService.ApproveAsync/RejectAsync (not a
-            // RolePermission grant) is what stops a single HR Manager user
-            // from checking their own submission; a different HR Manager
-            // user still can. Super Admin / System Configurator already
-            // received every permission from the fullAccessRoles loop
-            // above.
-            if (hrManagerRole != null)
-            {
-                var employeeTransferPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE_TRANSFER)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var employeeTransferNewLinks = employeeTransferPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (employeeTransferNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(employeeTransferNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Employee Feedback - Phase 4, UNLIKE Probation Confirmation/
-            // PIP/Employee Transfer above (all HR-only, no maker-checker),
-            // this feature is plain CRUD with a BROADER audience:
-            //   - HR Manager -> full View/Create/Edit/Delete (the HR
-            //     override path inside EmployeeFeedbackService's Update/
-            //     Delete author-or-Edit-permission check, and the HR path
-            //     inside the Create reporting-manager-or-Create-permission
-            //     check).
-            //   - Employee -> View/Create. There is no separate "Manager"
-            //     role in this codebase (see the dual-audience WFH/On Duty/
-            //     Short Leave grants above) - a Reporting Manager giving
-            //     feedback about a direct report is an ordinary Employee-
-            //     role user, authorized purely by
-            //     Employee.ReportingManagerId inside
-            //     EmployeeFeedbackService.CreateAsync (no RolePermission
-            //     check gates that comparison, only menu visibility does).
-            //     The SAME View grant also covers an Employee viewing
-            //     feedback about themself - filtered to
-            //     IsVisibleToEmployee == true by
-            //     EmployeeFeedbackService.GetForEmployeeAsync/GetByIdAsync,
-            //     not by a separate permission.
-            // Super Admin / System Configurator already received every
-            // permission from the fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var employeeFeedbackPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE_FEEDBACK)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var employeeFeedbackNewLinks = employeeFeedbackPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (employeeFeedbackNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(employeeFeedbackNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            if (employeeRole != null)
-            {
-                var employeeFeedbackSelfServicePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE_FEEDBACK
-                             && (p.Action == Actions.View || p.Action == Actions.Create))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == employeeRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var employeeFeedbackEmployeeNewLinks = employeeFeedbackSelfServicePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employeeRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (employeeFeedbackEmployeeNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(employeeFeedbackEmployeeNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Rejoining - Phase 5 (final), same HR-only model as Probation
-            // Confirmation/PIP/Employee Transfer above (no Employee self-
-            // service grant): rejoining is a simple, single-step,
-            // HR-permission-gated rehire action for a FORMER employee, not
-            // self-submitted. HR Manager gets View/Create only (no
-            // Edit/Delete were seeded for this feature - rejoining history
-            // is an append-only audit log). Super Admin / System
-            // Configurator already received every permission from the
-            // fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var rejoiningPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.REJOINING)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var rejoiningNewLinks = rejoiningPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (rejoiningNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(rejoiningNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Tax Slabs - Admin-only master data, HR Manager gets full
-            // View/Create/Edit/Delete (no Employee self-service grant -
-            // slab rates are configured by HR/Payroll admins, never by
-            // employees). Super Admin / System Configurator already
-            // received every permission from the fullAccessRoles loop
-            // above.
-            if (hrManagerRole != null)
-            {
-                var taxSlabPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.TAX_SLAB)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var taxSlabNewLinks = taxSlabPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (taxSlabNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(taxSlabNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Tax Computation - HR Manager gets View only, same reasoning
-            // as the feature's Def() comment above (menu/routing only, the
-            // actual compute-trigger authorization goes through
-            // TAX_DECLARATION's Approve permission).
-            if (hrManagerRole != null)
-            {
-                var taxComputationPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.TAX_COMPUTATION && p.Action == Actions.View)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var taxComputationNewLinks = taxComputationPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (taxComputationNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(taxComputationNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Tax Declaration - BROADER audience, same dual-grant shape as
-            // Employee Feedback above: HR Manager gets full View/Create/
-            // Approve (so HR can both submit on an employee's behalf AND
-            // verify/reject); every Employee additionally gets View/Create
-            // on their OWN declaration - TaxDeclarationService's
-            // actingEmployeeId == dto.EmployeeId check (not a
-            // RolePermission grant) is what stops an Employee from
-            // declaring on someone else's behalf. Super Admin / System
-            // Configurator already received every permission from the
-            // fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var taxDeclarationPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.TAX_DECLARATION)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var taxDeclarationNewLinks = taxDeclarationPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (taxDeclarationNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(taxDeclarationNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            if (employeeRole != null)
-            {
-                var taxDeclarationSelfServicePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.TAX_DECLARATION
-                             && (p.Action == Actions.View || p.Action == Actions.Create))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == employeeRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var taxDeclarationEmployeeNewLinks = taxDeclarationSelfServicePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employeeRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (taxDeclarationEmployeeNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(taxDeclarationEmployeeNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // ==================================================================
-            // LOAN & ADVANCE (Phase 10) - see the Def() block above for the
-            // feature tree and AppFeatureConstants.cs for the FeatureId
-            // constants. Super Admin / System Configurator already received
-            // every permission from the fullAccessRoles loop above.
-            // ==================================================================
-
-            // Masters (Loan Type / Advance Type / Loan Policy) - HR Manager
-            // only, full CRUD, same shape as Tax Slabs above.
-            if (hrManagerRole != null)
-            {
-                var loanAdvanceMasterFeatureIds = new[]
-                {
-                    AppFeatureConstants.LOAN_TYPE,
-                    AppFeatureConstants.ADVANCE_TYPE,
-                    AppFeatureConstants.LOAN_POLICY
-                };
-
-                var loanAdvanceMasterPermissionIds = await context.Permissions
-                    .Where(p => loanAdvanceMasterFeatureIds.Contains(p.FeatureId))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var loanAdvanceMasterNewLinks = loanAdvanceMasterPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (loanAdvanceMasterNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(loanAdvanceMasterNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Employee Loan - dual-audience like Tax Declaration above: HR
-            // Manager gets full View/Create/Approve (so HR can act on an
-            // employee's behalf AND check the Maker-Checker matrix), every
-            // Employee additionally gets View/Create on their OWN request -
-            // EmployeeLoanService's EnsureSelfOrHrAsync/actingUserId !=
-            // MakerId checks (not a RolePermission grant) are what stop an
-            // Employee from submitting on someone else's behalf or
-            // approving their own request.
-            if (hrManagerRole != null)
-            {
-                var employeeLoanPermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE_LOAN)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var employeeLoanNewLinks = employeeLoanPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (employeeLoanNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(employeeLoanNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            if (employeeRole != null)
-            {
-                var employeeLoanSelfServicePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE_LOAN
-                             && (p.Action == Actions.View || p.Action == Actions.Create))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == employeeRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var employeeLoanEmployeeNewLinks = employeeLoanSelfServicePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employeeRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (employeeLoanEmployeeNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(employeeLoanEmployeeNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Employee Advance - identical dual-audience shape to Employee
-            // Loan above, see EmployeeAdvanceService's EnsureSelfOrHrAsync/
-            // EnsureCheckerIsNotMaker checks.
-            if (hrManagerRole != null)
-            {
-                var employeeAdvancePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE_ADVANCE)
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var employeeAdvanceNewLinks = employeeAdvancePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (employeeAdvanceNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(employeeAdvanceNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            if (employeeRole != null)
-            {
-                var employeeAdvanceSelfServicePermissionIds = await context.Permissions
-                    .Where(p => p.FeatureId == AppFeatureConstants.EMPLOYEE_ADVANCE
-                             && (p.Action == Actions.View || p.Action == Actions.Create))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == employeeRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var employeeAdvanceEmployeeNewLinks = employeeAdvanceSelfServicePermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = employeeRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (employeeAdvanceEmployeeNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(employeeAdvanceEmployeeNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-
-            // Dashboard / Reports / Audit Log - HR Manager only (View, plus
-            // Export/Print where the feature grants them). No dedicated
-            // "Auditor" role exists in this codebase yet (see
-            // AppFeatureConstants.LOAN_ADVANCE_AUDIT_LOG's remarks) - Super
-            // Admin / System Configurator already cover that gap via the
-            // fullAccessRoles loop above.
-            if (hrManagerRole != null)
-            {
-                var loanAdvanceReportingFeatureIds = new[]
-                {
-                    AppFeatureConstants.LOAN_ADVANCE_DASHBOARD,
-                    AppFeatureConstants.LOAN_ADVANCE_REPORT,
-                    AppFeatureConstants.LOAN_ADVANCE_AUDIT_LOG
-                };
-
-                var loanAdvanceReportingPermissionIds = await context.Permissions
-                    .Where(p => loanAdvanceReportingFeatureIds.Contains(p.FeatureId))
-                    .Select(p => p.Id)
-                    .ToListAsync();
-
-                var alreadyLinked = (await context.RolePermissions
-                        .Where(rp => rp.RoleId == hrManagerRole.Id)
-                        .Select(rp => rp.PermissionId)
-                        .ToListAsync())
-                    .ToHashSet();
-
-                var loanAdvanceReportingNewLinks = loanAdvanceReportingPermissionIds
-                    .Where(pid => !alreadyLinked.Contains(pid))
-                    .Select(pid => new RolePermission
-                    {
-                        Id = IDManager.GetNewId(new RolePermission()),
-                        RoleId = hrManagerRole.Id,
-                        PermissionId = pid,
-                        IsAllowed = true,
-                        CreatedBy = "System",
-                        CreatedOn = DateTime.UtcNow
-                    })
-                    .ToList();
-
-                if (loanAdvanceReportingNewLinks.Count > 0)
-                {
-                    await context.RolePermissions.AddRangeAsync(loanAdvanceReportingNewLinks);
-                    await context.SaveChangesAsync();
-                }
-            }
-        }
     }
 }

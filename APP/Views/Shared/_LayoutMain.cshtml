@@ -1,4 +1,4 @@
-@{
+﻿@{
     Layout = null;
     var pageTitle = ViewBag.Title ?? "HRMS Dashboard";
 }
@@ -18,9 +18,31 @@
     var fullName = HttpContextAccessor.HttpContext.Session.GetString("FullName");
     var designation = HttpContextAccessor.HttpContext.Session.GetString("Designation");
     var rolename = HttpContextAccessor.HttpContext.Session.GetString("RoleName");
+    var activeCompany = HttpContextAccessor.HttpContext.Session.GetString("CompanyName");
+    // header sub-line: "Role · Company" (falls back to designation)
+    var userSubLine = string.Join(" · ", new[] { string.IsNullOrWhiteSpace(rolename) ? designation : rolename, activeCompany }.Where(x => !string.IsNullOrWhiteSpace(x)));
     var userId = HttpContextAccessor.HttpContext.Session.GetString("UserId");
 
     //var profileImage = HttpContextAccessor.HttpContext.Session.GetString("ProfileImage");
+
+    // Header avatar: the linked employee's photo (Employee.FilePath), fetched once per login session
+    // and cached in Session["ProfileImage"] ("" = no photo -> default user icon). Never blocks the page.
+    var profileImage = HttpContextAccessor.HttpContext.Session.GetString("ProfileImage");
+    var sessionEmployeeId = HttpContextAccessor.HttpContext.Session.GetString("EmployeeId");
+    if (profileImage == null)
+    {
+        profileImage = "";
+        if (!string.IsNullOrEmpty(sessionEmployeeId))
+        {
+            try
+            {
+                var emp = await apiService.GetAsync<EmployeeDto>($"{Configuration["ApiSettings:BaseUrl"]}Employee/get-employee-detail/{sessionEmployeeId}");
+                profileImage = emp?.FilePath ?? "";
+            }
+            catch { profileImage = ""; }
+        }
+        HttpContextAccessor.HttpContext.Session.SetString("ProfileImage", profileImage);
+    }
 
     List<AppFeatureDto> menus = new();
 
@@ -144,6 +166,15 @@
 	     Loaded once here so any view can use the "ent-*" classes without
 	     re-declaring them in a page-local <style> block. -->
 	<link href="~/css/design-system.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<!-- PROSAEC global brand theme: re-skins panels, buttons, forms, tables, labels, modals for every module. Must load after design-system.css. -->
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+	<link href="~/css/prosaec-theme.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<!-- Global searchable dropdown skin -->
+	<link href="~/css/searchable-dropdown.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<!-- Enterprise Index page standard: shared look for every list/Index page (see css/enterprise-index.css) -->
+	<link href="~/css/enterprise-index.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<!-- Collapsed-sidebar tooltips + nested flyout menus (see wwwroot/js/sidebar-flyout.js). -->
+	<link href="~/css/sidebar-flyout.css" rel="stylesheet" type="text/css" asp-append-version="true">
 
 	<!-- Sidebar redesign -->
 	<style>
@@ -333,19 +364,36 @@
 	<script src="~/global_assets/js/plugins/visualization/d3/d3_tooltip.js"></script>
 
 	<script src="~/assets/js/app.js"></script>
-	<script src="~/global_assets/js/demo_pages/general_widgets_stats.js"></script>
+	<!-- general_widgets_stats.js removed (was loaded globally here) - it's
+	     leftover Limitless theme demo JS for a "Widgets - Stats" demo page
+	     that this app never built. On document ready it unconditionally
+	     calls d3.select("#chart_area_basic").node().getBoundingClientRect(),
+	     and neither #chart_area_basic nor #chart_area_color exists anywhere
+	     in APP/Views (confirmed via search) - so .node() is always null and
+	     that line throws on EVERY page using this layout, e.g. surfacing as
+	     a console error on Payroll/Generate. Safe to remove outright: no
+	     view depends on it. If a real "area chart" widget is ever wanted on
+	     an actual dashboard, wire this script (or its logic) into that
+	     page's own Scripts section instead of the shared layout, matching
+	     the pattern already used by DataTables/other per-page JS below. -->
 	<!-- /theme JS files -->
 
 	<!-- Enables client-side pagination (DataTables) on Index/list pages
 	     via the '.datatable-basic' convention - see each Index.cshtml's
 	     own DataTable() init in its Scripts section. -->
 	<script src="~/global_assets/js/plugins/tables/datatables/datatables.min.js"></script>
+	<!-- Enterprise Index standard: DataTables defaults + page tagging + external-search binding -->
+	<script src="~/js/enterprise-index.js" asp-append-version="true"></script>
+	<!-- Global Searchable Dropdown: auto-enhances every <select> (7+ options) site-wide; see js/searchable-dropdown.js header -->
+	<script src="~/global_assets/js/plugins/forms/selects/select2.min.js"></script>
+	<script src="~/js/searchable-dropdown.js" asp-append-version="true"></script>
 
 	<!-- Project-wide SweetAlert delete-confirmation handler (js-swal-delete /
 	     js-swal-delete-form) - see wwwroot/js/site.js's header comment. Was
 	     previously missing here entirely (site.js was only referenced from
 	     the unused _Layout.cshtml, never from this, the actual admin layout). -->
 	<script src="~/js/site.js" asp-append-version="true"></script>
+	<script src="~/js/sidebar-flyout.js" asp-append-version="true" defer></script>
 
 	<style>
 		/* Fix: native dropdowns were rendering with
@@ -383,6 +431,9 @@
 		display: block;
 		}
 	</style>
+
+	<!-- Compact sticky header + modern sidebar (loaded last so it refines the styles above) -->
+	<link href="~/css/layout-header-sidebar.css" rel="stylesheet" type="text/css" asp-append-version="true">
 </head>
 
 <body>
@@ -430,6 +481,8 @@
 				</span>
 			</a>
 
+			<a class="hx-hamburger sidebar-control sidebar-main-toggle hidden-xs" title="Collapse / expand sidebar" aria-label="Toggle sidebar"><i class="bi bi-list"></i></a>
+
 			<ul class="nav navbar-nav visible-xs-block">
 				<li><a data-toggle="collapse" data-target="#navbar-mobile"><i class="icon-tree5"></i></a></li>
 				<li><a class="sidebar-mobile-main-toggle"><i class="icon-paragraph-justify3"></i></a></li>
@@ -437,10 +490,6 @@
 		</div>
 
 		<div class="navbar-collapse collapse" id="navbar-mobile">
-			<ul class="nav navbar-nav">
-				<li><a class="sidebar-control sidebar-main-toggle hidden-xs" title="Collapse / expand sidebar"><i class="icon-paragraph-justify3"></i></a></li>
-			</ul>
-
 			<!-- Menu Bar redesign - global menu search. Client-side only:
 			     filters searchIndex (below) built server-side from the
 			     same role/permission-filtered `menus` this sidebar itself
@@ -463,10 +512,21 @@
 
 					<li class="dropdown dropdown-user">
 						<a class="dropdown-toggle" data-toggle="dropdown">
-							<span class="user-avatar-circle">@(string.IsNullOrWhiteSpace(fullName) ? "?" : fullName.Trim().Substring(0, 1).ToUpper())</span>
+							<span class="user-avatar-circle">
+								@if (!string.IsNullOrEmpty(profileImage))
+								{
+									<img src="@Url.Content(profileImage)" alt="" class="user-avatar-img"
+									     onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block'" />
+									<i class="bi bi-person-fill" style="display:none"></i>
+								}
+								else
+								{
+									<i class="bi bi-person-fill"></i>
+								}
+							</span>
 							<span class="user-meta">
 								@fullName
-								<small>@designation</small>
+								<small title="@userSubLine">@userSubLine</small>
 							</span>
 							<i class="caret"></i>
 						</a>
@@ -509,6 +569,7 @@
 				<div class="sidebar-content">
 					<!-- /user menu -->
 					<!-- Main navigation -->
+					<div class="sidebar-rail-logo"><img src="~/images/favicon_io/favicon-32x32.png" alt="PROSAEC Total" /></div>
 					<div class="sidebar-category sidebar-category-visible">
 						<div class="category-content no-padding">
 							<ul class="navigation navigation-main">
@@ -531,9 +592,9 @@
 										bool isFavActive = !string.IsNullOrEmpty(fav.Url) && currentPath.StartsWith(Url.Content(fav.Url).ToLower());
 
 										<li class="quick-access-section @(isFavActive ? "active" : "")">
-											<a href="@Url.Content(fav.Url ?? "#")" data-feature-id="@fav.Id" title="@fav.Name" data-popup="tooltip">
+											<a href="@Url.Content(fav.Url ?? "#")" data-feature-id="@fav.Id" data-label="@fav.Name">
 												<i class="@(string.IsNullOrEmpty(fav.Icon) ? "bi bi-star" : fav.Icon)"></i>
-												@fav.Name
+												<span class="nav-label">@fav.Name</span>
 												<i class="bi bi-star-fill favorite-star is-favorite" data-feature-id="@fav.Id" title="Remove from Quick Access" data-popup="tooltip"></i>
 											</a>
 										</li>
@@ -548,90 +609,15 @@
 
 								@foreach (var parent in parentMenus.OrderBy(x => x.DisplayOrder))
 								{
-									var childs = menus
-										.Where(x => x.ParentFeatureId == parent.Id)
-										.OrderBy(x => x.DisplayOrder)
-										.ToList();
-
-									bool hasChild = childs.Any();
-
-									bool isParentActive = childs.Any(x =>
-										!string.IsNullOrEmpty(x.Url) &&
-										currentPath.StartsWith(Url.Content(x.Url).ToLower()));
-
-									bool isMenuActive =
-										!hasChild &&
-										!string.IsNullOrEmpty(parent.Url) &&
-										currentPath.StartsWith(Url.Content(parent.Url).ToLower());
-
-									if (hasChild)
+									@await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
 									{
-										<li class="has-children @(isParentActive ? "active" : "")">
-											<a href="#">
-												<i class="@(string.IsNullOrEmpty(parent.Icon) ? "bi bi-grid" : parent.Icon)"></i>
-												<span>@parent.Name</span>
-											</a>
-
-											<ul style="@(isParentActive ? "display:block;" : "")">
-
-												@foreach (var child in childs)
-												{
-													bool isChildActive =
-														!string.IsNullOrEmpty(child.Url) &&
-														currentPath.StartsWith(Url.Content(child.Url).ToLower());
-
-													bool isChildFavorite = favoriteIds.Contains(child.Id);
-
-													<li class="@(isChildActive ? "active" : "")">
-
-														<a href="@Url.Content(child.Url ?? "#")" data-feature-id="@child.Id" title="@child.Name" data-popup="tooltip">
-
-															<i class="@(string.IsNullOrEmpty(child.Icon)
-																								   ? "bi bi-dot"
-																								   : child.Icon)"></i>
-
-															@child.Name
-
-															@if (!string.IsNullOrEmpty(child.Url))
-															{
-																<i class="bi @(isChildFavorite ? "bi-star-fill" : "bi-star") favorite-star @(isChildFavorite ? "is-favorite" : "")"
-																   data-feature-id="@child.Id"
-																   title="@(isChildFavorite ? "Remove from Quick Access" : "Pin to Quick Access")"></i>
-															}
-
-														</a>
-
-													</li>
-												}
-
-												</ul>
-
-											</li>
-										}
-										else
-										{
-											bool isLeafFavorite = favoriteIds.Contains(parent.Id);
-
-											<li class="@(isMenuActive ? "active" : "")">
-
-												<a href="@Url.Content(parent.Url ?? "#")" data-feature-id="@parent.Id" title="@parent.Name" data-popup="tooltip">
-
-													<i class="@(string.IsNullOrEmpty(parent.Icon) ? "bi bi-circle" : parent.Icon)"></i>
-
-													<span>@parent.Name</span>
-
-													@if (!string.IsNullOrEmpty(parent.Url))
-													{
-														<i class="bi @(isLeafFavorite ? "bi-star-fill" : "bi-star") favorite-star @(isLeafFavorite ? "is-favorite" : "")"
-														   data-feature-id="@parent.Id"
-														   title="@(isLeafFavorite ? "Remove from Quick Access" : "Pin to Quick Access")"></i>
-													}
-
-												</a>
-
-											</li>
-										}
-									}
+										Item = parent,
+										Menus = menus,
+										CurrentPath = currentPath,
+										FavoriteIds = favoriteIds,
+										Level = 0
+									})
+								}
 
 								</ul>
 							</div>
@@ -651,7 +637,7 @@
 				<div class="page-header page-header-default">
 					<div class="page-header-content">
 						<div class="page-title">
-							<h4><i class="icon-arrow-left52 position-left"></i> <span class="text-semibold">@pageTitle</span></h4>
+							<h4><i class="bi bi-grid-1x2-fill"></i><span class="text-semibold">@pageTitle</span></h4>
 						</div>
 						<div class="heading-elements">
 							<div class="heading-btn-group">

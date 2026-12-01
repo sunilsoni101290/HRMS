@@ -2,6 +2,7 @@ using Domain.Entities;
 using Domain.Interfaces;
 using Infrastructure.Data;
 using Infrastructure.Interfaces;
+using Infrastructure.SoftDelete;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
@@ -31,6 +32,7 @@ namespace Infrastructure
         public DbSet<UserRole> UserRoles { get; set; }
         public DbSet<Permission> Permissions { get; set; }
         public DbSet<RolePermission> RolePermissions { get; set; }
+        public DbSet<RbacAuditLog> RbacAuditLogs { get; set; }
         public DbSet<RoleFeature> RoleFeatures { get; set; }
         public DbSet<RefreshToken> RefreshTokens { get; set; }
         public DbSet<LoginHistory> LoginHistories { get; set; }
@@ -87,10 +89,33 @@ namespace Infrastructure
         // Editable connection/sync configuration for the eSSL integration -
         // one row per tenant. See Domain/Entities/EsslIntegrationSetting.cs.
         public DbSet<EsslIntegrationSetting> EsslIntegrationSettings { get; set; }
+        #endregion
+
+        #region 🛠️ DATABASE MANAGEMENT MODULE (Phase A)
+        // One settings row per tenant. See Domain/Entities/DatabaseManagementSettings.cs.
+        public DbSet<DatabaseManagementSettings> DatabaseManagementSettings { get; set; }
+
+        // Schema only in Phase A - no writer yet; later phases (Execute/Restore/Swap) insert here.
+        public DbSet<DatabaseOperationHistory> DatabaseOperationHistories { get; set; }
+
+        // Schema only in Phase A - no writer yet; later phases (Backup) insert here.
+        public DbSet<DatabaseBackupHistory> DatabaseBackupHistories { get; set; }
+
+        // Standalone Historical Attendance Sync feature - COMPLETELY
+        // SEPARATE from EsslAttendanceSyncState above (its own lock/audit
+        // row per run, never reused by or reusing the eSSL pipeline). See
+        // Domain/Entities/HistoricalAttendanceSyncJob.cs and the root-level
+        // "Create HistoricalAttendanceSyncJob table and
+        // ProcessHistoricalBiometricAttendance SP.sql" script (run that
+        // script once - EF migrations are not used for this table, matching
+        // this codebase's existing convention for BiometricAttendanceLogs-
+        // adjacent tables/indexes, see EsslBulkStaging.sql).
+        public DbSet<HistoricalAttendanceSyncJob> HistoricalAttendanceSyncJobs { get; set; }
 
 
         public DbSet<AttendanceRegularization> AttendanceRegularizations { get; set; }
         public DbSet<AttendanceRegularizationApprovalHistory> AttendanceRegularizationApprovalHistories { get; set; }
+        public DbSet<AttendanceRegularizationAudit> AttendanceRegularizationAudits { get; set; }
 
         // Company-wide attendance rules (separate from Shift's per-shift
         // timing) - see Domain/Entities/AttendancePolicy.cs.
@@ -111,6 +136,12 @@ namespace Infrastructure
         // chosen LeaveType's balance instead - see
         // Domain/Entities/ShortLeaveRequest.cs / ShortLeaveRequestService.
         public DbSet<ShortLeaveRequest> ShortLeaveRequests { get; set; }
+
+        // Overtime (OT) management - see Domain/Entities/OvertimeRequest.cs.
+        public DbSet<OvertimePolicy> OvertimePolicies { get; set; }
+        public DbSet<OvertimeRequest> OvertimeRequests { get; set; }
+        public DbSet<OvertimeApprovalHistory> OvertimeApprovalHistories { get; set; }
+        public DbSet<OvertimeWeeklySummary> OvertimeWeeklySummaries { get; set; }
 
         // Comp Off candidates ("System-detected, HR-approved") - created only
         // by CompOffDetectionService, reviewed (Approve/Reject) by HR - see
@@ -170,6 +201,20 @@ namespace Infrastructure
         public DbSet<SalaryComponent> SalaryComponents { get; set; }
         public DbSet<SalaryStructure> SalaryStructures { get; set; }
         public DbSet<SalaryDetail> SalaryDetails { get; set; }
+        public DbSet<SoftDeleteAuditLog> SoftDeleteAuditLogs { get; set; }
+        public DbSet<CtcSalaryPolicy> CtcSalaryPolicies { get; set; }
+        public DbSet<StipendSalaryStructure> StipendSalaryStructures { get; set; }
+        public DbSet<StipendApprovalHistory> StipendApprovalHistories { get; set; }
+        public DbSet<StipendSalaryAssignment> StipendSalaryAssignments { get; set; }
+        public DbSet<StipendSalaryRevision> StipendSalaryRevisions { get; set; }
+        public DbSet<StipendProcessing> StipendProcessings { get; set; }
+        public DbSet<StipendProcessingDetail> StipendProcessingDetails { get; set; }
+        public DbSet<StipendDeduction> StipendDeductions { get; set; }
+        public DbSet<StipendPaymentHistory> StipendPaymentHistories { get; set; }
+        public DbSet<StipendPayslip> StipendPayslips { get; set; }
+        public DbSet<CtcSalaryPolicyEvent> CtcSalaryPolicyEvents { get; set; }
+        public DbSet<CtcProfessionalTaxRule> CtcProfessionalTaxRules { get; set; }
+        public DbSet<CtcSalaryStructure> CtcSalaryStructures { get; set; }
         public DbSet<SalaryTemplate> SalaryTemplates { get; set; }
         public DbSet<SalaryTemplateDetail> SalaryTemplateDetails { get; set; }
 
@@ -230,6 +275,10 @@ namespace Infrastructure
         public DbSet<HolidayGroup> HolidayGroups { get; set; }
         public DbSet<HolidayGroupDetail> HolidayGroupDetails { get; set; }
         public DbSet<WeekOff> WeekOffs { get; set; }
+        // Additive - child rows for WeekOff.PatternType ==
+        // NthWeekdayOfMonth (e.g. "2nd and 4th Saturday"). See
+        // Domain/Entities/WeekOff.cs and Domain/Helper/WeekOffCalculator.cs.
+        public DbSet<WeekOffOccurrence> WeekOffOccurrences { get; set; }
         public DbSet<SequenceMaster> SequenceMasters { get; set; }
         #endregion
 
@@ -492,6 +541,25 @@ namespace Infrastructure
             modelBuilder.Entity<Attendance>()
                 .HasIndex(x => new { x.EmployeeId, x.Date });
 
+            // AttendanceService's Punch*/Break*CoreAsync "does an
+            // Attendance row already exist for this Employee+Shift+Date"
+            // lookup filters on all three columns - the (EmployeeId, Date)
+            // index above still requires a scan
+            // across every Shift the employee has ever had. See
+            // "add attendance processing performance indexes.sql".
+            modelBuilder.Entity<Attendance>()
+                .HasIndex(x => new { x.EmployeeId, x.ShiftId, x.Date })
+                .HasDatabaseName("IX_Attendances_Employee_Shift_Date");
+
+            // EmployeeShiftMapping had no explicit indexes before this
+            // feature - AttendanceService's shift-resolution query
+            // (EmployeeShiftMapping active-as-of a date) runs this same
+            // "latest EffectiveFrom for this Employee" lookup on every
+            // punch.
+            modelBuilder.Entity<EmployeeShiftMapping>()
+                .HasIndex(x => new { x.EmployeeId, x.EffectiveFrom })
+                .HasDatabaseName("IX_EmployeeShiftMappings_Employee_EffectiveFrom");
+
             // AttendanceLog had no explicit indexes before this feature -
             // AttendanceId/EmployeeId are the two lookup paths used by
             // AttendanceService (Include(x => x.Logs)) and
@@ -515,6 +583,39 @@ namespace Infrastructure
 
             modelBuilder.Entity<AttendanceRegularization>()
                 .HasIndex(x => new { x.EmployeeId, x.Date });
+
+            modelBuilder.Entity<AttendanceRegularization>()
+                .HasIndex(x => x.RequestNumber)
+                .IsUnique()
+                .HasFilter("[RequestNumber] IS NOT NULL")
+                .HasDatabaseName("IX_AttendanceRegularizations_RequestNumber");
+
+            modelBuilder.Entity<AttendanceRegularization>()
+                .HasIndex(x => new { x.TenantId, x.Status });
+
+            modelBuilder.Entity<AttendanceRegularizationAudit>()
+                .HasIndex(x => x.AttendanceRegularizationId);
+
+            modelBuilder.Entity<AttendanceRegularizationAudit>()
+                .HasIndex(x => new { x.EmployeeId, x.AttendanceDate });
+
+            modelBuilder.Entity<AttendanceRegularizationAudit>()
+                .Property(x => x.OriginalWorkingHours).HasColumnType("decimal(18,2)");
+
+            modelBuilder.Entity<AttendanceRegularizationAudit>()
+                .Property(x => x.CorrectedWorkingHours).HasColumnType("decimal(18,2)");
+
+            modelBuilder.Entity<AttendanceRegularizationAudit>()
+                .HasOne(x => x.AttendanceRegularization)
+                .WithMany()
+                .HasForeignKey(x => x.AttendanceRegularizationId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<AttendanceRegularizationAudit>()
+                .HasOne(x => x.Attendance)
+                .WithMany()
+                .HasForeignKey(x => x.AttendanceId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<AttendancePolicy>()
                 .HasIndex(x => x.TenantId);
@@ -561,6 +662,38 @@ namespace Infrastructure
 
             modelBuilder.Entity<ShortLeaveRequest>()
                 .HasIndex(x => new { x.TenantId, x.Status });
+
+            // Overtime (OT). RequestNo unique per tenant; (EmployeeId, OtDate)
+            // drives overlap/duplicate checks; weekly summary is unique per
+            // employee + week so recalculation is idempotent. Hour columns
+            // use decimal(9,2) (payroll precision, no float drift).
+            modelBuilder.Entity<OvertimeRequest>().HasIndex(x => new { x.TenantId, x.RequestNo }).IsUnique();
+            modelBuilder.Entity<OvertimeRequest>().HasIndex(x => new { x.EmployeeId, x.OtDate });
+            modelBuilder.Entity<OvertimeRequest>().HasIndex(x => new { x.TenantId, x.Status });
+            modelBuilder.Entity<OvertimeRequest>().Property(x => x.RequestedHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeRequest>().Property(x => x.ApprovedHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeRequest>().Property(x => x.ActualOtHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeRequest>().Property(x => x.PayableHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeRequest>().Property(x => x.UnapprovedExcessHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeRequest>().Property(x => x.AppliedMultiplier).HasPrecision(6, 3);
+            modelBuilder.Entity<OvertimeApprovalHistory>().HasIndex(x => x.OvertimeRequestId);
+            modelBuilder.Entity<OvertimeApprovalHistory>().Property(x => x.HoursBefore).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeApprovalHistory>().Property(x => x.HoursAfter).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().HasIndex(x => new { x.EmployeeId, x.WeekStartDate }).IsUnique();
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.ScheduledWorkingHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.ActualWorkedHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.WeeklyStandardHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.WeeklyOtExcess).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.DailyOtCandidate).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.RequestedOt).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.ApprovedOt).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.ActualOt).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.PayableOt).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimeWeeklySummary>().Property(x => x.PendingOt).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimePolicy>().Property(x => x.WeeklyStandardHours).HasPrecision(9, 2);
+            modelBuilder.Entity<OvertimePolicy>().Property(x => x.WorkingDayMultiplier).HasPrecision(6, 3);
+            modelBuilder.Entity<OvertimePolicy>().Property(x => x.WeekOffMultiplier).HasPrecision(6, 3);
+            modelBuilder.Entity<OvertimePolicy>().Property(x => x.HolidayMultiplier).HasPrecision(6, 3);
 
             // Comp Off candidates - EmployeeId for "my history"/employee-scoped
             // lookups, (TenantId, Status) for the HR pending-review list, and
@@ -725,6 +858,102 @@ namespace Infrastructure
             modelBuilder.Entity<SalaryStructure>()
                 .HasIndex(x => new { x.EmployeeId, x.EffectiveFrom });
 
+            // CTC calculator (snapshot + policy). No cascade: history is never deleted.
+            modelBuilder.Entity<CtcSalaryStructure>()
+                .HasOne(x => x.SalaryStructure).WithMany().HasForeignKey(x => x.SalaryStructureId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<CtcSalaryStructure>()
+                .HasIndex(x => new { x.TenantId, x.EmployeeId });
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.BasicPercent).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.BasicFixedMonthly).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.HraPercent).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.HraFixedMonthly).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.TransportMonthly).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.MedicalMonthly).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.SpecialMonthly).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.PfBasicCeiling).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.EmployeePfRate).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.EmployerPfRate).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.EmployeePfMax).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.EmployerPfMax).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.EmployeeEsiRate).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.EmployerEsiRate).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.EsiGrossLimit).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.GratuityRate).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.OtherEmployerBenefitsMonthly).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.RoundingTolerance).HasPrecision(18, 4);
+            modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.AnnualCtc).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.MonthlyCtc).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.MonthlyGross).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.MonthlyEmployeeDeductions).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.MonthlyNet).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.MonthlyEmployerBenefits).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.ProfessionalTaxMonthly).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.TdsMonthly).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcProfessionalTaxRule>().Property(x => x.MonthlyAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryPolicy>()
+                .HasIndex(x => new { x.TenantId, x.PolicyStatus, x.EffectiveFrom });
+            modelBuilder.Entity<CtcSalaryPolicyEvent>()
+                .HasIndex(x => new { x.TenantId, x.PolicyId, x.CreatedOn });
+
+            // Stipend Salary Management (separate from regular payroll)
+            modelBuilder.Entity<StipendSalaryStructure>().Property(x => x.MonthlyAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendSalaryStructure>().Property(x => x.DailyRate).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendSalaryStructure>().Property(x => x.HourlyRate).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendSalaryStructure>().Property(x => x.MinAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendSalaryStructure>().Property(x => x.MaxAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendSalaryStructure>()
+                .HasIndex(x => new { x.TenantId, x.StructureCode, x.Version }).IsUnique();
+            modelBuilder.Entity<StipendSalaryStructure>()
+                .HasIndex(x => new { x.TenantId, x.Status, x.EffectiveFrom });
+            modelBuilder.Entity<StipendApprovalHistory>()
+                .HasIndex(x => new { x.TenantId, x.EntityType, x.EntityId, x.ActionOn });
+
+            // Stipend assignments: history is never cascaded away; employee / structure rows cannot be deleted under them.
+            modelBuilder.Entity<StipendSalaryAssignment>().Property(x => x.Amount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendSalaryAssignment>()
+                .HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<StipendSalaryAssignment>()
+                .HasOne(x => x.Structure).WithMany().HasForeignKey(x => x.StructureId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<StipendSalaryAssignment>()
+                .HasIndex(x => new { x.TenantId, x.EmployeeId, x.EffectiveFrom });
+            modelBuilder.Entity<StipendSalaryAssignment>()
+                .HasIndex(x => new { x.TenantId, x.StructureId });
+            modelBuilder.Entity<StipendSalaryRevision>().Property(x => x.OldAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendSalaryRevision>().Property(x => x.NewAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendSalaryRevision>()
+                .HasIndex(x => new { x.TenantId, x.EmployeeId, x.EffectiveFrom });
+
+            // Stipend processing: one live line per employee per month (guard also enforced in the service).
+            modelBuilder.Entity<StipendProcessing>().Property(x => x.TotalGross).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendProcessing>().Property(x => x.TotalDeductions).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendProcessing>().Property(x => x.TotalNet).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendProcessing>().HasIndex(x => new { x.TenantId, x.PeriodYear, x.PeriodMonth });
+            modelBuilder.Entity<StipendProcessing>().HasIndex(x => new { x.TenantId, x.RunNumber });
+            foreach (var pn in new[] { "Rate", "PeriodDays", "PayableDays", "AbsentDays", "Hours", "GrossAmount", "TotalDeductions", "NetAmount" })
+                modelBuilder.Entity<StipendProcessingDetail>().Property(pn).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendProcessingDetail>()
+                .HasOne(x => x.Processing).WithMany(x => x.Details).HasForeignKey(x => x.ProcessingId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<StipendProcessingDetail>()
+                .HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<StipendProcessingDetail>()
+                .HasIndex(x => new { x.TenantId, x.EmployeeId, x.PeriodYear, x.PeriodMonth })
+                .IsUnique().HasFilter("[Counted] = 1 AND [IsDeleted] = 0");
+            modelBuilder.Entity<StipendProcessingDetail>().HasIndex(x => new { x.TenantId, x.AssignmentId });
+            modelBuilder.Entity<StipendDeduction>().Property(x => x.Amount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendDeduction>()
+                .HasOne(x => x.Detail).WithMany(x => x.Deductions).HasForeignKey(x => x.DetailId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<StipendPaymentHistory>().Property(x => x.Amount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendPaymentHistory>().HasIndex(x => new { x.TenantId, x.ProcessingId });
+            modelBuilder.Entity<StipendPayslip>().Property(x => x.NetAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<StipendPayslip>().HasIndex(x => new { x.TenantId, x.DetailId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<StipendPayslip>().HasIndex(x => new { x.TenantId, x.EmployeeId, x.PeriodYear, x.PeriodMonth });
+
+            modelBuilder.Entity<SoftDeleteAuditLog>()
+                .HasIndex(x => new { x.TenantId, x.EntityType, x.EntityId });
+            modelBuilder.Entity<CtcProfessionalTaxRule>()
+                .HasIndex(x => new { x.TenantId, x.StateId, x.EffectiveFrom });
+
             // Traceability link only (see SalaryStructure.SourceTemplateId's
             // remarks) - SetNull so deleting a template never cascades into
             // deleting/blocking existing employee assignments or the
@@ -824,6 +1053,34 @@ namespace Infrastructure
                 .WithMany(x => x.RolePermissions)
                 .HasForeignKey(x => x.PermissionId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // RBAC integrity + lookup indexes. Mirrors "RBAC_Integrity.sql"
+            // at the repo root (which dedupes existing rows first and only
+            // then creates these, so a database with legacy duplicates
+            // doesn't fail). Filtered on IsDeleted so a soft-deleted row
+            // never blocks re-creating the same mapping.
+            modelBuilder.Entity<UserRole>()
+                .HasIndex(x => new { x.UserId, x.RoleId })
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_UserRoles_User_Role");
+
+            modelBuilder.Entity<RolePermission>()
+                .HasIndex(x => new { x.RoleId, x.PermissionId })
+                .IncludeProperties(x => x.IsAllowed)
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_RolePermissions_Role_Permission");
+
+            modelBuilder.Entity<Permission>()
+                .HasIndex(x => new { x.FeatureId, x.Action })
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0")
+                .HasDatabaseName("UX_Permissions_Feature_Action");
+
+            modelBuilder.Entity<RbacAuditLog>()
+                .HasIndex(x => x.CreatedOn)
+                .HasDatabaseName("IX_RbacAuditLogs_CreatedOn");
 
             // =====================================================
             // 🏢 TENANT / COMPANY / BRANCH (CRITICAL 🔥)
@@ -1161,6 +1418,7 @@ namespace Infrastructure
                 // different clients could both pick "AGENT-01").
                 entity.HasIndex(e => new { e.TenantId, e.AgentCode })
                     .IsUnique()
+                    .HasFilter("[IsDeleted] = 0")   // soft-deleted rows keep their code; a new row may reuse it
                     .HasDatabaseName("IX_BiometricAgents_Tenant_AgentCode");
 
                 // Purely informational (which branch this agent's machine
@@ -1176,6 +1434,7 @@ namespace Infrastructure
             {
                 entity.HasIndex(e => new { e.TenantId, e.DeviceCode })
                     .IsUnique()
+                    .HasFilter("[IsDeleted] = 0")   // soft-deleted rows keep their code; a new row may reuse it
                     .HasDatabaseName("IX_BiometricDevices_Tenant_DeviceCode");
 
                 // A device is optionally assigned to one agent; deleting an
@@ -1288,6 +1547,31 @@ namespace Infrastructure
                     .HasDatabaseName("IX_EsslIntegrationSettings_Tenant");
             });
 
+            // ---------------- DATABASE MANAGEMENT MODULE (Phase A) ----------------
+            modelBuilder.Entity<DatabaseManagementSettings>(entity =>
+            {
+                // One settings row per tenant - upserted, never duplicated
+                // (same convention as EsslIntegrationSetting above).
+                entity.HasIndex(e => e.TenantId)
+                    .IsUnique()
+                    .HasDatabaseName("IX_DatabaseManagementSettings_Tenant");
+            });
+
+            modelBuilder.Entity<DatabaseOperationHistory>(entity =>
+            {
+                entity.HasIndex(e => new { e.TenantId, e.StartedAt })
+                    .HasDatabaseName("IX_DatabaseOperationHistories_Tenant_StartedAt");
+
+                entity.HasIndex(e => new { e.TenantId, e.Status })
+                    .HasDatabaseName("IX_DatabaseOperationHistories_Tenant_Status");
+            });
+
+            modelBuilder.Entity<DatabaseBackupHistory>(entity =>
+            {
+                entity.HasIndex(e => new { e.TenantId, e.Status, e.CompletedAt })
+                    .HasDatabaseName("IX_DatabaseBackupHistories_Tenant_Status_CompletedAt");
+            });
+
 
             // =====================================================
             // 🔥 GLOBAL FIX (VERY IMPORTANT)
@@ -1333,14 +1617,20 @@ namespace Infrastructure
         // ==============================
         // 🔥 AUDIT HANDLING
         // ==============================
+        private string? CurrentUserId() => (_tenantService as ICurrentUserProvider)?.GetUserId();
+
         public override int SaveChanges()
         {
+            // central soft delete: Remove() -> IsDeleted/DeletedOn/DeletedBy (+ audit row)
+            SoftDeleteProcessor.Process(this, CurrentUserId());
             ApplyAudit();
             return base.SaveChanges();
         }
 
-        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
+            // central soft delete: Remove() -> IsDeleted/DeletedOn/DeletedBy (+ audit row)
+            await SoftDeleteProcessor.ProcessAsync(this, CurrentUserId(), cancellationToken);
             ApplyAudit();
 
             foreach (var entry in ChangeTracker.Entries<IEntity>())
@@ -1354,7 +1644,7 @@ namespace Infrastructure
                 }
             }
 
-            return base.SaveChangesAsync(cancellationToken);
+            return await base.SaveChangesAsync(cancellationToken);
         }
         private void ApplyAudit()
         {

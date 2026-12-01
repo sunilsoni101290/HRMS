@@ -1,0 +1,26 @@
+@model RequestRegularizationDto
+
+@* Regularization type picker. Option values are the enum NAMES so the
+   selection survives a validation round-trip; the shared script
+   (wwwroot/js/attendance-regularization.js) shows/hides the IN/OUT inputs
+   and sets which are required from this value. *@
+<div class="row">
+    <div class="col-md-6">
+        <div class="form-group">
+            <label asp-for="RegularizationType"></label>
+            <select asp-for="RegularizationType" id="RegularizationType" class="form-control">
+                <option value="">Select type</option>
+                <option value="MissingIn">Missing IN Punch</option>
+                <option value="MissingOut">Missing OUT Punch</option>
+                <option value="MissingInAndOut">Missing IN and OUT Punch</option>
+                <option value="IncorrectIn">Incorrect IN Time</option>
+                <option value="IncorrectOut">Incorrect OUT Time</option>
+                <option value="IncorrectInAndOut">Incorrect IN and OUT Time</option>
+                <option value="BiometricDeviceFailure">Biometric Device Failure</option>
+                <option value="AttendanceNotSynchronized">Attendance Not Synchronized</option>
+                <option value="OtherAuthorizedReason">Other Authorized Reason</option>
+            </select>
+            <span asp-validation-for="RegularizationType" class="text-danger"></span>
+        </div>
+    </div>
+</div>

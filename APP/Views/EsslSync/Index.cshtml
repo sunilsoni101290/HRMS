@@ -1,0 +1,258 @@
+@using Domain.Helper
+@{
+    ViewData["Title"] = "eSSL Attendance Auto Synchronization";
+    bool canSync = ViewBag.CanSync == true;
+    bool canConfigure = ViewBag.CanConfigure == true;
+}
+
+<style>
+    .es-icon-box { width: 54px; height: 54px; border-radius: 12px; background: #e8f0fe; color: #1a73e8; display: flex; align-items: center; justify-content: center; font-size: 28px; }
+    .es-title { margin: 0; font-weight: 600; }
+    .es-sub { color: #777; margin: 2px 0 0 0; }
+    .es-status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .es-dot-Running { background: #4caf50; } .es-dot-Stopped { background: #9e9e9e; } .es-dot-Error { background: #f44336; }
+    .es-flow { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .es-step { flex: 1 1 150px; text-align: center; padding: 12px 8px; }
+    .es-step .circle { width: 48px; height: 48px; border-radius: 50%; background: #e8f0fe; color: #1a73e8; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 6px; }
+    .es-step .lbl { font-weight: 600; } .es-step .desc { font-size: 12px; color: #888; }
+    .es-arrow { color: #bbb; font-size: 20px; }
+    .es-sync-btn { min-width: 220px; padding: 14px 24px; font-size: 18px; font-weight: 600; }
+    .es-metric { text-align: center; padding: 14px 8px; border: 1px solid #eee; border-radius: 8px; }
+    .es-metric .num { font-size: 26px; font-weight: 600; line-height: 1.2; }
+    .es-metric .cap { color: #777; font-size: 13px; }
+    .es-m-fetched .num { color: #1a73e8; } .es-m-processed .num { color: #2e7d32; } .es-m-unmapped .num { color: #ef6c00; } .es-m-failed .num { color: #c62828; }
+    .es-last-ok { color: #2e7d32; } .es-last-fail { color: #c62828; }
+</style>
+
+@Html.AntiForgeryToken()
+
+<div class="panel panel-flat">
+    <div class="panel-body">
+        <div class="row">
+            <div class="col-md-8" style="display:flex; gap:14px; align-items:center;">
+                <div class="es-icon-box"><i class="bi bi-fingerprint"></i></div>
+                <div>
+                    <h4 class="es-title">eSSL Attendance Auto Synchronization</h4>
+                    <p class="es-sub">Automatically synchronize attendance logs from the eSSL biometric database.</p>
+                </div>
+            </div>
+            <div class="col-md-4 text-right">
+                <div class="text-muted" style="font-size:12px;">Service Status</div>
+                <div style="font-size:16px; font-weight:600;"><span id="esDot" class="es-status-dot es-dot-Stopped"></span><span id="esServiceStatus">Loading...</span></div>
+                <div id="esServiceMsg" class="text-muted" style="font-size:12px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel panel-flat">
+    <div class="panel-body">
+        <div class="es-flow">
+            <div class="es-step"><div class="circle"><i class="bi bi-hdd-network"></i></div><div class="lbl">Connect</div><div class="desc">Connect to the eSSL database</div></div>
+            <div class="es-arrow"><i class="bi bi-arrow-right"></i></div>
+            <div class="es-step"><div class="circle"><i class="bi bi-cloud-download"></i></div><div class="lbl">Fetch</div><div class="desc">Fetch new attendance logs</div></div>
+            <div class="es-arrow"><i class="bi bi-arrow-right"></i></div>
+            <div class="es-step"><div class="circle"><i class="bi bi-arrow-repeat"></i></div><div class="lbl">Process</div><div class="desc">Map employees and process punches</div></div>
+            <div class="es-arrow"><i class="bi bi-arrow-right"></i></div>
+            <div class="es-step"><div class="circle"><i class="bi bi-check2-circle"></i></div><div class="lbl">Update</div><div class="desc">Update attendance records</div></div>
+        </div>
+    </div>
+</div>
+
+<div class="panel panel-flat">
+    <div class="panel-body">
+        <div class="row" style="display:flex; align-items:flex-end; flex-wrap:wrap;">
+            <div class="col-md-4">
+                <label class="control-label">Device</label>
+                <select id="esDevice" class="form-control">
+                    <option value="">All Devices</option>
+                </select>
+            </div>
+            <div class="col-md-8 text-right">
+                @if (canSync)
+                {
+                    <button type="button" id="esSyncBtn" class="btn btn-primary es-sync-btn"><i class="bi bi-arrow-repeat"></i> <span id="esSyncBtnText">Sync Now</span></button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-default es-sync-btn" disabled title="You do not have permission to run a sync."><i class="bi bi-arrow-repeat"></i> Sync Now</button>
+                }
+            </div>
+        </div>
+        <div class="alert alert-info" style="margin:16px 0 0 0;">
+            <i class="bi bi-info-circle"></i> Only new attendance logs since the last successful synchronization are fetched. Duplicate logs are never imported twice.
+        </div>
+        <div id="esMsg" class="alert" style="display:none; margin:12px 0 0 0;"></div>
+    </div>
+</div>
+
+<div class="panel panel-flat">
+    <div class="panel-body">
+        <div class="row" style="margin-bottom:12px;">
+            <div class="col-sm-8">
+                <h5 style="margin:0;" id="esLastTitle"><i class="bi bi-clock-history"></i> <span id="esLastText">No synchronization has been completed yet</span></h5>
+                <div class="text-muted" id="esLastMeta"></div>
+            </div>
+            <div class="col-sm-4 text-right">
+                <button type="button" id="esViewLogs" class="btn btn-default"><i class="bi bi-list-ul"></i> View Logs</button>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-sm-3"><div class="es-metric es-m-fetched"><div class="num" id="mFetched">0</div><div class="cap">Fetched</div></div></div>
+            <div class="col-sm-3"><div class="es-metric es-m-processed"><div class="num" id="mProcessed">0</div><div class="cap">Processed</div></div></div>
+            <div class="col-sm-3"><div class="es-metric es-m-unmapped"><div class="num" id="mUnmapped">0</div><div class="cap">Unmapped</div></div></div>
+            <div class="col-sm-3"><div class="es-metric es-m-failed"><div class="num" id="mFailed">0</div><div class="cap">Failed</div></div></div>
+        </div>
+    </div>
+</div>
+
+<div class="panel panel-flat">
+    <div class="panel-body" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;">
+        <div><i class="bi bi-clock"></i> <span id="esNext">Next Auto Sync: -</span></div>
+        @if (canConfigure)
+        {
+            <a href="@Url.Action("Index", "EsslAttendance")"><i class="bi bi-gear"></i> Configure Sync Settings</a>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="esLogsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Synchronization Logs</h5></div>
+        <div class="modal-body" style="max-height:60vh; overflow:auto;">
+            <table class="table table-sm table-striped">
+                <thead><tr><th>Start</th><th>End</th><th>Status</th><th class="text-right">Fetched</th><th class="text-right">Inserted</th><th class="text-right">Skipped</th><th class="text-right">Failed</th><th>By</th></tr></thead>
+                <tbody id="esLogsBody"><tr><td colspan="8" class="text-center text-muted">Loading...</td></tr></tbody>
+            </table>
+        </div>
+        <div class="modal-footer"><button type="button" id="esLogsMore" class="btn btn-default" style="display:none;">Load more</button><button type="button" class="btn btn-primary" data-dismiss="modal">Close</button></div>
+    </div></div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    var urls = { status: '@Url.Action("Status", "EsslSync")', sync: '@Url.Action("SyncNow", "EsslSync")', logs: '@Url.Action("Logs", "EsslSync")' };
+    var token = $('input[name="__RequestVerificationToken"]').first().val();
+    var pollTimer = null, syncing = false, baselineTime = null, logPage = 1;
+
+    function pick(o, a, b) { return o[a] !== undefined ? o[a] : o[b]; }
+    function norm(d) {
+        return {
+            serviceStatus: pick(d, 'ServiceStatus', 'serviceStatus'), serviceMessage: pick(d, 'ServiceMessage', 'serviceMessage'),
+            isSyncRunning: pick(d, 'IsSyncRunning', 'isSyncRunning'), hasLastSync: pick(d, 'HasLastSync', 'hasLastSync'),
+            lastSyncTime: pick(d, 'LastSyncTime', 'lastSyncTime'), lastSyncSucceeded: pick(d, 'LastSyncSucceeded', 'lastSyncSucceeded'),
+            fetched: pick(d, 'Fetched', 'fetched') || 0, processed: pick(d, 'Processed', 'processed') || 0,
+            unmapped: pick(d, 'Unmapped', 'unmapped') || 0, failed: pick(d, 'Failed', 'failed') || 0,
+            duration: pick(d, 'Duration', 'duration') || '00:00:00', lastError: pick(d, 'LastErrorMessage', 'lastErrorMessage'),
+            nextSyncTime: pick(d, 'NextSyncTime', 'nextSyncTime'), interval: pick(d, 'SyncIntervalMinutes', 'syncIntervalMinutes') || 0
+        };
+    }
+    function fmt(t) { if (!t) return ''; var d = new Date(t); return isNaN(d) ? '' : d.toLocaleString(); }
+    function msg(cls, text) { $('#esMsg').attr('class', 'alert ' + cls).text(text).show(); }
+    function setBtn(state) {
+        var $b = $('#esSyncBtn'), $t = $('#esSyncBtnText');
+        $b.removeClass('btn-primary btn-success btn-danger');
+        if (state === 'syncing') { $b.addClass('btn-primary').prop('disabled', true); $t.text('Syncing...'); }
+        else if (state === 'done') { $b.addClass('btn-success').prop('disabled', false); $t.text('Sync Completed'); }
+        else if (state === 'failed') { $b.addClass('btn-danger').prop('disabled', false); $t.text('Sync Failed'); }
+        else { $b.addClass('btn-primary').prop('disabled', false); $t.text('Sync Now'); }
+    }
+    function resetBtnLater() { setTimeout(function () { if (!syncing) setBtn('normal'); }, 4000); }
+
+    function render(s) {
+        $('#esServiceStatus').text(s.serviceStatus);
+        $('#esDot').attr('class', 'es-status-dot es-dot-' + s.serviceStatus);
+        $('#esServiceMsg').text(s.serviceMessage || '');
+        if (s.hasLastSync) {
+            var ok = s.lastSyncSucceeded;
+            $('#esLastText').text(ok ? 'Last Sync Completed Successfully' : 'Last Sync Did Not Complete Successfully')
+                .parent().attr('class', ok ? 'es-last-ok' : 'es-last-fail');
+            $('#esLastMeta').text(fmt(s.lastSyncTime) + '  |  Duration: ' + s.duration);
+        } else {
+            $('#esLastText').text('No synchronization has been completed yet').parent().attr('class', '');
+            $('#esLastMeta').text('');
+        }
+        $('#mFetched').text(s.fetched); $('#mProcessed').text(s.processed); $('#mUnmapped').text(s.unmapped); $('#mFailed').text(s.failed);
+        $('#esNext').text(s.nextSyncTime
+            ? 'Next Auto Sync: ' + fmt(s.nextSyncTime) + (s.interval ? ' (Every ' + s.interval + ' minutes)' : '')
+            : 'Next Auto Sync: Not scheduled');
+    }
+
+    function load(cb) {
+        $.getJSON(urls.status).done(function (r) {
+            if (!r || !r.success) { msg('alert-danger', (r && r.message) || 'Unable to load status.'); return; }
+            var s = norm(r.data); render(s); if (cb) cb(s);
+        }).fail(function (x) {
+            var m = x.responseJSON && x.responseJSON.message;
+            msg('alert-danger', m || 'Unable to load status.');
+        });
+    }
+
+    function poll() {
+        clearTimeout(pollTimer);
+        pollTimer = setTimeout(function () {
+            load(function (s) {
+                if (s.isSyncRunning) { poll(); return; }
+                syncing = false;
+                var finished = s.hasLastSync && s.lastSyncTime !== baselineTime;
+                if (finished && s.lastSyncSucceeded) { setBtn('done'); msg('alert-success', 'Synchronization completed successfully.'); }
+                else if (finished) { setBtn('failed'); msg('alert-danger', s.lastError || 'Attendance synchronization failed. Please check Sync Logs.'); }
+                else { setBtn('failed'); msg('alert-warning', 'Synchronization did not run. Please check the integration settings.'); }
+                resetBtnLater();
+            });
+        }, 2000);
+    }
+
+    $('#esSyncBtn').on('click', function () {
+        if (syncing) return;
+        syncing = true; $('#esMsg').hide(); setBtn('syncing');
+        baselineTime = null;
+        load(function (s) { baselineTime = s.lastSyncTime; });
+        $.ajax({ url: urls.sync, type: 'POST', headers: { 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest' } })
+            .done(function (r) {
+                if (r && r.success) { poll(); }
+                else { syncing = false; setBtn('failed'); msg('alert-warning', (r && r.message) || 'Unable to start synchronization.'); resetBtnLater(); }
+            })
+            .fail(function (x) {
+                syncing = false; setBtn('failed');
+                msg('alert-danger', (x.responseJSON && x.responseJSON.message) || 'Unable to start synchronization.');
+                resetBtnLater();
+            });
+    });
+
+    function loadLogs(page) {
+        $.getJSON(urls.logs, { page: page }).done(function (r) {
+            var $b = $('#esLogsBody'); if (page === 1) $b.empty();
+            var p = r && r.success ? r.data : null;
+            var rows = p ? (p.Data || p.data || []) : [];
+            if (!rows.length && page === 1) { $b.append('<tr><td colspan="8" class="text-center text-muted">No synchronization logs found.</td></tr>'); }
+            rows.forEach(function (x) {
+                function g(a, b) { return x[a] !== undefined ? x[a] : x[b]; }
+                var st = g('Status', 'status') || '';
+                var cls = st === 'Success' ? 'label-success' : (st === 'Failed' ? 'label-danger' : 'label-warning');
+                $b.append($('<tr>')
+                    .append($('<td>').text(fmt(g('StartTime', 'startTime'))))
+                    .append($('<td>').text(fmt(g('EndTime', 'endTime'))))
+                    .append($('<td>').append($('<span class="label">').addClass(cls).text(st)))
+                    .append($('<td class="text-right">').text(g('RecordsFetched', 'recordsFetched') || 0))
+                    .append($('<td class="text-right">').text(g('RecordsInserted', 'recordsInserted') || 0))
+                    .append($('<td class="text-right">').text(g('RecordsSkipped', 'recordsSkipped') || 0))
+                    .append($('<td class="text-right">').text(g('RecordsFailed', 'recordsFailed') || 0))
+                    .append($('<td>').text(g('TriggeredBy', 'triggeredBy') || 'Auto')));
+            });
+            var total = p ? (p.TotalRecords || p.totalRecords || 0) : 0;
+            $('#esLogsMore').toggle(page * 20 < total);
+        }).fail(function () {
+            $('#esLogsBody').html('<tr><td colspan="8" class="text-center text-danger">Unable to load logs.</td></tr>');
+        });
+    }
+    $('#esViewLogs').on('click', function () { logPage = 1; $('#esLogsModal').modal('show'); loadLogs(1); });
+    $('#esLogsMore').on('click', function () { loadLogs(++logPage); });
+
+    load(function (s) { if (s.isSyncRunning) { syncing = true; setBtn('syncing'); baselineTime = null; poll(); } });
+    // Passive refresh so status/next-sync stay real without a manual reload.
+    setInterval(function () { if (!syncing) load(); }, 30000);
+})();
+</script>
+}

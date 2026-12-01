@@ -1,4 +1,4 @@
-@using APP.Helpers
+﻿@using APP.Helpers
 
 @{
     var employeeName = SessionHelper.GetActiveFullName;
@@ -21,17 +21,22 @@
         currentPath.StartsWith(Url.Content($"~/{controller}/{action}").ToLower());
     bool attendanceActive = IsActive("Attendance", "Create") || IsActive("Attendance", "MyAttendance") ||
                              IsActive("Attendance", "Calendar") || IsActive("TeamAttendance", "Index") ||
+                             IsActive("AttendanceRegularization", "Create") || IsActive("AttendanceRegularization", "MyRequests") ||
+                             IsActive("AttendanceRegularization", "MyApprovals") || IsActive("AttendanceRegularization", "Details") ||
                              IsActive("WfhRequest", "MyRequests") || IsActive("WfhRequest", "Create") ||
                              IsActive("WfhRequest", "PendingApprovals") ||
                              IsActive("OnDutyRequest", "MyRequests") || IsActive("OnDutyRequest", "Create") ||
                              IsActive("OnDutyRequest", "PendingApprovals") ||
                              IsActive("ShortLeaveRequest", "MyRequests") || IsActive("ShortLeaveRequest", "Create") ||
                              IsActive("ShortLeaveRequest", "PendingApprovals") ||
-                             IsActive("CompOff", "MyHistory");
+                             IsActive("CompOff", "MyHistory") ||
+                             IsActive("OvertimeRequest", "Index") || IsActive("OvertimeRequest", "Create") ||
+                             IsActive("OvertimeRequest", "PendingApprovals") || IsActive("WeeklyWorkingHours", "Index");
     bool leaveActive = IsActive("LeaveApplication", "Create") ||
                         IsActive("LeaveApplication", "EmployeeLeaves") ||
                         IsActive("LeaveApplication", "MyApprovals");
     bool payslipRequestActive = IsActive("PayslipRequest", "MyRequests") ||
+                                 IsActive("PayslipRequest", "MyPayslips") ||
                                  IsActive("PayslipRequest", "Create") ||
                                  IsActive("PayslipRequest", "Details") ||
                                  IsActive("PayslipRequest", "PendingApprovals") ||
@@ -139,6 +144,43 @@
 
                             </li>
 
+                            <li class="@(IsActive("AttendanceRegularization", "Create") ? "active" : "")">
+
+                                <a asp-controller="AttendanceRegularization"
+                                   asp-action="Create">
+
+                                    Apply Regularization
+
+                                </a>
+
+                            </li>
+
+                            <li class="@(IsActive("AttendanceRegularization", "MyRequests") ? "active" : "")">
+
+                                <a asp-controller="AttendanceRegularization"
+                                   asp-action="MyRequests">
+
+                                    My Regularization Requests
+
+                                </a>
+
+                            </li>
+
+                            <!-- Reporting Manager / Department Head / HR:
+                                 the API scopes the list to what the caller
+                                 may approve, so a plain employee just sees
+                                 an empty list. -->
+                            <li class="@(IsActive("AttendanceRegularization", "MyApprovals") ? "active" : "")">
+
+                                <a asp-controller="AttendanceRegularization"
+                                   asp-action="MyApprovals">
+
+                                    Regularization Approvals
+
+                                </a>
+
+                            </li>
+
                             <!-- Only meaningful for a Reporting Manager or
                                  HR/Admin user - the API scopes the result to
                                  the caller's own direct reports (or org-wide
@@ -187,6 +229,18 @@
 
                                 </a>
 
+                            </li>
+
+                            <li class="@(IsActive("OvertimeRequest", "Index") || IsActive("OvertimeRequest", "Create") ? "active" : "")">
+                                <a asp-controller="OvertimeRequest" asp-action="Index">Overtime (OT)</a>
+                            </li>
+
+                            <li class="@(IsActive("OvertimeRequest", "PendingApprovals") ? "active" : "")">
+                                <a asp-controller="OvertimeRequest" asp-action="PendingApprovals">OT Approval</a>
+                            </li>
+
+                            <li class="@(IsActive("WeeklyWorkingHours", "Index") ? "active" : "")">
+                                <a asp-controller="WeeklyWorkingHours" asp-action="Index">Weekly Working Hours</a>
                             </li>
 
                             <!-- Comp Off candidates are system-detected (a
@@ -288,6 +342,17 @@
                                    asp-action="MyRequests">
 
                                     My Payslip Requests
+
+                                </a>
+
+                            </li>
+
+                            <li class="@(IsActive("PayslipRequest", "MyPayslips") ? "active" : "")">
+
+                                <a asp-controller="PayslipRequest"
+                                   asp-action="MyPayslips">
+
+                                    My Payslips
 
                                 </a>
 

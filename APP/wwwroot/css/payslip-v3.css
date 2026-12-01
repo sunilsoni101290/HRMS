@@ -1,0 +1,158 @@
+/* Payslip v3 - minimal corporate payroll document, fixed two-page A4 (Views/Payroll/Payslip.cshtml).
+   Each .pv3-page is exactly 210mm x 297mm (794 x 1123 css px). Everything is scoped under .pv3-*.
+   Typography: Regular (400) body, Medium (500) for title / headings / table heads / net salary. Nothing heavier. */
+@page { size: A4 portrait; margin: 0; }
+
+.pv3-bg { background: #f2f3f5; padding: 20px 12px 40px; }
+.pv3-toolbar { max-width: 794px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+/* Screen-fit wrapper: JS scales .pv3-doc to the available width. */
+.pv3-stage { margin: 0 auto; width: 794px; max-width: 100%; position: relative; }
+.pv3-doc { width: 794px; transform-origin: top left; }
+
+.pv3-doc, .pv3-doc * { box-sizing: border-box; }
+.pv3-doc {
+    --navy: #14305f; --ink: #1f2937; --mute: #5b6676; --line: #d9dde3; --head: #f4f6f8;
+    font-family: 'Inter', 'Roboto', 'Segoe UI', Arial, sans-serif; color: var(--ink);
+    font-size: 12px; font-weight: 400; line-height: 1.4;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.pv3-doc p { margin: 0; }
+.pv3-doc svg { display: block; flex: none; }
+.pv3-doc b, .pv3-doc strong, .pv3-doc h4 { font-weight: 500; }
+
+.pv3-page {
+    position: relative; width: 794px; height: 1122px; overflow: hidden;
+    padding: 28px 30px 44px; background: #fff;
+    margin: 0 auto 16px; box-shadow: 0 2px 12px rgba(0,0,0,.10);
+    break-after: page; page-break-after: always;
+}
+.pv3-page:last-child { margin-bottom: 0; break-after: auto; page-break-after: auto; }
+
+/* ---- Header ---- */
+.pv3-header { display: flex; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--navy); }
+.pv3-logo { width: 84px; height: 62px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--mute); overflow: hidden; }
+.pv3-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.pv3-brand-name { flex: none; width: 190px; font-size: 14px; font-weight: 500; color: var(--navy); line-height: 1.2; margin-left: 10px; }
+.pv3-co { flex: 1; min-width: 0; border-left: 1px solid var(--line); margin-left: 16px; padding-left: 22px; }
+.pv3-co-name { font-size: 20px; font-weight: 500; color: var(--navy); line-height: 1.2; }
+.pv3-contact { display: grid; grid-template-columns: 1fr auto; gap: 5px 24px; margin-top: 6px; font-size: 11.5px; color: var(--ink); }
+.pv3-contact span { display: flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
+.pv3-contact svg { color: var(--navy); }
+
+/* ---- Title row ---- */
+.pv3-titlebar { display: flex; justify-content: space-between; align-items: flex-end; padding: 16px 0 14px; }
+.pv3-doc-title { font-size: 30px; font-weight: 500; color: var(--navy); line-height: 1.1; }
+.pv3-doc-sub { font-size: 14px; font-style: italic; color: var(--ink); margin-top: 4px; }
+.pv3-period { border-left: 1px solid var(--line); padding-left: 18px; font-size: 12.5px; }
+.pv3-period div { display: grid; grid-template-columns: 96px 12px auto; padding: 3px 0; }
+.pv3-period .k { font-weight: 500; }
+
+/* ---- Cards ---- */
+.pv3-card { background: #fff; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.pv3-card-head { padding: 6px 12px; background: var(--head); border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 500; color: var(--navy); }
+.pv3-top { display: grid; grid-template-columns: 1fr 296px; gap: 14px; margin-bottom: 14px; align-items: start; }
+.pv3-emp-cols { display: grid; grid-template-columns: 1fr 1fr; padding: 8px 12px 10px; }
+.pv3-emp-cols > div { padding: 0 8px; }
+.pv3-emp-cols > div + div { border-left: 1px solid var(--line); padding-left: 16px; }
+.pv3-kv { display: grid; grid-template-columns: 112px 14px 1fr; font-size: 12px; padding: 3px 0; align-items: baseline; }
+.pv3-kv .k { color: var(--ink); white-space: nowrap; }
+.pv3-kv .v { word-break: break-word; }
+.pv3-right-col { display: flex; flex-direction: column; gap: 12px; }
+.pv3-card-body { padding: 8px 12px 10px; }
+.pv3-card-body .pv3-kv { grid-template-columns: 96px 14px 1fr; }
+
+/* ---- Earnings / deductions ---- */
+.pv3-ed { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 8px; }
+.pv3-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+.pv3-tbl th, .pv3-tbl td { padding: 5px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; word-break: break-word; }
+.pv3-tbl td + td, .pv3-tbl th + th { border-left: 1px solid var(--line); }
+.pv3-tbl .band th { background: var(--head); color: var(--navy); font-size: 14px; font-weight: 500; text-align: left; padding: 6px 12px; }
+.pv3-tbl .cols th { background: #fff; font-size: 12px; font-weight: 500; text-align: left; }
+.pv3-tbl tbody td { height: 26px; }
+.pv3-tbl .num { text-align: right; font-variant-numeric: tabular-nums; width: 38%; }
+.pv3-tbl tfoot td { background: var(--head); font-weight: 500; font-size: 13px; height: 30px; border-bottom: 0; border-top: 1px solid var(--line); }
+.pv3-ed.dense .pv3-tbl tbody td { height: 23px; padding-top: 3px; padding-bottom: 3px; }
+.pv3-tbl-wrap { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+
+/* ---- Net salary ---- */
+.pv3-net { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 6px; margin: 10px 0 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.pv3-net .l { font-size: 18px; font-weight: 500; color: var(--navy); }
+.pv3-net .w { font-size: 11.5px; font-style: italic; margin-top: 3px; color: var(--ink); }
+.pv3-net .r { font-size: 24px; font-weight: 500; white-space: nowrap; color: var(--navy); padding-left: 20px; border-left: 1px solid var(--line); }
+
+/* ---- Attendance ---- */
+.pv3-att-title { font-size: 15px; font-weight: 500; color: var(--navy); margin: 4px 0 8px; }
+.pv3-att { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid var(--line); margin-bottom: 14px; }
+.pv3-att th, .pv3-att td { text-align: center; padding: 6px 2px; border-left: 1px solid var(--line); font-size: 12px; }
+.pv3-att th:first-child, .pv3-att td:first-child { border-left: 0; }
+.pv3-att th { background: var(--head); font-weight: 500; border-bottom: 1px solid var(--line); }
+.pv3-att td { font-size: 14px; font-weight: 400; padding: 7px 2px; }
+
+/* ---- Remarks ---- */
+.pv3-rem { display: flex; padding-top: 4px; }
+.pv3-rem .l { flex: 1; padding-right: 16px; }
+.pv3-rem h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500; color: var(--navy); }
+.pv3-rem ul { margin: 0; padding-left: 18px; font-size: 11.5px; }
+.pv3-rem li { margin: 2px 0; }
+.pv3-sign { width: 270px; flex: none; border-left: 1px solid var(--line); text-align: center; padding-left: 16px; display: flex; flex-direction: column; justify-content: space-between; min-height: 84px; }
+.pv3-sign .co { font-weight: 500; font-size: 12.5px; }
+.pv3-sign .sg { height: 44px; display: flex; align-items: center; justify-content: center; border-bottom: 1px solid var(--ink); margin: 0 12px; }
+.pv3-sign .sg img { max-height: 44px; max-width: 150px; }
+.pv3-sign .lb { font-size: 12px; color: var(--ink); }
+
+/* ---- Page footer ---- */
+.pv3-foot { position: absolute; left: 30px; right: 30px; bottom: 14px; display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--ink); padding-top: 7px; border-top: 1px solid var(--line); }
+.pv3-foot b { font-weight: 500; }
+
+/* ---- Page 2 ---- */
+.pv3-verify { display: flex; justify-content: space-between; gap: 24px; border: 1px solid var(--line); border-radius: 4px; padding: 16px 18px; margin-top: 8px; }
+.pv3-v-left { display: flex; gap: 16px; flex: 1; min-width: 0; }
+.pv3-qr { width: 108px; height: 108px; flex: none; padding: 2px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--mute); text-align: center; }
+.pv3-qr img { width: 100%; height: 100%; }
+.pv3-v-title { font-size: 16px; font-weight: 500; color: var(--navy); }
+.pv3-v-sub { font-size: 12px; color: var(--ink); margin-top: 4px; }
+.pv3-v-url { margin-top: 8px; font-size: 11.5px; display: flex; gap: 8px; align-items: flex-start; word-break: break-all; }
+.pv3-v-right { width: 230px; flex: none; text-align: center; border-left: 1px solid var(--line); padding-left: 18px; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; }
+.pv3-v-right .ln { border-top: 1px solid var(--ink); margin: 0 10px 8px; }
+.pv3-v-right .a { font-weight: 500; font-size: 13px; }
+.pv3-v-right .c { font-size: 12px; color: var(--mute); margin-top: 2px; }
+.pv3-v-right img { max-height: 44px; max-width: 160px; margin: 0 auto 6px; }
+
+.pv3-recalc { font-size: 11px; color: #7a5200; background: #fffaf0; border: 1px solid #ecdcae; border-radius: 4px; padding: 4px 10px; margin-bottom: 8px; }
+
+/* ---- Print ---- */
+@media print {
+    .hidden-print, .pv3-toolbar, .sidebar, .navbar, .page-header, .breadcrumb-line, .footer { display: none !important; }
+    body, .content-wrapper, .content, .page-content, .pv3-bg { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    .pv3-stage { width: 210mm !important; height: auto !important; }
+    .pv3-doc { transform: none !important; width: 210mm; }
+    .pv3-page { width: 210mm; height: 297mm; margin: 0; box-shadow: none; }
+}
+
+/* PDF capture: flat, unscaled, no gap between pages. */
+.pv3-doc.pv3-exporting { transform: none !important; }
+.pv3-doc.pv3-exporting .pv3-page { margin: 0; box-shadow: none; }
+
+/* ---- single-page layout: Employee Information in one full-width block, no attendance table, QR on the same page ---- */
+.pv3-emp { margin-bottom: 10px; }
+.pv3-emp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 18px; padding: 6px 12px 8px; }
+.pv3-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+.pv3-pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; padding: 6px 12px 8px; }
+.pv3-emp-grid .pv3-kv, .pv3-pair-grid .pv3-kv { grid-template-columns: auto 10px minmax(0, 1fr); column-gap: 6px; padding: 2px 0; font-size: 11.5px; }
+.pv3-emp-grid .pv3-kv .k, .pv3-pair-grid .pv3-kv .k { white-space: nowrap; }
+.pv3-emp-grid .pv3-kv .v, .pv3-pair-grid .pv3-kv .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; }
+.pv3-titlebar { padding: 10px 0 8px; }
+.pv3-net { margin: 8px 0 8px; padding: 8px 6px; }
+.pv3-rem { padding-top: 0; }
+.pv3-verify-sm { padding: 8px 12px; margin-top: 8px; margin-bottom: 40px; }
+.pv3-verify-sm .pv3-qr { width: 70px; height: 70px; }
+.pv3-verify-sm .pv3-v-title { font-size: 13px; }
+.pv3-verify-sm .pv3-v-sub { font-size: 11px; margin-top: 2px; }
+.pv3-verify-sm .pv3-v-url { margin-top: 4px; font-size: 10.5px; }
+.pv3-verify-sm .pv3-v-left { gap: 12px; align-items: center; }
+.pv3-pair-one { grid-template-columns: 1fr; }
+.pv3-pair-one .pv3-pair-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Bank Details: columns size to their content so the account number is never cut off */
+.pv3-pair-one .pv3-pair-grid { grid-template-columns: repeat(4, max-content); justify-content: space-between; column-gap: 12px; }
+.pv3-pair-one .pv3-pair-grid .pv3-kv .v { overflow: visible; text-overflow: clip; white-space: nowrap; }

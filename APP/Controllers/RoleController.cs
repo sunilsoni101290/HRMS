@@ -8,12 +8,20 @@ namespace APP.Controllers
 {
     #region Role Controller
 
+    // "Roles & Permissions" page (Role list + Menu Access / Action
+    // Permissions editor). Role Management stays System Configurator ONLY
+    // (same lock-down as before); the real, data-driven check is still
+    // IRoleService.EnsurePermissionAsync on the API side, so actingUserId is
+    // appended to every call. The permission matrix itself is read/saved via
+    // the central RBAC endpoints (RbacController -> api/rbac), which re-check
+    // Feature + Action and write the RBAC audit trail.
     [JwtAuthorize]
+    [SystemConfiguratorOnly]
     public class RoleController : Controller
     {
         private readonly IApiService _apiService;
-        private string _tenantId;
-        private string _userId;
+        private readonly string _tenantId;
+        private readonly string _userId;
 
         public RoleController(IApiService apiService)
         {
@@ -22,111 +30,105 @@ namespace APP.Controllers
             _userId = SessionHelper.GetActiveUserId;
         }
 
-        public async Task<IActionResult> Index()
-        {
-            var data = await _apiService.GetAsync<List<RoleListDto>>("role");
-            return View(data ?? new List<RoleListDto>());
-        }
+        private string Acting => $"actingUserId={Uri.EscapeDataString(_userId ?? "")}";
 
         [HttpGet]
-        public IActionResult Create()
-        {
-            return View(new RoleDto());
-        }
+        public IActionResult Index() => View();
+
+        // ---------------- AJAX (JSON) ----------------
+
+        [HttpGet]
+        public Task<IActionResult> List()
+            => Run(async () => await _apiService.GetAsync<List<RoleListDto>>($"role?{Acting}"));
 
         [HttpPost]
-        public async Task<IActionResult> Create(RoleDto dto)
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Save([FromBody] RoleDto dto)
         {
-            if (dto != null)
-            {
-                dto.TenantId = _tenantId;
-                dto.CreatedBy = _userId;
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Name))
+                return BadRequestJson("Role name is required.");
 
-                try
+            dto.Name = dto.Name.Trim();
+            if (dto.Name.Length > 100) return BadRequestJson("Role name must be 100 characters or fewer.");
+            if (!string.IsNullOrWhiteSpace(dto.Code) && dto.Code.Trim().Length > 50)
+                return BadRequestJson("Role code must be 50 characters or fewer.");
+            dto.Code = string.IsNullOrWhiteSpace(dto.Code) ? null : dto.Code.Trim();
+
+            try
+            {
+                if (string.IsNullOrWhiteSpace(dto.Id))
                 {
-                    await _apiService.PostAsync<dynamic>("role", dto);
-                    TempData["Success"] = "Role created successfully.";
-                    return RedirectToAction(nameof(Index));
+                    dto.TenantId = _tenantId;
+                    dto.CreatedBy = _userId;
+                    await _apiService.PostAsync<dynamic>($"role?{Acting}", dto);
                 }
-                catch (Exception)
+                else
                 {
-                    TempData["GlobalError"] = "A role with this name already exists, or the request was invalid.";
+                    dto.ModifiedBy = _userId;
+                    dto.ModifiedOn = DateTime.UtcNow;
+                    await _apiService.PutAsync<dynamic>($"role/{Uri.EscapeDataString(dto.Id)}?{Acting}", dto);
                 }
+
+                return Json(new { success = true, message = "Role saved successfully." });
             }
-
-            return View(dto);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Edit(string id)
-        {
-            var data = await _apiService.GetAsync<RoleDto>($"role/{id}");
-            if (data == null) return NotFound();
-            return View("Create", data);
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> Edit(string id, RoleDto dto)
-        {
-            if (dto != null)
+            catch (ApiException ex) when (ex.StatusCode == 403 || ex.StatusCode == 401)
             {
-                dto.ModifiedBy = _userId;
-                dto.ModifiedOn = DateTime.UtcNow;
-
-                await _apiService.PutAsync<dynamic>($"role/{id}", dto);
-
-                TempData["Success"] = "Role updated successfully.";
-                return RedirectToAction(nameof(Index));
+                return new JsonResult(new { success = false, message = "You do not have permission to manage roles." }) { StatusCode = ex.StatusCode };
             }
-
-            return View("Create", dto);
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> Details(string id)
-        {
-            var data = await _apiService.GetAsync<RoleDetailDto>($"role/{id}/detail");
-            if (data == null) return NotFound();
-            return View(data);
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> AssignPermissions(string roleId, List<string> permissionIds)
-        {
-            var request = new AssignRolePermissionsRequestDto
+            catch (Exception)
             {
-                RoleId = roleId,
-                PermissionIds = permissionIds ?? new List<string>(),
-                ModifiedBy = _userId
-            };
-
-            await _apiService.PostAsync<dynamic>("role/assign-permissions", request);
-
-            TempData["Success"] = "Permissions updated successfully.";
-            return RedirectToAction(nameof(Details), new { id = roleId });
+                return BadRequestJson("A role with this name already exists, or the request was invalid.");
+            }
         }
 
         [HttpPost]
-        public async Task<IActionResult> ToggleActive(string id)
-        {
-            await _apiService.PutAsync<dynamic>($"role/toggle-active/{id}", new { });
-            TempData["Success"] = "Role status updated.";
-            return RedirectToAction(nameof(Index));
-        }
+        [ValidateAntiForgeryToken]
+        public Task<IActionResult> ToggleActive(string id)
+            => Run(async () =>
+            {
+                await _apiService.PutAsync<dynamic>($"role/toggle-active/{Uri.EscapeDataString(id)}?{Acting}", new { });
+                return (object?)new { done = true };
+            });
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(string id)
         {
             try
             {
-                await _apiService.DeleteAsync($"role/{id}");
-                TempData["Success"] = "Role deleted successfully.";
+                var ok = await _apiService.DeleteAsync($"role/{Uri.EscapeDataString(id)}?{Acting}");
+                if (!ok) return BadRequestJson("This role still has users assigned to it - reassign them first.");
+                return Json(new { success = true, message = "Role deleted successfully." });
             }
             catch (Exception)
             {
-                TempData["GlobalError"] = "This role still has users assigned to it - reassign them first.";
+                return BadRequestJson("This role still has users assigned to it - reassign them first.");
             }
+        }
 
-            return RedirectToAction(nameof(Index));
+        private IActionResult BadRequestJson(string message)
+            => new JsonResult(new { success = false, message }) { StatusCode = 400 };
+
+        private async Task<IActionResult> Run(Func<Task<object?>> call)
+        {
+            try
+            {
+                return Json(new { success = true, data = await call() });
+            }
+            catch (ApiException ex)
+            {
+                var message = ex.StatusCode switch
+                {
+                    401 => "Your session has expired. Please sign in again.",
+                    403 => "You do not have permission to perform this action.",
+                    _ => "The request could not be completed."
+                };
+                return new JsonResult(new { success = false, message }) { StatusCode = ex.StatusCode };
+            }
+            catch (Exception)
+            {
+                return new JsonResult(new { success = false, message = "Something went wrong. Please try again." }) { StatusCode = 500 };
+            }
         }
     }
 

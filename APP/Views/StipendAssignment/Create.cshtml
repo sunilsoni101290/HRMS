@@ -1,0 +1,108 @@
+@using APP.Models.DTOs
+@model StipendAssignmentFormVm
+@{
+    ViewData["Title"] = "Assign Stipend";
+    var a = Model.A;
+    string Chk(string name, bool v, string label)
+    {
+        var c = v ? "checked" : "";
+        return "<label style='font-weight:400;display:block;margin:0'><input type='checkbox' name='" + name + "' value='true' " + c + " /><input type='hidden' name='" + name + "' value='false' /> " + label + "</label>";
+    }
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/stipend.css" asp-append-version="true" />
+<div class="cp-page">
+    <div class="cp-head"><div class="cp-head-main" style="flex-direction:column;align-items:flex-start;gap:6px">
+        <div class="cp-crumb"><a asp-controller="Dashboard" asp-action="Index"><i class="bi bi-house-door"></i> Home</a> <span>/</span> <span>Payroll</span> <span>/</span> <a asp-action="Index">Stipend Assignment</a> <span>/</span> <b>Assign Stipend</b></div>
+        <div class="cp-head-main"><h4 class="cp-title"><i class="bi bi-person-badge"></i> Assign Stipend</h4></div></div></div>
+
+    <form asp-action="Create" method="post" id="asgForm" novalidate>
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-person"></i> Employee Information</h5><small><span style="color:#c0392b">*</span> Mandatory Fields</small></div><div class="cp-card-b">
+            <div class="cp-grid"><div class="cp-f c2" style="flex-basis:50%;max-width:50%"><label>Employee (code or name) <span class="req">*</span></label>
+                <select id="EmployeeId" name="EmployeeId" class="form-control js-searchable" data-search-type="employees" data-placeholder="Search by employee code or name">
+                    @if (!string.IsNullOrEmpty(a.EmployeeId)) { <option value="@a.EmployeeId" selected>@(a.EmployeeCode ?? a.EmployeeId)</option> }
+                </select></div></div>
+            <div id="empInfo" class="stp-info" style="margin-top:10px;display:none">
+                <div><small>Employee Code</small><b id="iCode"></b></div><div><small>Employee Name</small><b id="iName"></b></div>
+                <div><small>Department</small><b id="iDept"></b></div><div><small>Designation</small><b id="iDesg"></b></div>
+                <div><small>Branch</small><b id="iBranch"></b></div><div><small>Joining Date</small><b id="iJoin"></b></div>
+                <div><small>Employment Category</small><b id="iType"></b></div></div>
+            <div id="empWarn" class="stp-warn" style="display:none"></div>
+            <div id="empHist" style="margin-top:10px;display:none"><small class="text-muted">Existing stipend assignments</small><table class="cp-kv" id="empHistT"></table></div>
+        </div></div>
+
+        <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-cash-coin"></i> Stipend Assignment</h5></div><div class="cp-card-b"><div class="cp-grid">
+            <partial name="_StructurePicker" model="Model" />
+            <div class="cp-f c3"><label>Effective From <span class="req">*</span></label><input name="EffectiveFrom" type="date" class="form-control" value="@a.EffectiveFrom.ToString("yyyy-MM-dd")" /></div>
+            <div class="cp-f c3"><label>Effective To</label><input name="EffectiveTo" type="date" class="form-control" value="@(a.EffectiveTo?.ToString("yyyy-MM-dd"))" /></div>
+            <div class="cp-f c3"><label>Payment Method <span class="req">*</span></label>
+                <select id="PaymentMethod" name="PaymentMethod" class="form-control no-search">
+                    <option value="BankTransfer" selected="@(a.PaymentMethod == "BankTransfer")">Bank Transfer</option><option value="Cash" selected="@(a.PaymentMethod == "Cash")">Cash</option>
+                    <option value="Cheque" selected="@(a.PaymentMethod == "Cheque")">Cheque</option><option value="UPI" selected="@(a.PaymentMethod == "UPI")">UPI</option></select></div>
+            <div class="cp-f c3" id="bankWrap"><label>Bank Account Reference</label><select id="BankAccountId" name="BankAccountId" class="form-control no-search"><option value="">Primary account</option></select></div>
+            <div class="cp-f c3"><label>Remarks</label><input name="Remarks" class="form-control" maxlength="500" value="@a.Remarks" placeholder="optional" /></div>
+        </div></div></div>
+
+        @if (Model.CanOverride)
+        {
+            <div class="cp-card"><div class="cp-card-h"><h5><i class="bi bi-shield-exclamation"></i> Authorised Override</h5></div><div class="cp-card-b"><div class="cp-grid">
+                <div class="cp-f c3">@Html.Raw(Chk("OverrideRules", a.OverrideRules, "Override overlap / eligibility rules"))</div>
+                <div class="cp-f c2" style="flex-basis:50%;max-width:50%"><label>Override reason (required when overriding)</label><input name="OverrideReason" class="form-control" maxlength="500" value="@a.OverrideReason" /></div>
+            </div><div class="stp-sub">Use only when the warnings above are understood and accepted. The override and its reason are recorded.</div></div></div>
+        }
+
+        <div class="cp-foot"><div class="cp-foot-btns">
+            <a asp-action="Index" class="cp-btn">Cancel</a>
+            <button type="submit" class="cp-btn primary"><i class="bi bi-save"></i> Assign Stipend</button>
+        </div></div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+    (function () {
+        var $ = window.jQuery; var infoUrl = '@Url.Action("EmployeeInfo")';
+        function g(id) { return document.getElementById(id); }
+        function setText(id, v) { g(id).textContent = v || '-'; }
+        function dmy(s) { if (!s) return '-'; var d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-'); }
+        function clearInfo() { g('empInfo').style.display = 'none'; g('empWarn').style.display = 'none'; g('empHist').style.display = 'none'; fillBanks([]); }
+        function fillBanks(list) {
+            var s = g('BankAccountId'); s.innerHTML = '';
+            var o = document.createElement('option'); o.value = ''; o.textContent = list.length ? 'Primary account' : 'No bank account on record'; s.appendChild(o);
+            list.forEach(function (b) { var x = document.createElement('option'); x.value = b.id || b.Id; x.textContent = (b.reference || b.Reference) + ((b.isPrimary || b.IsPrimary) ? ' (primary)' : ''); s.appendChild(x); });
+        }
+        function load(id) {
+            if (!id) { clearInfo(); return; }
+            fetch(infoUrl + '?employeeId=' + encodeURIComponent(id), { credentials: 'same-origin' })
+                .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+                .then(function (x) {
+                    if (!x.ok) { clearInfo(); g('empWarn').innerHTML = ''; g('empWarn').textContent = x.j.message || x.j.Message || 'Could not load employee.'; g('empWarn').style.display = ''; return; }
+                    var d = x.j;
+                    var op = sel.options[sel.selectedIndex]; if (op && d.employeeCode) { op.textContent = d.employeeCode + ' - ' + d.fullName; if ($) $(sel).trigger('change.select2'); }
+                    setText('iCode', d.employeeCode); setText('iName', d.fullName); setText('iDept', d.department); setText('iDesg', d.designation);
+                    setText('iBranch', d.branch); setText('iJoin', dmy(d.joiningDate)); setText('iType', d.employmentType);
+                    g('empInfo').style.display = '';
+                    var w = g('empWarn'); w.innerHTML = '';
+                    if ((d.warnings || []).length) { var ul = document.createElement('ul'); d.warnings.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }); w.appendChild(ul); w.style.display = ''; } else w.style.display = 'none';
+                    fillBanks(d.bankAccounts || []);
+                    var t = g('empHistT'); t.innerHTML = '';
+                    (d.assignments || []).forEach(function (a) {
+                        var tr = document.createElement('tr');
+                        tr.innerHTML = '<td></td><td></td>';
+                        tr.children[0].textContent = a.structureCode + ' v' + a.structureVersion + ' - ' + a.rateText;
+                        tr.children[1].textContent = dmy(a.effectiveFrom) + ' to ' + (a.effectiveTo ? dmy(a.effectiveTo) : 'open') + ' (' + a.displayStatus + ')';
+                        t.appendChild(tr);
+                    });
+                    g('empHist').style.display = (d.assignments || []).length ? '' : 'none';
+                })
+                .catch(function () { clearInfo(); });
+        }
+        var sel = g('EmployeeId');
+        if ($) $(sel).on('change', function () { load(sel.value); }); else sel.addEventListener('change', function () { load(sel.value); });
+        function togglePay() { g('bankWrap').style.display = g('PaymentMethod').value === 'BankTransfer' ? '' : 'none'; }
+        g('PaymentMethod').addEventListener('change', togglePay); togglePay();
+        if (sel.value) load(sel.value);
+    })();
+    </script>
+}

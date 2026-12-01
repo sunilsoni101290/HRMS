@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -18,6 +18,7 @@ namespace Application.DTOs.Employee
         public string EmployeeId { get; set; }
 
         public string? EmployeeName { get; set; }
+        public string? EmployeeCode { get; set; }
 
         #endregion
 

@@ -1,4 +1,3 @@
-
 @using APP.Models.DTOs
 @model LoginDto
 
@@ -6,8 +5,6 @@
     ViewData["Title"] = "Login";
     Layout = null;
 }
-
-
 
 <!DOCTYPE html>
 <html lang="en">
@@ -21,265 +18,184 @@
 	<link rel="manifest" href="~/images/favicon_io/site.webmanifest">
 	<title>PROSAEC TOTAL | HRMS </title>
 
-	<!-- Global stylesheets -->
-	<link href="https://fonts.googleapis.com/css?family=Roboto:400,300,100,500,700,900" rel="stylesheet" type="text/css">
-	<link href="~/global_assets/css/icons/icomoon/styles.css" rel="stylesheet" type="text/css">
-	<link href="~/assets/css/bootstrap.min.css" rel="stylesheet" type="text/css">
-	<link href="~/assets/css/core.min.css" rel="stylesheet" type="text/css">
-	<link href="~/assets/css/components.min.css" rel="stylesheet" type="text/css">
-	<link href="~/assets/css/colors.min.css" rel="stylesheet" type="text/css">
-	<!-- /global stylesheets -->
-	<!-- Core JS files -->
-	<script src="~/global_assets/js/plugins/loaders/pace.min.js"></script>
-	<script src="~/global_assets/js/core/libraries/jquery.min.js"></script>
-	<script src="~/global_assets/js/core/libraries/bootstrap.min.js"></script>
-	<script src="~/global_assets/js/plugins/loaders/blockui.min.js"></script>
-	<!-- /core JS files -->
-	<!-- Theme JS files -->
-	<script src="~/global_assets/js/plugins/forms/styling/uniform.min.js"></script>
-
-	<script src="~/assets/js/app.js"></script>
-	<!-- /theme JS files -->
-
-	<style>
-
-		html, body {
-			height: 100%;
-		}
-
-		body.login-container {
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			min-height: 100vh;
-			margin: 0;
-			padding: 24px 16px;
-			background: linear-gradient(135deg, #1e3c72 0%, #2a5298 45%, #d63447 130%);
-			background-attachment: fixed;
-			font-family: "Roboto", sans-serif;
-		}
-
-		.login-shell {
-			width: 100%;
-			max-width: 420px;
-		}
-
-		.login-card {
-			background: #fff;
-			border-radius: 12px;
-			box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
-			padding: 40px 36px 32px;
-		}
-
-		.login-logo-wrap {
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			margin: 0 auto 18px;
-			width: 140px;
-			height: 100px;
-		}
-
-		.login-logo-wrap img {
-			max-width: 100%;
-			max-height: 100%;
-			object-fit: contain;
-		}
-
-		.login-title {
-			text-align: center;
-			font-size: 20px;
-			font-weight: 600;
-			color: #2a3142;
-			margin-bottom: 2px;
-		}
-
-		.login-subtitle {
-			text-align: center;
-			font-size: 13px;
-			color: #8f9cb3;
-			margin-bottom: 26px;
-		}
-
-		.login-card .form-control {
-			height: 44px;
-			border-radius: 6px;
-		}
-
-		.login-card .form-control-feedback {
-			line-height: 44px;
-		}
-
-		.login-options label.checkbox-inline {
-			font-size: 13px;
-			color: #5c6b82;
-		}
-
-		.login-options a {
-			font-size: 13px;
-			color: #2a5298;
-			font-weight: 500;
-		}
-
-		.login-options a:hover {
-			text-decoration: underline;
-		}
-
-		.btn-login {
-			height: 46px;
-			border-radius: 6px;
-			font-weight: 600;
-			letter-spacing: .3px;
-			background: linear-gradient(135deg, #2a5298 0%, #d63447 130%);
-			border: none;
-		}
-
-		.btn-login:hover,
-		.btn-login:focus {
-			opacity: .92;
-			color: #fff;
-		}
-
-		.toggle-password {
-			cursor: pointer;
-			pointer-events: auto !important;
-		}
-
-		.login-footer {
-			text-align: center;
-			margin-top: 22px;
-			font-size: 12px;
-			color: rgba(255, 255, 255, 0.85);
-		}
-
-		.global-msg {
-			margin-top: 14px;
-			font-size: 13px;
-			text-align: center;
-		}
-
-		.alert-login {
-			border-radius: 6px;
-			font-size: 13px;
-			padding: 10px 14px;
-			margin-bottom: 18px;
-		}
-
-	</style>
-
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+	<link href="~/css/login-prosaec.css" rel="stylesheet" asp-append-version="true">
 </head>
 
-<body class="login-container">
+<body class="lp-body">
 
-	<div class="login-shell">
+	@* Inline SVG icon sprite: no icon-font / CDN requests *@
+	<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+		<symbol id="i-user-f" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.6" fill="currentColor" stroke="none"/><path d="M3 21c0-4.6 4-7.2 9-7.2s9 2.6 9 7.2z" fill="currentColor" stroke="none"/></symbol>
+		<symbol id="i-lock-f" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="11.5" rx="2.6" fill="currentColor" stroke="none"/><path d="M7.5 10.5V7.6a4.5 4.5 0 0 1 9 0v2.9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="15.4" r="1.5" fill="#fff" stroke="none"/><rect x="11.2" y="15.6" width="1.6" height="3" rx=".6" fill="#fff" stroke="none"/></symbol>
+		<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><path d="M3.5 20.5 20.5 3.5" stroke-width="2.2"/></symbol>
+		<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></symbol>
+		<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+		<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+		<symbol id="i-login" viewBox="0 0 24 24"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="M15 12H3M9 6l6 6-6 6"/></symbol>
+		<symbol id="i-users" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4" fill="currentColor" stroke="none"/><circle cx="5.6" cy="9.6" r="2.4" fill="currentColor" stroke="none"/><circle cx="18.4" cy="9.6" r="2.4" fill="currentColor" stroke="none"/><path d="M5.5 19c0-3.4 2.9-5.4 6.5-5.4s6.5 2 6.5 5.4z" fill="currentColor" stroke="none"/><path d="M1.5 17.5c0-2.2 1.6-3.7 4-3.9-.9 1-1.4 2.2-1.4 3.9zM22.5 17.5c0-2.2-1.6-3.7-4-3.9.9 1 1.4 2.2 1.4 3.9z" fill="currentColor" stroke="none"/></symbol>
+		<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M7 13h2M11 13h2M7 16.5h2"/><circle cx="16.6" cy="16.4" r="4" fill="currentColor" stroke="#7A3EE0" stroke-width="1.4"/><path d="m14.7 16.5 1.4 1.4 2.4-2.6" stroke="#7A3EE0" stroke-width="1.6"/></symbol>
+		<symbol id="i-chart" viewBox="0 0 24 24"><rect x="3" y="14" width="4.4" height="6.5" rx=".8" fill="currentColor" stroke="none"/><rect x="9.8" y="9.5" width="4.4" height="11" rx=".8" fill="currentColor" stroke="none"/><rect x="16.6" y="4" width="4.4" height="16.5" rx=".8" fill="currentColor" stroke="none"/></symbol>
+		<symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 2.5 4.5 5.4v5.9c0 4.7 3.1 8.2 7.5 10.2 4.4-2 7.5-5.5 7.5-10.2V5.4z" fill="currentColor" stroke="none"/><path d="m8.6 11.8 2.6 2.6 4.4-4.8" stroke="#F0860E" stroke-width="2.4"/></symbol>
+		<symbol id="i-shield-red" viewBox="0 0 24 24"><path d="M12 2 3.8 5v6.4C3.8 16.6 7.2 20.4 12 22.4c4.8-2 8.2-5.8 8.2-11V5z" fill="currentColor" stroke="none"/><path d="m8 12.2 2.8 2.8 5.2-5.6" stroke="#fff" stroke-width="2.4"/></symbol>
+		<symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 16.5h7"/></symbol>
+		<symbol id="i-support" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4" height="6" rx="1.6"/><rect x="17.5" y="13" width="4" height="6" rx="1.6"/><path d="M19.5 19c0 1.6-1.6 2.5-4 2.5H13"/></symbol>
+	</svg>
 
-		<div class="login-card">
+	<main class="lp-main">
+		<div class="lp-stage">
 
-			<div class="login-logo-wrap">
-				<img src="~/images/PT-01.png" alt="PROSAEC Total logo">
+			<div class="lp-left">
+			<div class="lp-edge-ph" aria-hidden="true"></div>
+			@* Team photo + decorative curves + slogan (single image taken from the approved design) *@
+			<img class="lp-team" src="~/images/login-team.webp" width="935" height="291" alt="Our team - Better People, Better Business" decoding="async">
+
+			<img class="lp-bg-l" src="~/images/login-bg-left.jpg" width="97" height="152" alt="" aria-hidden="true" decoding="async">
+
+
+			<!-- ==================== Left: branding & product info ==================== -->
+			<section class="lp-brand" aria-label="About PROSAEC Total HRMS">
+
+				<div class="lp-brand-head">
+					<img src="~/images/PT-01.png" alt="PROSAEC logo" width="451" height="545">
+					<div class="lp-brand-name">PROSAEC<br>Total HRMS</div>
+				</div>
+				<p class="lp-tagline">People<i>|</i>Process<i>|</i>Progress</p>
+
+				<h1 class="lp-heading">
+					<span class="lp-line1">Empowering</span>
+					<span class="lp-hl">Your Workforce</span>
+					<span class="lp-light">for a Brighter Tomorrow</span>
+				</h1>
+
+				<p class="lp-desc">A complete HRMS solution to manage your people, processes and performance &mdash; all in one place.</p>
+
+				<ul class="lp-features">
+					<li class="lp-feature"><span class="lp-feature-ico"><svg class="lp-icon" aria-hidden="true"><use href="#i-users"/></svg></span>Employee Management</li>
+					<li class="lp-feature"><span class="lp-feature-ico"><svg class="lp-icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>Attendance &amp; Leave</li>
+					<li class="lp-feature"><span class="lp-feature-ico"><svg class="lp-icon" aria-hidden="true"><use href="#i-chart"/></svg></span>Performance &amp; Analytics</li>
+					<li class="lp-feature"><span class="lp-feature-ico"><svg class="lp-icon" aria-hidden="true"><use href="#i-shield-check"/></svg></span>Secure &amp; Reliable</li>
+				</ul>
+
+			</section>
 			</div>
 
-			<div class="login-title">PROSAEC Total HRMS</div>
-			<div class="login-subtitle">Sign in to your account to continue</div>
+			<div class="lp-right">
+			<svg class="lp-wave" viewBox="0 0 657 237" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="lpWaveMid" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5A3F96"/><stop offset=".45" stop-color="#46519F"/><stop offset="1" stop-color="#2D4F9F"/></linearGradient></defs><path d="M0 95 C265 20 545 15 657 100 L657 237 L0 237 Z" fill="url(#lpWaveMid)"/><path d="M0 95 C265 20 545 15 657 100" fill="none" stroke="#EDF1FA" stroke-width="7"/></svg>
+			<img class="lp-bg-r" src="~/images/login-bg-right.jpg" width="80" height="497" alt="" aria-hidden="true" decoding="async">
+			<svg class="lp-wave-r" viewBox="0 0 79 237" aria-hidden="true" focusable="false"><defs><linearGradient id="lpWaveR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2D4F9F"/><stop offset="1" stop-color="#3D62B8"/></linearGradient></defs><path d="M0 100 Q48 128 79 140 L79 237 L0 237 Z" fill="url(#lpWaveR)"/><path d="M0 100 Q48 128 79 140" fill="none" stroke="#EDF1FA" stroke-width="7"/></svg>
 
-			@if (TempData["Success"] != null)
-			{
-				<div class="alert alert-success alert-login">@TempData["Success"]</div>
-			}
+			<!-- ==================== Right: login card ==================== -->
+			<section class="lp-side">
+				<div class="lp-card">
 
-			@if (TempData["GlobalError"] != null)
-			{
-				<div class="alert alert-danger alert-login">@TempData["GlobalError"]</div>
-			}
+					<svg class="lp-swoosh" viewBox="12 30 888 570" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+						<defs>
+							<filter id="lpBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="28"/></filter>
+							<linearGradient id="lpSwNavy" gradientUnits="userSpaceOnUse" x1="12" y1="30" x2="560" y2="30"><stop offset="0" stop-color="#13287D"/><stop offset="1" stop-color="#7A1C5E"/></linearGradient>
+							<linearGradient id="lpSwRed" gradientUnits="userSpaceOnUse" x1="700" y1="50" x2="40" y2="500"><stop offset="0" stop-color="#F3123F"/><stop offset=".5" stop-color="#C2144E"/><stop offset="1" stop-color="#4F2A82"/></linearGradient>
+						</defs>
+						<path d="M760 30 C540 110 260 260 18 545" fill="none" stroke="#F7B9D2" stroke-width="70" opacity=".55" filter="url(#lpBlur)"/>
+						<path d="M12 30 H560 L12 312 Z" fill="url(#lpSwNavy)"/>
+						<path d="M560 30 H760 C540 110 260 260 18 545 L12 545 L12 312 Z" fill="url(#lpSwRed)"/>
+					</svg>
 
-			<form asp-action="Login" asp-controller="Auth" method="POST" autocomplete="off">
-
-				<input asp-for="IpAddress" type="hidden" />
-
-				<div class="form-group has-feedback has-feedback-left">
-					<input type="text" asp-for="Username" class="form-control" placeholder="Username" autofocus>
-					<div class="form-control-feedback">
-						<i class="icon-user text-muted"></i>
+					<!-- Language: English is the only language currently provided by the application. -->
+					<div class="lp-lang">
+						<svg class="lp-icon" aria-hidden="true" style="color:#E8113F"><use href="#i-globe"/></svg>
+						<label for="lpLang" class="lp-sr">Language</label>
+						<select id="lpLang" name="lang" autocomplete="off">
+							<option value="en" selected>English</option>
+						</select>
 					</div>
-					<span asp-validation-for="Username" class="text-danger error-msg"></span>
-				</div>
 
-				<div class="form-group has-feedback has-feedback-left">
-					<input type="password" asp-for="Password" id="Password" class="form-control" placeholder="Password">
-					<div class="form-control-feedback">
-						<i class="icon-lock2 text-muted"></i>
-					</div>
-					<div class="form-control-feedback toggle-password" id="togglePassword" style="right: 0; left: auto;">
-						<i class="icon-eye-blocked2 text-muted" id="togglePasswordIcon"></i>
-					</div>
-					<span asp-validation-for="Password" class="text-danger error-msg"></span>
-				</div>
+					<img class="lp-card-logo" src="~/images/PT-01.png" alt="PROSAEC logo" width="451" height="545">
+					<h2 class="lp-card-title">PROSAEC <span>Total HRMS</span></h2>
+					<p class="lp-card-sub">Sign in to your account to continue</p>
 
-				<div class="form-group login-options">
-					<div class="row">
-						<div class="col-sm-6">
-							<label class="checkbox-inline">
-								<input type="checkbox" asp-for="RememberMe" class="styled">
+					@if (TempData["Success"] != null)
+					{
+						<div class="lp-alert lp-alert-success" role="status">@TempData["Success"]</div>
+					}
+
+					@if (TempData["GlobalError"] != null)
+					{
+						<div class="lp-alert lp-alert-error" role="alert">@TempData["GlobalError"]</div>
+					}
+
+					<form asp-action="Login" asp-controller="Auth" method="POST" autocomplete="off" id="lpForm" novalidate>
+
+						<input asp-for="IpAddress" type="hidden" />
+
+						<div class="lp-field lp-field-user">
+							<label for="Username" class="lp-label"><svg class="lp-icon" aria-hidden="true"><use href="#i-user-f"/></svg>Username</label>
+							<div class="lp-input-wrap">
+								<svg class="lp-icon lp-icon-lead" aria-hidden="true"><use href="#i-user-f"/></svg>
+								<input type="text" asp-for="Username" class="lp-input" placeholder="Enter your username" />
+							</div>
+							<span asp-validation-for="Username" class="lp-error"></span>
+						</div>
+
+						<div class="lp-field lp-field-pass">
+							<label for="Password" class="lp-label"><svg class="lp-icon" aria-hidden="true"><use href="#i-lock-f"/></svg>Password</label>
+							<div class="lp-input-wrap">
+								<svg class="lp-icon lp-icon-lead" aria-hidden="true"><use href="#i-lock-f"/></svg>
+								<input type="password" asp-for="Password" id="Password" class="lp-input" placeholder="Enter your password" />
+								<button type="button" class="lp-eye" id="lpTogglePassword" aria-label="Show password" aria-pressed="false">
+									<svg class="lp-icon lp-eye-off" aria-hidden="true"><use href="#i-eye-off"/></svg>
+									<svg class="lp-icon lp-eye-on" aria-hidden="true"><use href="#i-eye"/></svg>
+								</button>
+							</div>
+							<span asp-validation-for="Password" class="lp-error"></span>
+						</div>
+
+						<div class="lp-row">
+							<label class="lp-check">
+								<input type="checkbox" asp-for="RememberMe" />
 								Remember me
 							</label>
+							<a class="lp-forgot" asp-action="ForgotPassword" asp-controller="Auth">Forgot password?</a>
 						</div>
 
-						<div class="col-sm-6 text-right">
-							<a asp-action="ForgotPassword" asp-controller="Auth">Forgot password?</a>
+						<button type="submit" class="lp-btn" id="lpSubmit">
+							<svg class="lp-icon lp-btn-lead" aria-hidden="true"><use href="#i-login"/></svg>
+							<span>Login</span>
+							<span class="lp-spinner" aria-hidden="true"></span>
+						</button>
+
+					</form>
+
+					<div class="lp-secure">
+						<svg class="lp-icon" aria-hidden="true"><use href="#i-shield-red"/></svg>
+						<div>
+							<strong>Your data is secure with us</strong>
+							<small>Powered by PROSAEC Total HRMS</small>
 						</div>
+						<svg class="lp-icon lp-lock" aria-hidden="true"><use href="#i-lock-f"/></svg>
 					</div>
+
 				</div>
-
-				<input type="hidden" asp-for="IpAddress" />
-
-				<div class="form-group">
-					<button type="submit" class="btn bg-blue btn-block btn-login">
-						Login <i class="icon-arrow-right14 position-right"></i>
-					</button>
-				</div>
-
-			</form>
+			</section>
+			</div>
 
 		</div>
+	</main>
 
-		<div class="login-footer">
-			&copy; @DateTime.Now.Year Prosaec Total &middot; HRMS
-		</div>
+	<footer class="lp-footer">
+		<span>&copy; @DateTime.Now.Year PROSAEC Total HRMS.&nbsp; All rights reserved.</span>
+		<nav aria-label="Footer">
+			<a asp-controller="Home" asp-action="Privacy"><svg class="lp-icon" aria-hidden="true"><use href="#i-doc"/></svg>Privacy Policy</a>
+			<a asp-controller="Home" asp-action="Terms"><svg class="lp-icon" aria-hidden="true"><use href="#i-doc"/></svg>Terms &amp; Conditions</a>
+			<a asp-controller="Home" asp-action="Support"><svg class="lp-icon" aria-hidden="true"><use href="#i-support"/></svg>Support</a>
+		</nav>
+	</footer>
 
-	</div>
-
+	<script src="~/lib/jquery/dist/jquery.min.js"></script>
 	@{
-		// This page has Layout = null (it's a standalone login shell, not
-		// part of the app's normal Razor layout), so a @section Scripts
-		// block here would never actually render - there's no layout
-		// calling RenderSectionAsync("Scripts") to pull it in. The
-		// password-toggle JS silently never ran because of this. Scripts
-		// must be written directly into the page body instead.
+		// Layout = null, so @section Scripts would never render; scripts live in the page body.
 		await Html.RenderPartialAsync("_ValidationScriptsPartial");
 	}
-
-	<script>
-
-		$(function () {
-
-			$('#togglePassword').on('click', function () {
-
-				var input = $('#Password');
-				var icon = $('#togglePasswordIcon');
-
-				if (input.attr('type') === 'password') {
-					input.attr('type', 'text');
-					icon.removeClass('icon-eye-blocked2').addClass('icon-eye8');
-				} else {
-					input.attr('type', 'password');
-					icon.removeClass('icon-eye8').addClass('icon-eye-blocked2');
-				}
-
-			});
-
-		});
-
-	</script>
+	<script src="~/js/login.js" asp-append-version="true"></script>
 
 </body>
 </html>

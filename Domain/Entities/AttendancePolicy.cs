@@ -29,6 +29,14 @@ namespace Domain.Entities
 
         public int MaxRegularizationRequestsPerMonth { get; set; }
 
+        // How many calendar days back an employee may regularize attendance
+        // (0 = no limit, preserving behaviour before this setting existed).
+        // Configured by HR on the Attendance Policy screen - never hardcoded.
+        public int RegularizationWindowDays { get; set; }
+
+        // When true, a supporting attachment is mandatory on every request.
+        public bool RegularizationAttachmentRequired { get; set; }
+
         // Cap on approved Work From Home days per calendar month per
         // employee - 0 (or unset) means unlimited, see
         // WfhRequestService's monthly-limit check.

@@ -42,6 +42,7 @@ namespace EsslIntegration.Tests.Integration
             return new EsslAttendanceSyncService(
                 db,
                 dataSourceMock.Object,
+                new Mock<IAttenInfoDataSource>().Object,
                 processorMock.Object,
                 errorLogMock.Object,
                 BuildConfig(),

@@ -1,4 +1,4 @@
-﻿using Application.DTOs.Attendance;
+using Application.DTOs.Attendance;
 using Application.DTOs.Attendances;
 using Application.Interfaces.Attendances;
 using Domain.Entities;
@@ -22,6 +22,133 @@ namespace Application.Services.Attendances
         public AttendanceService(ApplicationDbContext db)
         {
             _db = db;
+        }
+
+        // =========================
+        // BIOMETRIC (direction-agnostic) PUNCH
+        // =========================
+        public async Task<BiometricPunchApplyResult> ApplyBiometricPunchAsync(PunchRequestDto dto, bool createIfMissing = true)
+        {
+            try
+            {
+                var now = dto.PunchTime;
+
+                var employee = await _db.Employees
+                    .Include(x => x.DefaultShift)
+                    .FirstOrDefaultAsync(x => x.Id == dto.EmployeeId);
+                if (employee == null)
+                    return new BiometricPunchApplyResult { Success = false, Reason = "Employee not found" };
+
+                // Same shift priority as PunchIn/PunchOut: mapping -> default shift.
+                var shiftMapping = await _db.EmployeeShiftMappings
+                    .Include(x => x.Shift)
+                    .FirstOrDefaultAsync(x =>
+                        x.EmployeeId == dto.EmployeeId &&
+                        x.EffectiveFrom.Date <= now.Date &&
+                        (x.EffectiveTo == null || x.EffectiveTo.Value.Date >= now.Date));
+                var shift = shiftMapping != null ? shiftMapping.Shift : employee.DefaultShift;
+                if (shift == null)
+                    return new BiometricPunchApplyResult { Success = false, Reason = "Shift not assigned" };
+
+                var attendanceDate = GetAttendanceDate(now, shift);
+
+                var attendance = await _db.Attendances
+                    .Include(x => x.Logs.OrderBy(l => l.PunchTime))
+                    .FirstOrDefaultAsync(x =>
+                        x.EmployeeId == dto.EmployeeId &&
+                        x.ShiftId == shift.Id &&
+                        x.Date >= attendanceDate.Date &&
+                        x.Date < attendanceDate.Date.AddDays(1));
+
+                // No record yet: the first punch creates it (FirstIn only).
+                if (attendance == null)
+                {
+                    if (!createIfMissing)
+                        return new BiometricPunchApplyResult { Success = true, Outcome = "Skipped", Reason = "No attendance record exists for this employee/date." };
+
+                    var (ok, reason, created) = await PunchInCoreAsync(dto);
+                    return ok
+                        ? new BiometricPunchApplyResult { Success = true, AttendanceCreated = created, Outcome = "FirstInSet", AppliedType = PunchType.In }
+                        : new BiometricPunchApplyResult { Success = false, Reason = reason };
+                }
+
+                // Manually entered / corrected attendance is never overwritten by device data.
+                if (attendance.IsManualEntry)
+                    return new BiometricPunchApplyResult { Success = true, Outcome = "NoChange", Reason = "Manual attendance entry preserved." };
+
+                // Record exists without a FirstIn: this punch becomes it.
+                // Earlier punch than the stored FirstIn (late-arriving data): it becomes the FirstIn.
+                if (attendance.FirstIn == null || now < attendance.FirstIn.Value)
+                {
+                    attendance.FirstIn = now;
+                    AddBiometricLog(attendance, employee, dto, PunchType.In);
+                    attendance.IsLate = now > ShiftAllowedIn(attendanceDate, shift, now);
+                    if (attendance.LastOut != null)
+                        RecalculateAfterClose(attendance, shift, attendanceDate, attendance.LastOut.Value);
+                    await _db.SaveChangesAsync();
+                    return new BiometricPunchApplyResult { Success = true, Outcome = "FirstInSet", AppliedType = PunchType.In };
+                }
+
+                // Later than the stored LastOut (or no LastOut yet): it becomes the LastOut.
+                if (attendance.LastOut == null ? now > attendance.FirstIn.Value : now > attendance.LastOut.Value)
+                {
+                    AddBiometricLog(attendance, employee, dto, PunchType.Out);
+                    attendance.LastOut = now;
+                    RecalculateAfterClose(attendance, shift, attendanceDate, now);
+                    await _db.SaveChangesAsync();
+                    return new BiometricPunchApplyResult { Success = true, Outcome = "LastOutSet", AppliedType = PunchType.Out };
+                }
+
+                // Duplicate of FirstIn/LastOut, or an intermediate tap inside the window.
+                return new BiometricPunchApplyResult { Success = true, Outcome = "NoChange", Reason = "Punch lies within the existing first-in/last-out window." };
+            }
+            catch (Exception ex)
+            {
+                return new BiometricPunchApplyResult { Success = false, Reason = ex.Message };
+            }
+        }
+
+        private static DateTime ShiftAllowedIn(DateTime attendanceDate, Shift shift, DateTime punch)
+        {
+            var start = attendanceDate.Date.Add(shift.StartTime);
+            if (shift.IsNightShift && shift.EndTime < shift.StartTime && punch.TimeOfDay < shift.EndTime)
+                start = start.AddDays(-1);
+            return start.AddMinutes(shift.GraceInMinutes);
+        }
+
+        private static void AddBiometricLog(Attendance attendance, Employee employee, PunchRequestDto dto, PunchType type)
+        {
+            attendance.Logs.Add(new AttendanceLog
+            {
+                Id = IDManager.GetNewId(new AttendanceLog()),
+                EmployeeId = employee.Id,
+                AttendanceId = attendance.Id,
+                PunchTime = dto.PunchTime,
+                PunchType = type,
+                IsManual = dto.IsManual,
+                DeviceType = dto.DeviceType,
+                CreatedBy = dto.CreatedBy,
+                TenantId = employee.TenantId
+            });
+        }
+
+        // Same calculations PunchOut performs after setting LastOut: working
+        // hours (net of breaks), early exit, overtime and status.
+        private void RecalculateAfterClose(Attendance attendance, Shift shift, DateTime attendanceDate, DateTime lastOut)
+        {
+            CalculateWorkingHours(attendance);
+
+            var shiftEnd = attendanceDate.Date.Add(shift.EndTime);
+            if (shift.IsNightShift && shift.EndTime < shift.StartTime)
+                shiftEnd = shiftEnd.AddDays(1);
+            attendance.IsEarlyExit = lastOut < shiftEnd.AddMinutes(-shift.GraceOutMinutes);
+
+            var totalMinutes = (decimal)(attendance.LastOut!.Value - attendance.FirstIn!.Value).TotalMinutes;
+            attendance.OvertimeHours = totalMinutes > shift.MinimumWorkingMinutes
+                ? Math.Round((totalMinutes - shift.MinimumWorkingMinutes) / 60, 2)
+                : 0;
+
+            attendance.Status = GetAttendanceStatus(attendance, shift);
         }
 
         // =========================
@@ -1596,11 +1723,17 @@ namespace Application.Services.Attendances
                     .ToListAsync())
                 .ToHashSet();
 
-            var weekOffSet = (await _db.WeekOffs.AsNoTracking()
-                    .Where(w => w.TenantId == tenantId)
-                    .Select(w => w.Day)
-                    .ToListAsync())
-                .ToHashSet();
+            // Pattern-aware (EveryWeek + NthWeekdayOfMonth, e.g. "2nd/4th
+            // Saturday") - see Domain/Helper/WeekOffCalculator.cs. Loads the
+            // raw configs once and resolves this specific month's concrete
+            // week-off dates, same as the pre-existing holidaySet approach
+            // above.
+            var weekOffConfigs = await _db.WeekOffs.AsNoTracking()
+                .Include(w => w.Occurrences)
+                .Where(w => w.TenantId == tenantId)
+                .ToListAsync();
+
+            var weekOffDateSet = WeekOffCalculator.GetWeekOffDatesForMonth(year, month, weekOffConfigs);
 
             var regularizedSet = (await _db.AttendanceRegularizations.AsNoTracking()
                     .Where(x => x.EmployeeId == employeeId
@@ -1609,6 +1742,52 @@ namespace Application.Services.Attendances
                     .Select(x => x.Date.Date)
                     .ToListAsync())
                 .ToHashSet();
+
+            // Latest non-cancelled request per date drives the calendar's
+            // regularization indicator.
+            var regRows = await _db.AttendanceRegularizations.AsNoTracking()
+                .Where(x => x.EmployeeId == employeeId
+                         && x.Status != ApprovalStatus.Cancelled
+                         && x.Date >= monthStart && x.Date <= monthEnd)
+                .OrderByDescending(x => x.CreatedOn)
+                .ToListAsync();
+
+            var latestRegByDate = regRows
+                .GroupBy(x => x.Date.Date)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            // Original punches (before the correction) from the audit trail.
+            var auditRows = await _db.AttendanceRegularizationAudits.AsNoTracking()
+                .Where(x => x.EmployeeId == employeeId
+                         && x.AttendanceDate >= monthStart && x.AttendanceDate <= monthEnd)
+                .OrderByDescending(x => x.AppliedDate)
+                .ToListAsync();
+
+            var latestAuditByDate = auditRows
+                .GroupBy(x => x.AttendanceDate.Date)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            // HR-configured regularization window (0 = unlimited). Company
+            // policy first, tenant-wide default second - same resolution as
+            // AttendancePolicyService.GetActiveForTenantAsync.
+            var empCompanyId = await _db.Employees.AsNoTracking()
+                .Where(e => e.Id == employeeId)
+                .Select(e => e.CompanyId)
+                .FirstOrDefaultAsync();
+
+            var policyQuery = _db.AttendancePolicies.AsNoTracking()
+                .Where(p => p.TenantId == tenantId && p.IsActive && p.EffectiveFrom.Date <= today);
+
+            var policy = await policyQuery
+                .Where(p => p.CompanyId == empCompanyId)
+                .OrderByDescending(p => p.EffectiveFrom)
+                .FirstOrDefaultAsync()
+                ?? await policyQuery
+                    .Where(p => p.CompanyId == null)
+                    .OrderByDescending(p => p.EffectiveFrom)
+                    .FirstOrDefaultAsync();
+
+            int regWindowDays = policy?.RegularizationWindowDays ?? 0;
 
             var result = new List<AttendanceCalendarDayDto>();
 
@@ -1619,9 +1798,23 @@ namespace Application.Services.Attendances
 
                 bool hasApprovedLeave = leaves.Any(l => l.FromDate.Date <= date && l.ToDate.Date >= date);
                 bool isHoliday = holidaySet.Contains(date);
-                bool isWeekOff = weekOffSet.Contains(date.DayOfWeek);
+                bool isWeekOff = weekOffDateSet.Contains(date);
 
                 var status = AttendanceStatusHelper.ClassifyDay(att?.Status, hasApprovedLeave, isHoliday, isWeekOff, date, today);
+
+                latestRegByDate.TryGetValue(date, out var reg);
+                latestAuditByDate.TryGetValue(date, out var audit);
+
+                string? regStatus = reg == null ? null : reg.Status switch
+                {
+                    ApprovalStatus.Approved => reg.AppliedDate.HasValue ? "Applied" : "Approved",
+                    ApprovalStatus.Rejected => "Rejected",
+                    ApprovalStatus.ReturnedToEmployee => "Returned",
+                    _ => "Pending"
+                };
+
+                bool hasLiveRequest = regStatus == "Pending" || regStatus == "Returned";
+                bool inWindow = regWindowDays <= 0 || (today - date).TotalDays <= regWindowDays;
 
                 result.Add(new AttendanceCalendarDayDto
                 {
@@ -1631,7 +1824,22 @@ namespace Application.Services.Attendances
                     LastOut = att?.LastOut?.TimeOfDay,
                     TotalWorkingHours = att?.TotalWorkingHours,
                     ShiftName = att?.Shift?.Name,
-                    IsRegularized = regularizedSet.Contains(date)
+                    IsRegularized = regularizedSet.Contains(date),
+
+                    RegularizationStatus = regStatus,
+                    RegularizationRequestId = reg?.Id,
+                    RegularizationRequestNumber = reg?.RequestNumber,
+                    OriginalFirstIn = audit?.OriginalFirstIn?.TimeOfDay,
+                    OriginalLastOut = audit?.OriginalLastOut?.TimeOfDay,
+
+                    // A day with an attendance row (e.g. the employee worked on a
+                    // holiday / week-off and forgot to punch out) must stay
+                    // correctable. Holiday / week-off / leave only block the
+                    // button when there is no attendance row at all.
+                    CanRegularize = date <= today
+                                    && inWindow
+                                    && !hasLiveRequest
+                                    && (att != null || (!isHoliday && !isWeekOff && !hasApprovedLeave))
                 });
             }
 
@@ -1715,12 +1923,13 @@ namespace Application.Services.Attendances
             bool isHoliday = await _db.HolidayGroupDetails.AsNoTracking()
                 .AnyAsync(h => h.TenantId == tenantId && h.HolidayDate.Date == dateOnly);
 
-            var weekOffDays = (await _db.WeekOffs.AsNoTracking()
-                    .Where(w => w.TenantId == tenantId)
-                    .Select(w => w.Day)
-                    .ToListAsync())
-                .ToHashSet();
-            bool isWeekOff = weekOffDays.Contains(dateOnly.DayOfWeek);
+            // Pattern-aware (EveryWeek + NthWeekdayOfMonth) - see
+            // Domain/Helper/WeekOffCalculator.cs.
+            var weekOffConfigs = await _db.WeekOffs.AsNoTracking()
+                .Include(w => w.Occurrences)
+                .Where(w => w.TenantId == tenantId)
+                .ToListAsync();
+            bool isWeekOff = WeekOffCalculator.IsWeekOffDate(dateOnly, weekOffConfigs);
 
             return employees.Select(e =>
             {
@@ -1792,11 +2001,14 @@ namespace Application.Services.Attendances
                     .ToListAsync())
                 .ToHashSet();
 
-            var weekOffSet = (await _db.WeekOffs.AsNoTracking()
-                    .Where(w => w.TenantId == tenantId)
-                    .Select(w => w.Day)
-                    .ToListAsync())
-                .ToHashSet();
+            // Pattern-aware (EveryWeek + NthWeekdayOfMonth) - see
+            // Domain/Helper/WeekOffCalculator.cs.
+            var weekOffConfigs = await _db.WeekOffs.AsNoTracking()
+                .Include(w => w.Occurrences)
+                .Where(w => w.TenantId == tenantId)
+                .ToListAsync();
+
+            var weekOffDateSet = WeekOffCalculator.GetWeekOffDatesForMonth(year, month, weekOffConfigs);
 
             var regCountMap = (await _db.AttendanceRegularizations.AsNoTracking()
                     .Where(x => employeeIds.Contains(x.EmployeeId) && x.Date >= monthStart && x.Date <= monthEnd)
@@ -1834,7 +2046,7 @@ namespace Application.Services.Attendances
                     var att = empAttendances.FirstOrDefault(a => a.Date.Date == date);
                     bool hasApprovedLeave = empLeaves.Any(l => l.FromDate.Date <= date && l.ToDate.Date >= date);
                     bool isHoliday = holidaySet.Contains(date);
-                    bool isWeekOff = weekOffSet.Contains(date.DayOfWeek);
+                    bool isWeekOff = weekOffDateSet.Contains(date);
 
                     var status = AttendanceStatusHelper.ClassifyDay(att?.Status, hasApprovedLeave, isHoliday, isWeekOff, date, today);
 
@@ -1903,11 +2115,15 @@ namespace Application.Services.Attendances
             var employeeIds = employees.Select(e => e.Id).ToList();
             int totalActive = employees.Count;
 
-            var weekOffSet = (await _db.WeekOffs.AsNoTracking()
-                    .Where(w => w.TenantId == tenantId)
-                    .Select(w => w.Day)
-                    .ToListAsync())
-                .ToHashSet();
+            // Pattern-aware (EveryWeek + NthWeekdayOfMonth) - see
+            // Domain/Helper/WeekOffCalculator.cs. Fetched once and reused
+            // below for both "today" and the 30-day trend (which resolves
+            // its own date set per-month, since occurrence numbering resets
+            // every month and the trend window can span two months).
+            var weekOffConfigs = await _db.WeekOffs.AsNoTracking()
+                .Include(w => w.Occurrences)
+                .Where(w => w.TenantId == tenantId)
+                .ToListAsync();
 
             // ---- Today snapshot ----
             var todayAttendances = await _db.Attendances.AsNoTracking()
@@ -1925,7 +2141,7 @@ namespace Application.Services.Attendances
             bool isHolidayToday = await _db.HolidayGroupDetails.AsNoTracking()
                 .AnyAsync(h => h.TenantId == tenantId && h.HolidayDate.Date == today);
 
-            bool isWeekOffToday = weekOffSet.Contains(today.DayOfWeek);
+            bool isWeekOffToday = WeekOffCalculator.IsWeekOffDate(today, weekOffConfigs);
 
             int presentToday = 0, absentToday = 0, lateToday = 0, onLeaveToday = 0;
 
@@ -1991,13 +2207,18 @@ namespace Application.Services.Attendances
                     .ToListAsync())
                 .ToHashSet();
 
+            // The 30-day window may span two calendar months, and
+            // "Nth occurrence" numbering resets each month, so this resolves
+            // per-month internally (see WeekOffCalculator.GetWeekOffDatesInRange).
+            var trendWeekOffDateSet = WeekOffCalculator.GetWeekOffDatesInRange(trendStart, today, weekOffConfigs);
+
             var trend = new List<AttendanceTrendPointDto>();
 
             for (int i = 29; i >= 0; i--)
             {
                 var d = today.AddDays(-i);
                 bool isHolidayDay = trendHolidaySet.Contains(d);
-                bool isWeekOffDay = weekOffSet.Contains(d.DayOfWeek);
+                bool isWeekOffDay = trendWeekOffDateSet.Contains(d);
 
                 int p = 0, a = 0, l = 0;
 
