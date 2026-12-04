@@ -1539,7 +1539,7 @@ namespace Infrastructure.Data
             Def("Salary Structure", AppFeatureConstants.SALARY_TEMPLATE,
                 AppFeatureConstants.SALARY_TEMPLATE_CONTROLLER, AppFeatureConstants.SALARY_TEMPLATE_ACTION,
                 AppFeatureConstants.PAYROLL, "bi bi-diagram-3-fill", AppFeatureType.Master, 71,
-                canAdd: true, canEdit: true, canDelete: true);
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true);
 
             Def("Payroll Processing", AppFeatureConstants.PAYROLL_PROCESS,
                 AppFeatureConstants.PAYROLL_PROCESS_CONTROLLER, AppFeatureConstants.PAYROLL_PROCESS_ACTION,

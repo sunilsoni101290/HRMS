@@ -72,6 +72,9 @@ namespace Application.Interfaces.Attendances
         /// NOT test the connection itself and does NOT start a sync - the
         /// UI is expected to call TestConnectionAsync separately if desired.
         /// </summary>
+        /// <summary>Automatic Sync switch + interval only (no connection details).</summary>
+        Task<(bool Success, string Message)> SaveSyncControlAsync(bool enabled, int intervalMinutes, string tenantId, string modifiedBy);
+
         Task<(bool Success, string Message)> SaveConfigurationAsync(EsslDatabaseConfigDto dto, string tenantId, string modifiedBy);
 
         /// <summary>

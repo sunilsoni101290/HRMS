@@ -134,16 +134,51 @@ namespace Application.DTOs.Payroll
         [Display(Name = "Structure Name")]
         public string Name { get; set; }
 
+        // Unique per tenant. Leave blank on create to auto-generate (SS-0001...).
+        [MaxLength(50)]
+        [RegularExpression(@"^[A-Za-z0-9][A-Za-z0-9_\-]{1,49}$", ErrorMessage = "Structure Code may contain letters, digits, '-' and '_' (2 to 50 characters).")]
+        [Display(Name = "Structure Code")]
+        public string? Code { get; set; }
+
         [MaxLength(500)]
         public string? Description { get; set; }
+
+        [Display(Name = "Salary Type")]
+        public string SalaryType { get; set; } = "Custom";
+
+        [Display(Name = "Department")]
+        public string? DepartmentId { get; set; }
+        public string? DepartmentName { get; set; }
+
+        [Display(Name = "CTC Policy (PF / ESI / PT)")]
+        public string? CtcSalaryPolicyId { get; set; }
+        public string? CtcSalaryPolicyName { get; set; }
 
         [Required(ErrorMessage = "Please select the Effective Date.")]
         [Display(Name = "Effective From")]
         [DataType(DataType.Date)]
         public DateTime EffectiveFrom { get; set; } = DateTime.UtcNow;
 
+        [Display(Name = "Effective To")]
+        [DataType(DataType.Date)]
+        public DateTime? EffectiveTo { get; set; }
+
+        // Draft / Active / Inactive / Archived. Only a user holding Approve
+        // can save a structure as Active; everyone else's save is a Draft.
         [Display(Name = "Status")]
-        public bool IsActive { get; set; } = true;
+        public string Status { get; set; } = "Draft";
+
+        // Mirrors Status == Active (kept so older callers keep working).
+        public bool IsActive { get; set; }
+
+        public int Version { get; set; } = 1;
+
+        [Display(Name = "Allow employee-specific amounts")]
+        public bool AllowEmployeeOverride { get; set; } = true;
+
+        [MaxLength(500)]
+        [Display(Name = "Change Remarks")]
+        public string? ChangeRemarks { get; set; }
 
         public string? TenantId { get; set; }
         public string CreatedBy { get; set; }
@@ -182,9 +217,16 @@ namespace Application.DTOs.Payroll
     public class SalaryTemplateListDto
     {
         public string Id { get; set; }
+        public string? Code { get; set; }
         public string Name { get; set; }
         public string? Description { get; set; }
+        public string SalaryType { get; set; } = "Custom";
+        public string? DepartmentId { get; set; }
+        public string? DepartmentName { get; set; }
+        public string Status { get; set; } = "Draft";
+        public int Version { get; set; } = 1;
         public DateTime EffectiveFrom { get; set; }
+        public DateTime? EffectiveTo { get; set; }
         public decimal GrossSalary { get; set; }
         public int ComponentCount { get; set; }
         public int EmployeeCount { get; set; }
@@ -208,8 +250,26 @@ namespace Application.DTOs.Payroll
         [DataType(DataType.Date)]
         public DateTime EffectiveFrom { get; set; } = DateTime.UtcNow;
 
+        [Display(Name = "Effective To")]
+        [DataType(DataType.Date)]
+        public DateTime? EffectiveTo { get; set; }
+
+        [MaxLength(500)]
+        public string? Remarks { get; set; }
+
+        // Employee-specific amounts (only when the structure allows it);
+        // applied to every employee in this call. Components not listed
+        // keep the structure's amount.
+        public List<SalaryTemplateAmountOverrideDto> Overrides { get; set; } = new();
+
         public string? TenantId { get; set; }
         public string CreatedBy { get; set; }
+    }
+
+    public class SalaryTemplateAmountOverrideDto
+    {
+        public string SalaryComponentId { get; set; }
+        public decimal Amount { get; set; }
     }
 
     public class SalaryTemplateAssignResultLineDto
@@ -226,6 +286,73 @@ namespace Application.DTOs.Payroll
         public int AppliedCount { get; set; }
         public int SkippedCount { get; set; }
         public List<SalaryTemplateAssignResultLineDto> Results { get; set; } = new();
+    }
+
+    public class SalaryTemplateSummaryDto
+    {
+        public int Total { get; set; }
+        public int Active { get; set; }
+        public int Draft { get; set; }
+        // Inactive + Archived
+        public int Inactive { get; set; }
+        // Distinct employees with a current/future assignment from any structure
+        public int AssignedEmployees { get; set; }
+    }
+
+    // What the Delete confirmation shows BEFORE anything is deleted.
+    // Mode: Draft | ActiveUnassigned | Assigned | PayrollProtected
+    public class SalaryTemplateDeleteCheckDto
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string Status { get; set; }
+        public string Mode { get; set; }
+        public bool CanDelete { get; set; }
+        public bool CanDeactivate { get; set; }
+        public int AssignedEmployees { get; set; }
+        public int PayrollRecords { get; set; }
+        public int FinalizedPayrollRecords { get; set; }
+        public string Message { get; set; }
+    }
+
+    public class SalaryTemplateActionRequest
+    {
+        public string? Remarks { get; set; }
+    }
+
+    public class SalaryTemplateAssignmentDto
+    {
+        public string Id { get; set; }
+        public string EmployeeId { get; set; }
+        public string? EmployeeCode { get; set; }
+        public string? EmployeeName { get; set; }
+        public string? DepartmentName { get; set; }
+        public string? TemplateId { get; set; }
+        public string? TemplateCode { get; set; }
+        public string? TemplateName { get; set; }
+        public int? TemplateVersion { get; set; }
+        public DateTime EffectiveFrom { get; set; }
+        public DateTime? EffectiveTo { get; set; }
+        // Current | Future | Ended
+        public string State { get; set; }
+        public decimal Gross { get; set; }
+        public string? Remarks { get; set; }
+        public DateTime CreatedOn { get; set; }
+        public string? CreatedBy { get; set; }
+    }
+
+    public class SalaryTemplateAuditDto
+    {
+        public string Action { get; set; }
+        public string? Details { get; set; }
+        public string? PerformedBy { get; set; }
+        public DateTime PerformedOn { get; set; }
+    }
+
+    public class SalaryTemplatePolicyOptionDto
+    {
+        public string Id { get; set; } = "";
+        public string Text { get; set; } = "";
     }
 
     // ==============================

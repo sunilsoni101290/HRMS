@@ -91,5 +91,50 @@ namespace Application.Services.Attendances
 
             return results;
         }
+
+        public async Task<List<AttenInfoCodeSummary>> GetEmployeeCodeSummaryAsync(string tenantId, CancellationToken ct = default)
+        {
+            var results = new List<AttenInfoCodeSummary>();
+
+            var connectionString = await _connectionSource.GetConnectionStringAsync(tenantId, ct);
+            if (connectionString == null)
+                return results;
+
+            // One grouped, read-only query: which employee codes exist in the source, how many
+            // punches each has and when. Used by the Unmapped Employees screen so it reflects the
+            // real source instead of a staging table.
+            const string sql =
+                "SELECT CONVERT(nvarchar(50), [EmployeeCode]) AS [EmployeeCode], COUNT_BIG(*) AS [PunchCount], MIN([LogDateTime]) AS [FirstSeen], MAX([LogDateTime]) AS [LastSeen] " +
+                "FROM [dbo].[AttenInfo] " +
+                "WHERE [EmployeeCode] IS NOT NULL AND LTRIM(RTRIM([EmployeeCode])) <> N'' AND [LogDateTime] IS NOT NULL " +
+                "GROUP BY CONVERT(nvarchar(50), [EmployeeCode]);";
+
+            try
+            {
+                using var connection = new SqlConnection(connectionString);
+                await connection.OpenAsync(ct);
+
+                using var command = new SqlCommand(sql, connection) { CommandTimeout = 60 };
+                using var reader = await command.ExecuteReaderAsync(ct);
+
+                while (await reader.ReadAsync(ct))
+                {
+                    results.Add(new AttenInfoCodeSummary
+                    {
+                        Code = reader.GetString(0).Trim(),
+                        PunchCount = (int)Math.Min(reader.GetInt64(1), int.MaxValue),
+                        FirstSeen = reader.GetDateTime(2),
+                        LastSeen = reader.GetDateTime(3)
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "AttenInfo employee-code summary failed for tenant {TenantId}.", tenantId);
+                throw;
+            }
+
+            return results;
+        }
     }
 }

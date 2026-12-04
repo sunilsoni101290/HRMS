@@ -18,6 +18,7 @@ namespace Application.Interfaces.Payroll
         Task ApprovePolicyAsync(string id, string approvedBy, string? remarks = null);
         Task RejectPolicyAsync(string id, string? userId, string? remarks);
         Task DeactivatePolicyAsync(string id, string? userId, string? remarks);
+        Task DeletePolicyAsync(string id, string? userId, string? remarks);
         Task<CtcPolicySaveResult> DuplicatePolicyAsync(string id, string? userId);
 
         Task<List<CtcStateOption>> GetStatesAsync();

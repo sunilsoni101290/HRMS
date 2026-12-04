@@ -40,11 +40,11 @@ namespace APP.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.Sync)]
-        public async Task<IActionResult> SyncNow()
+        public async Task<IActionResult> SyncNow([FromBody] EsslSyncRequestDto? model = null)
         {
             try
             {
-                var r = await _api.PostAsync<ApiResponse<object>>("EsslSync/sync-now", new { });
+                var r = await _api.PostAsync<ApiResponse<object>>("EsslSync/sync-now", model ?? new EsslSyncRequestDto());
                 return Json(new { success = r?.Success ?? false, message = r?.Message });
             }
             catch (ApiException ex)
@@ -60,9 +60,60 @@ namespace APP.Controllers
 
         [HttpGet]
         [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.View)]
-        public Task<IActionResult> Logs(int page = 1)
+        public Task<IActionResult> Logs(int page = 1, int size = 10)
             => Run(async () => (await _api.GetAsync<ApiResponse<PagedResult<EsslSyncHistoryDto>>>(
-                $"EsslSync/logs?PageNumber={Math.Max(1, page)}&PageSize=20"))?.Data);
+                $"EsslSync/logs?PageNumber={Math.Max(1, page)}&PageSize={Math.Clamp(size, 1, 100)}"))?.Data);
+
+        [HttpGet]
+        [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.View)]
+        public Task<IActionResult> Unmapped()
+            => Run(async () => (await _api.GetAsync<ApiResponse<List<EsslUnmappedEmployeeDto>>>("EsslSync/unmapped"))?.Data);
+
+        public class SyncControlModel
+        {
+            public bool Enabled { get; set; }
+            public int IntervalMinutes { get; set; } = 5;
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.Configure)]
+        public async Task<IActionResult> SaveSettings([FromBody] SyncControlModel model)
+        {
+            try
+            {
+                var r = await _api.PostAsync<ApiResponse<object>>("EsslSync/settings", model);
+                return Json(new { success = r?.Success ?? false, message = r?.Message });
+            }
+            catch (ApiException ex)
+            {
+                return new JsonResult(new { success = false, message = Friendly(ex.StatusCode) }) { StatusCode = ex.StatusCode };
+            }
+            catch (Exception)
+            {
+                return new JsonResult(new { success = false, message = "Unable to save settings." }) { StatusCode = 500 };
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.Sync)]
+        public async Task<IActionResult> ResetStuck()
+        {
+            try
+            {
+                var r = await _api.PostAsync<ApiResponse<object>>("EsslSync/reset-stuck", new { });
+                return Json(new { success = r?.Success ?? false, message = r?.Message });
+            }
+            catch (ApiException ex)
+            {
+                return new JsonResult(new { success = false, message = Friendly(ex.StatusCode) }) { StatusCode = ex.StatusCode };
+            }
+            catch (Exception)
+            {
+                return new JsonResult(new { success = false, message = "Unable to reset." }) { StatusCode = 500 };
+            }
+        }
 
         private static string Friendly(int code) => code switch
         {

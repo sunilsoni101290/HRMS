@@ -28,28 +28,21 @@ using static Domain.Enums.EnumExtensions;
 namespace Application.Services.Attendances
 {
     /// <summary>
-    /// Core sync engine for the eSSL eTimeTrackLite1 direct-SQL attendance
-    /// integration. Reads raw punches via IEsslAttendanceDataSource (SELECT
-    /// only, separate connection), maps them to HRMS employees via the
-    /// existing EmployeeBiometricMapping table, and inserts them into the
-    /// existing BiometricAttendanceLog staging table - the exact same table
-    /// BiometricSyncService.IngestPunchesAsync (the agent-push path) already
-    /// writes to. AttendanceProcessorService.ProcessAttendanceAsync (the
-    /// existing, unmodified attendance engine) is what turns those rows into
-    /// real Attendance records - this class deliberately contains NO
-    /// shift/late/overtime/night-shift logic of its own (requirement #29:
-    /// "do not create a second competing attendance engine").
+    /// Core sync engine for the eSSL eTimeTrackLite direct-SQL attendance
+    /// integration. Reads punches from dbo.AttenInfo (IAttenInfoDataSource,
+    /// SELECT only, separate connection) and hands each batch to
+    /// IAttendanceProcessorService.ApplySourcePunchesAsync, which maps the
+    /// employee via EmployeeBiometricMapping, skips punches already imported
+    /// and writes AttendanceLogs / Attendances through the existing attendance
+    /// rules. Flow: AttenInfo -> AttendanceLogs -> Attendances. NO
+    /// BiometricAttendanceLogs staging row is written by this class. This
+    /// class contains NO shift/late/overtime/night-shift logic of its own.
     ///
-    /// Idempotency: relies on the two unique indexes already on
-    /// BiometricAttendanceLog (see ApplicationDbContext.OnModelCreating) -
-    /// IX_..._Device_TransactionId on (DeviceId, DeviceTransactionId), where
-    /// DeviceTransactionId here is "ESSL-{eTimeTrackLite DeviceLogId}" (that
-    /// source column is a table-wide unique IDENTITY, so this is a safe,
-    /// simple, globally-unique key - see EsslDeviceLogRaw's remarks). A
-    /// pre-check query also skips rows already present before even
-    /// attempting an insert, but the unique index is the real guarantee -
-    /// a race between two concurrent runs (which the IsSyncRunning lock
-    /// below should already prevent) would still be caught there.
+    /// Idempotency: AttendanceLogs carries SourceSystem + SourceRecordId (the
+    /// AttenInfo srno) with a filtered unique index (UX_AttendanceLogs_Source).
+    /// The watermark (last srno fully written) only advances past punches whose
+    /// AttendanceLog write is saved, so a crash or partial batch is simply
+    /// re-read and the already-written punches are skipped as duplicates.
     /// </summary>
     public class EsslAttendanceSyncService : IEsslAttendanceSyncService
     {
@@ -62,15 +55,10 @@ namespace Application.Services.Attendances
         private readonly IDataProtector _protector;
         private readonly ILogger<EsslAttendanceSyncService> _logger;
 
-        // SQL Server stored-procedure-based bulk staging path (see
-        // EsslBulkAttendanceLogWriter.cs / EsslBulkStaging.sql) - the
-        // preferred, faster way to write a batch into BiometricAttendanceLogs.
-        // The existing EF AddRange/SaveChangesAsync logic below is kept
-        // completely unchanged as the automatic fallback whenever this
-        // throws (bulk-copy failure, the SQL objects not yet deployed to
-        // this environment, a genuine whole-batch DB error, etc.) -
-        // correctness first, then performance: a bulk-staging failure never
-        // loses a batch, it only makes that one batch slower.
+        // LEGACY (unused by the AttenInfo -> AttendanceLogs flow): the old
+        // BiometricAttendanceLogs bulk-staging writer. Kept only so the
+        // constructor signature stays stable; safe to remove together with
+        // EsslBulkAttendanceLogWriter once the staging table is retired.
         private readonly IEsslBulkAttendanceLogWriter _bulkWriter;
 
         // How far back an automatic (incremental) run re-scans past its last
@@ -85,6 +73,12 @@ namespace Application.Services.Attendances
         // that took it crashed/was killed mid-run) rather than blocking the
         // feature forever.
         private const int DefaultStaleLockMinutes = 30;
+
+        // Unmapped / rule-rejected AttenInfo punches younger than this keep the automatic
+        // watermark behind them so they are re-read (and retried) on every run; older ones
+        // no longer block the watermark (they remain reported and recoverable with a
+        // date-range sync). Bounds the re-scan cost of one permanently unmapped code.
+        private const int UnresolvedRetryWindowDays = 7;
 
         public EsslAttendanceSyncService(
             ApplicationDbContext db,
@@ -248,39 +242,9 @@ namespace Application.Services.Attendances
                     tenantId, isManualWindow ? "Manual/Historical" : "Automatic/Incremental",
                     fromDateInclusive, toDateExclusive, batchSize, triggeredBy);
 
-                // Cache active employee mappings once for the whole run -
-                // cheap, and avoids one query per punch (requirement #26).
-                //
-                // ROOT-CAUSE FIX: keyed by BiometricEmployeeCodeNormalizer.Normalize
-                // (trim + invariant uppercase), not the raw string - see that
-                // class's remarks. Previously a plain Dictionary<string,...>
-                // with C#'s default ordinal comparer meant "260123" (typed
-                // into the mapping form) and "260123 " / "essl260123" /
-                // "Essl260123" (as the device actually sends it) were
-                // treated as different keys and NEVER matched, silently
-                // stranding those punches as permanently unmapped.
-                // BiometricEmployeeCodeNormalizer.Normalize is plain C# (not
-                // a SQL-translatable expression), so the GroupBy on it has to
-                // run in memory - fetch the (small) active-mappings table
-                // first via ToListAsync, then group/normalize client-side.
-                // Same pattern EmployeeBiometricMappingService.CreateAsync/
-                // UpdateAsync already use for their own normalized-duplicate
-                // checks.
-                var activeMappings = await _db.EmployeeBiometricMappings
-                    .AsNoTracking()
-                    .Where(x => x.IsActive)
-                    .ToListAsync(ct);
+                // Employee-code mapping is resolved inside the shared attendance processor
+                // (ApplySourcePunchesAsync), once per batch.
 
-                var mappingByCode = activeMappings
-                    .GroupBy(x => BiometricEmployeeCodeNormalizer.Normalize(x.BiometricEmployeeCode))
-                    .ToDictionary(g => g.Key, g => g.First());
-
-                // Tracks the last resolved direction per (EmployeeCode,
-                // calendar date) purely as a last-resort fallback for rows
-                // where neither Direction nor AttDirection is a recognizable
-                // token (requirement #16's "implement configurable
-                // punch-pairing logic" when direction isn't reliably stored).
-                var lastPunchTypeByEmployeeDay = new Dictionary<(string Code, DateTime Day), PunchType>();
 
                 // AttenInfo is the one and only punch source - there is no table discovery.
                 var sourceTables = new List<string> { AttenInfoDataSource.SourceName };
@@ -352,330 +316,136 @@ namespace Application.Services.Attendances
                     var batchUnmappedBefore = result.UnknownEmployeeCount;
                     var batchFailedBefore = result.ErrorCount;
 
-                    // Pre-check which of this batch's derived
-                    // DeviceTransactionIds already exist, to skip an insert
-                    // attempt (and the resulting DbUpdateException) for the
-                    // common "already imported" case - the unique index
-                    // remains the actual correctness guarantee.
-                    var candidateTxnIds = batch.Select(BuildDeviceTransactionId).ToList();
-
-                    var alreadyImported = (await _db.BiometricAttendanceLogs
-                            .AsNoTracking()
-                            .Where(x => x.DeviceTransactionId != null && candidateTxnIds.Contains(x.DeviceTransactionId))
-                            .Select(x => x.DeviceTransactionId)
-                            .ToListAsync(ct))
-                        .ToHashSet();
-
-                    // Cross-source / same-punch duplicate protection: AttenInfo has no
-                    // device column, so the same physical punch is identified by
-                    // (EmployeeCode, PunchTime) - this also covers punches already imported
-                    // earlier (e.g. by the previous DeviceLogs-based sync) and the repeated
-                    // srno rows AttenInfo can hold for one punch.
-                    var batchCodes = batch.Select(b => b.UserId).Distinct().ToList();
-                    var batchMin = batch.Min(b => b.LogDate);
-                    var batchMax = batch.Max(b => b.LogDate);
-
-                    var existingPunches = (await _db.BiometricAttendanceLogs
-                            .AsNoTracking()
-                            .Where(x => x.TenantId == tenantId
-                                        && batchCodes.Contains(x.EmployeeCode)
-                                        && x.PunchTime >= batchMin && x.PunchTime <= batchMax)
-                            .Select(x => new { x.EmployeeCode, x.PunchTime })
-                            .ToListAsync(ct))
-                        .Select(x => (x.EmployeeCode, x.PunchTime))
-                        .ToHashSet();
-
-                    var seenInBatch = new HashSet<(string Code, DateTime Time)>();
-                    var duplicateRaws = new List<EsslDeviceLogRaw>();
-
-                    // Perf fix: this used to call _db.SaveChangesAsync()
-                    // once PER ROW here - for a 10,000+/100,000+ record
-                    // historical sync that is one SQL round-trip per punch,
-                    // which is exactly the N+1 write pattern that both
-                    // slows the run down (network round-trip cost times the
-                    // record count) and is the real cause of "execution
-                    // timeout" on large windows, not the CommandTimeout
-                    // value itself. Build every row for this batch first,
-                    // with no DB writes yet...
-                    var toInsert = new List<(EsslDeviceLogRaw Raw, BiometricAttendanceLog Entity)>();
+                    // ---- DIRECT WRITE: AttenInfo -> AttendanceLogs -> Attendances ----
+                    // No BiometricAttendanceLogs staging row is created. The shared attendance
+                    // processor resolves the employee mapping, skips punches already imported
+                    // (SourceSystem + SourceRecordId on AttendanceLogs, enforced by a unique
+                    // index), applies each punch through the existing attendance rules and stamps
+                    // the AttendanceLog it writes with the source key. A source row counts as
+                    // done only after that write has been saved.
+                    var sourcePunches = new List<SourcePunch>(batch.Count);
+                    var rawByKey = new Dictionary<string, EsslDeviceLogRaw>(batch.Count, StringComparer.Ordinal);
 
                     foreach (var raw in batch)
                     {
-                        try
+                        // Tenant-qualified source key: "<tenantId>:<srno>" (unique index key cannot include nvarchar(max) TenantId).
+                        var key = tenantId + ":" + raw.DeviceLogId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        sourcePunches.Add(new SourcePunch
                         {
-                            var transactionId = BuildDeviceTransactionId(raw);
-
-                            if (alreadyImported.Contains(transactionId)
-                                || existingPunches.Contains((raw.UserId, raw.LogDate))
-                                || !seenInBatch.Add((raw.UserId, raw.LogDate)))
-                            {
-                                duplicateRaws.Add(raw);   // confirmed already present - watermark may pass it
-                                result.RecordsSkipped++;
-                                result.DuplicateCount++;
-                                syncLog.RecordsSkipped++;
-                                syncLog.DuplicateCount++;
-                                continue;
-                            }
-
-                            bool isMapped = mappingByCode.ContainsKey(BiometricEmployeeCodeNormalizer.Normalize(raw.UserId));
-
-                            if (!isMapped)
-                            {
-                                result.UnknownEmployeeCount++;
-                                syncLog.UnmappedCount++;
-
-                                // Phase 8 requirement: an unmapped record must
-                                // NEVER be silently ignored - log the full
-                                // identifying detail (UserId, SourceTable,
-                                // DeviceLogId, LogDate, DeviceId) every time,
-                                // not just a running count. The row is still
-                                // imported below (staging never depends on
-                                // mapping existing yet), so this is
-                                // discoverable later via the Unmapped
-                                // Employees screen too - this line is for
-                                // the per-run diagnostic trail Phase 12 asks
-                                // for.
-                                _logger.LogWarning(
-                                    "eSSL sync: UNMAPPED employee code - UserId={UserId}, SourceTable={SourceTable}, DeviceLogId={DeviceLogId}, LogDate={LogDate:o}, DeviceId={DeviceId}. Record will still be imported into BiometricAttendanceLogs but AttendanceProcessorService will leave it unprocessed until a matching EmployeeBiometricMapping exists.",
-                                    raw.UserId, raw.SourceTable, raw.DeviceLogId, raw.LogDate, raw.DeviceId);
-                            }
-
-                            var day = raw.LogDate.Date;
-                            var punchType = ResolvePunchType(raw, lastPunchTypeByEmployeeDay, day);
-                            lastPunchTypeByEmployeeDay[(raw.UserId, day)] = punchType;
-
-                            var entity = new BiometricAttendanceLog
-                            {
-                                Id = IDManager.GetNewId(new BiometricAttendanceLog()),
-                                TenantId = tenantId,
-                                EmployeeCode = raw.UserId,
-                                PunchTime = raw.LogDate,
-                                PunchType = punchType,
-                                DeviceId = raw.DeviceId > 0 ? $"ESSL-{raw.DeviceId}" : "ESSL-ATTENINFO",
-                                DeviceTransactionId = transactionId,
-                                VerifyMode = null,
-                                IsDuplicate = false,
-                                IsProcessed = false,
-                                SourceTable = raw.SourceTable,
-                                DownloadDate = raw.DownloadDate,
-                                CreatedBy = triggeredBy,
-                                CreatedOn = DateTime.UtcNow
-                            };
-
-                            toInsert.Add((raw, entity));
-                        }
-                        catch (Exception rowEx)
-                        {
-                            // A row that fails even to build (never touched
-                            // the DB) - requirement #22 still applies: it
-                            // must never stop the rest of the batch.
-                            result.ErrorCount++;
-                                firstFailedSrno = Math.Min(firstFailedSrno, raw.DeviceLogId);
-                            syncLog.RecordsFailed++;
-
-                            _logger.LogError(rowEx,
-                                "eSSL sync: failed to build punch DeviceLogId {DeviceLogId}, SourceTable {SourceTable}, UserId {UserId}, DeviceId {DeviceId}, LogDate {LogDate:o}.",
-                                raw.DeviceLogId, raw.SourceTable, raw.UserId, raw.DeviceId, raw.LogDate);
-
-                            await _errorLogService.LogAsync(
-                                rowEx,
-                                module: "Biometric Device Integration",
-                                feature: "eSSL SQL Sync",
-                                controller: "EsslAttendanceSync",
-                                action: "SyncAsync",
-                                tenantId: tenantId);
-                        }
+                            SourceSystem = AttenInfoDataSource.SourceName,
+                            SourceRecordId = key,
+                            SourceSequence = raw.DeviceLogId,
+                            EmployeeCode = raw.UserId,
+                            PunchTime = raw.LogDate,
+                            DeviceId = raw.DeviceId > 0 ? $"ESSL-{raw.DeviceId}" : "ESSL-ATTENINFO"
+                        });
+                        rawByKey[key] = raw;
                     }
 
-                    // ...then write the whole batch. Preferred path: SQL
-                    // Server stored-procedure-based bulk staging (one TDS
-                    // bulk-copy into dbo.EsslDeviceLogStaging + one set-based
-                    // merge via dbo.usp_EsslStaging_MergeAttendanceLogs - see
-                    // EsslBulkAttendanceLogWriter.cs / EsslBulkStaging.sql).
-                    // On ANY failure here (SQL objects not deployed yet to
-                    // this environment, a genuine whole-batch DB error, bulk
-                    // copy failure) this falls straight through to the
-                    // existing EF AddRange/SaveChangesAsync logic below,
-                    // completely unchanged - correctness first, performance
-                    // second.
-                    bool bulkStagingSucceeded = false;
-
-                    if (toInsert.Count > 0)
+                    SourcePunchApplyResult? applied = null;
+                    try
                     {
-                        try
-                        {
-                            var connectionString = _db.Database.GetConnectionString();
+                        applied = await _attendanceProcessor.ApplySourcePunchesAsync(tenantId, sourcePunches, triggeredBy, ct);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception batchEx)
+                    {
+                        // Whole-batch failure: nothing in it may be marked done - the watermark
+                        // stops before the first srno of this batch and it is re-read next run
+                        // (already-written punches are then skipped as duplicates).
+                        _db.ChangeTracker.Clear();
 
-                            var stageRows = toInsert
-                                .Select(x => new EsslBulkStageRow
-                                {
-                                    Entity = x.Entity,
-                                    SourceDeviceLogId = x.Raw.DeviceLogId,
-                                    IsUnmapped = !mappingByCode.ContainsKey(
-                                        BiometricEmployeeCodeNormalizer.Normalize(x.Raw.UserId))
-                                })
-                                .ToList();
+                        result.ErrorCount += batch.Count;
+                        syncLog.RecordsFailed += batch.Count;
+                        firstFailedSrno = Math.Min(firstFailedSrno, batch.Min(b => b.DeviceLogId));
 
-                            var stageResult = await _bulkWriter.StageAndMergeAsync(
-                                connectionString, tenantId, stageRows, ct);
+                        _logger.LogError(batchEx,
+                            "eSSL sync: direct AttendanceLogs write failed for a batch of {Count} AttenInfo rows (srno {First}..{Last}).",
+                            batch.Count, batch.Min(b => b.DeviceLogId), batch.Max(b => b.DeviceLogId));
 
-                            // Reconciliation: StagedCount == InsertedCount +
-                            // DuplicateCount is guaranteed by the stored
-                            // procedure itself (DB-verified, not a C#
-                            // running count) - see EsslBulkStaging.sql.
-                            // DuplicateCount here catches a genuinely
-                            // concurrent writer that inserted the same
-                            // DeviceTransactionId between this batch's
-                            // alreadyImported pre-check and the merge -
-                            // extremely rare given the IsSyncRunning lock,
-                            // but still counted correctly rather than
-                            // silently dropped.
-                            result.RecordsImported += stageResult.InsertedCount;
-                            result.DuplicateCount += stageResult.DuplicateCount;
-                            result.RecordsSkipped += stageResult.DuplicateCount;
-                            result.UnknownEmployeeCount += stageResult.UnmappedInsertedCount;
-
-                            syncLog.RecordsInserted += stageResult.InsertedCount;
-                            syncLog.DuplicateCount += stageResult.DuplicateCount;
-                            syncLog.RecordsSkipped += stageResult.DuplicateCount;
-
-                            foreach (var (raw, _) in toInsert)
-                                AdvanceWatermark(raw);
-
-                            bulkStagingSucceeded = true;
-                        }
-                        catch (Exception bulkStageEx)
-                        {
-                            _logger.LogWarning(bulkStageEx,
-                                "eSSL sync: bulk staging failed for a batch of {Count} rows - falling back to the existing EF insert path for this batch only.",
-                                toInsert.Count);
-                        }
+                        await _errorLogService.LogAsync(
+                            batchEx,
+                            module: "Biometric Device Integration",
+                            feature: "eSSL SQL Sync",
+                            controller: "EsslAttendanceSync",
+                            action: "SyncAsync",
+                            tenantId: tenantId);
                     }
 
-                    // Fallback path - identical to the logic that ran
-                    // unconditionally before bulk staging was added above.
-                    // Untouched: still the safety net for a bulk-staging
-                    // failure, exactly as it already was the safety net for
-                    // an EF bulk-insert failure (see its own inner
-                    // try/catch below).
-                    if (!bulkStagingSucceeded && toInsert.Count > 0)
+                    if (applied != null)
                     {
-                        _db.BiometricAttendanceLogs.AddRange(toInsert.Select(x => x.Entity));
+                        result.AttendanceProcessed += applied.AttendanceCreated + applied.AttendanceUpdated;
 
-                        try
+                        // Pass 1: counters, and the lowest srno that must be retried.
+                        // Unmapped / rejected punches are retried automatically while they are
+                        // recent (UnresolvedRetryWindowDays) - the watermark stops before them so
+                        // they are re-read, e.g. after a mapping is created. Older ones stop
+                        // blocking so one permanently unmapped code can never stall the sync;
+                        // they stay reported and can be recovered with a date-range sync.
+                        var retryCutoff = DateTime.Now.AddDays(-UnresolvedRetryWindowDays);
+
+                        foreach (var item in applied.Items)
                         {
-                            await _db.SaveChangesAsync(ct);
+                            var raw = rawByKey[item.SourceRecordId];
 
-                            foreach (var (raw, _) in toInsert)
+                            switch (item.Outcome)
                             {
-                                result.RecordsImported++;
-                                syncLog.RecordsInserted++;
-                                AdvanceWatermark(raw);
-                            }
-
-                            // ROOT-CAUSE FIX (ChangeTracker bloat across a
-                            // long-running multi-batch sync): every
-                            // exception branch below already called
-                            // ChangeTracker.Clear() after its SaveChangesAsync,
-                            // but the HAPPY path never did. Since _db is one
-                            // long-lived DbContext instance reused across
-                            // every batch of the whole run, the entities
-                            // AddRange'd into this batch stayed tracked
-                            // (Unchanged, but still tracked) for the rest of
-                            // the run, so tracked-entity count grew batch
-                            // over batch instead of resetting. On a large
-                            // historical window (thousands of rows across
-                            // many batches) this measurably slows every
-                            // later SaveChangesAsync/query on _db (including
-                            // the mapping/alreadyImported lookups) and, in
-                            // the worst case, can push a batch past
-                            // CommandTimeoutSeconds and abort the run
-                            // mid-window - which looks exactly like "some
-                            // records just silently never got synced."
-                            _db.ChangeTracker.Clear();
-                        }
-                        catch (Exception bulkEx)
-                        {
-                            // Rare path: something in this batch's single
-                            // SaveChangesAsync call failed as a whole (a
-                            // unique-index race with another process, a
-                            // genuine constraint violation on one row, a
-                            // transient DB error). Fall back to inserting
-                            // THIS batch row-by-row so one bad/duplicate row
-                            // can never sink the rest of an otherwise-good
-                            // batch - the exact same per-row isolation the
-                            // old code always had, now only paid for on the
-                            // rare occasions it's actually needed.
-                            _db.ChangeTracker.Clear();
-
-                            _logger.LogWarning(bulkEx,
-                                "eSSL sync: bulk insert failed for a batch of {Count} rows - falling back to row-by-row for this batch only.",
-                                toInsert.Count);
-
-                            foreach (var (raw, entity) in toInsert)
-                            {
-                                try
-                                {
-                                    _db.BiometricAttendanceLogs.Add(entity);
-                                    await _db.SaveChangesAsync(ct);
-
+                                case SourcePunchOutcome.Inserted:
                                     result.RecordsImported++;
                                     syncLog.RecordsInserted++;
-                                    AdvanceWatermark(raw);
-                                }
-                                catch (DbUpdateException dbEx)
-                                {
-                                    // Final backstop for the unique-index race - two
-                                    // overlapping runs both saw this row as "new".
-                                    _db.ChangeTracker.Clear();
+                                    break;
 
+                                case SourcePunchOutcome.Duplicate:
+                                case SourcePunchOutcome.NoChange:
                                     result.RecordsSkipped++;
                                     result.DuplicateCount++;
                                     syncLog.RecordsSkipped++;
                                     syncLog.DuplicateCount++;
-                                    AdvanceWatermark(raw);   // confirmed already present
+                                    break;
 
-                                    _logger.LogInformation(dbEx,
-                                        "eSSL sync: duplicate punch skipped via unique-index race (DeviceLogId {DeviceLogId}).",
-                                        raw.DeviceLogId);
-                                }
-                                catch (Exception rowEx)
-                                {
-                                    // Requirement #22: one bad record must never stop
-                                    // the batch or roll back the ones already saved.
-                                    _db.ChangeTracker.Clear();
+                                case SourcePunchOutcome.Unmapped:
+                                    result.UnknownEmployeeCount++;
+                                    syncLog.UnmappedCount++;
+                                    if (raw.LogDate >= retryCutoff)
+                                        firstFailedSrno = Math.Min(firstFailedSrno, raw.DeviceLogId);
+                                    break;
 
+                                case SourcePunchOutcome.Rejected:
                                     result.ErrorCount++;
-                                firstFailedSrno = Math.Min(firstFailedSrno, raw.DeviceLogId);
+                                    result.RejectedCount++;
                                     syncLog.RecordsFailed++;
+                                    if (raw.LogDate >= retryCutoff)
+                                        firstFailedSrno = Math.Min(firstFailedSrno, raw.DeviceLogId);
+                                    _logger.LogWarning(
+                                        "eSSL sync: AttenInfo srno {Srno} (code {Code}, {LogDate:o}) rejected by the attendance rules: {Reason}",
+                                        raw.DeviceLogId, raw.UserId, raw.LogDate, item.Reason);
+                                    break;
 
-                                    _logger.LogError(rowEx,
-                                        "eSSL sync: failed to import punch DeviceLogId {DeviceLogId}, SourceTable {SourceTable}, UserId {UserId}, DeviceId {DeviceId}, LogDate {LogDate:o}.",
-                                        raw.DeviceLogId, raw.SourceTable, raw.UserId, raw.DeviceId, raw.LogDate);
+                                default:   // Failed
+                                    result.ErrorCount++;
+                                    syncLog.RecordsFailed++;
+                                    firstFailedSrno = Math.Min(firstFailedSrno, raw.DeviceLogId);
+                                    break;
+                            }
+                        }
 
-                                    await _errorLogService.LogAsync(
-                                        rowEx,
-                                        module: "Biometric Device Integration",
-                                        feature: "eSSL SQL Sync",
-                                        controller: "EsslAttendanceSync",
-                                        action: "SyncAsync",
-                                        tenantId: tenantId);
-                                }
+                        // Pass 2: advance the watermark past everything fully handled (never to or
+                        // past the lowest retry srno found above).
+                        foreach (var item in applied.Items)
+                        {
+                            if (item.Outcome == SourcePunchOutcome.Inserted
+                                || item.Outcome == SourcePunchOutcome.Duplicate
+                                || item.Outcome == SourcePunchOutcome.NoChange
+                                || item.Outcome == SourcePunchOutcome.Unmapped
+                                || item.Outcome == SourcePunchOutcome.Rejected)
+                            {
+                                AdvanceWatermark(rawByKey[item.SourceRecordId]);
                             }
                         }
                     }
-
-                    // Live progress (requirement: "Progress Indicator" /
-                    // "Total: ... Synced: ... Failed: ..." on the UI while a
-                    // large historical run is still going). One extra small
-                    // single-row write per BATCH (not per record - batches
-                    // are hundreds of rows, so this is negligible next to
-                    // the per-row round-trips already removed above) so a
-                    // client polling GetSettingsAsync mid-run sees these
-                    // counters climb instead of staying at the previous
-                    // run's final numbers until this one finishes.
-                    foreach (var dupRaw in duplicateRaws)
-                        AdvanceWatermark(dupRaw);
 
                     state.RecordsRead = result.RecordsFound;
                     state.RecordsImported = result.RecordsImported;
@@ -722,85 +492,8 @@ namespace Application.Services.Attendances
                         break;
                 }
 
-                // Hand the newly-staged raw punches to the EXISTING,
-                // unmodified attendance engine - no duplicate business logic
-                // here (requirement #29). Best-effort: a processing failure
-                // must not make this sync run look failed - the raw punches
-                // are already safely persisted and IsProcessed stays false
-                // for retry on the next pass (by this service or the
-                // existing manual "Process Attendance" action, whichever
-                // runs next).
-                try
-                {
-                    // Uses the richer "WithResult" call instead of the
-                    // plain bool ProcessAttendanceAsync() so the full
-                    // reconciliation (found/mapped/unmapped/applied/
-                    // rejected/failed, and the exact reason for every row
-                    // that did NOT become an AttendanceLog) is visible here
-                    // - previously this call's outcome was entirely opaque
-                    // (a raw-row-count vs AttendanceLog-count gap with no
-                    // way to see why short of manual SQL). Still
-                    // best-effort exactly as before: a processing problem
-                    // must not make this SYNC run look failed - the raw
-                    // punches are already safely persisted and IsProcessed
-                    // stays false for retry on the next pass, by this
-                    // service or the existing manual "Process Attendance"
-                    // action, whichever runs next.
-                    var processResult = await _attendanceProcessor.ProcessAttendanceWithResultAsync();
-
-                    _logger.LogInformation(
-                        "eSSL sync: attendance processing after import - TotalRawRecords={TotalRawRecords}, PendingBeforeRun={PendingRecords}, MappedRecords={MappedRecords}, UnmappedRecords={UnmappedRecords}, AlreadyProcessed={AlreadyProcessed}, AttendanceCreated={AttendanceCreated}, AttendanceUpdated={AttendanceUpdated}, AttendanceLogsCreated={AttendanceLogsCreated}, Skipped={Skipped}, Failed={Failed}, SuccessfullyProcessed={SuccessfullyProcessed}.",
-                        processResult.TotalRawRecords, processResult.PendingRecords, processResult.MappedRecords,
-                        processResult.UnmappedRecords, processResult.AlreadyProcessed, processResult.AttendanceCreated,
-                        processResult.AttendanceUpdated, processResult.AttendanceLogsCreated, processResult.Skipped,
-                        processResult.Failed, processResult.SuccessfullyProcessed);
-
-                    // Requirement: a processing failure must be visible in
-                    // Sync Logs/ErrorLog, not just the console/file
-                    // ILogger. The run itself never throws upward from
-                    // here (still best-effort per the remark above), but
-                    // a hard failure (processResult.Success == false, the
-                    // outer try/catch in ProcessAttendanceWithResultAsync
-                    // caught something) or a meaningfully high per-row
-                    // failure count both get their own ErrorLog entry so
-                    // they surface on the Error Log admin screen instead
-                    // of only in a log file nobody is tailing.
-                    if (!processResult.Success)
-                    {
-                        await _errorLogService.LogAsync(
-                            new Exception($"AttendanceProcessorService run reported failure: {processResult.ErrorMessage}"),
-                            module: "Biometric Device Integration",
-                            feature: "eSSL Attendance Processing",
-                            controller: "EsslAttendanceSyncService",
-                            action: "SyncAsync",
-                            tenantId: tenantId);
-                    }
-                    else if (processResult.Failed > 0)
-                    {
-                        await _errorLogService.LogAsync(
-                            new Exception(
-                                $"AttendanceProcessorService left {processResult.Failed} row(s) unprocessed due to unexpected per-row exceptions " +
-                                $"out of {processResult.TotalRawRecords} found this run (Unmapped={processResult.UnmappedRecords}, " +
-                                $"RejectedOutOfSequence={processResult.Skipped}). Raw BiometricAttendanceLogs rows remain IsProcessed=false and will be retried on the next sync/Process Attendance run."),
-                            module: "Biometric Device Integration",
-                            feature: "eSSL Attendance Processing",
-                            controller: "EsslAttendanceSyncService",
-                            action: "SyncAsync",
-                            tenantId: tenantId);
-                    }
-                }
-                catch (Exception procEx)
-                {
-                    _logger.LogError(procEx, "eSSL sync: AttendanceProcessorService.ProcessAttendanceWithResultAsync failed after import.");
-
-                    await _errorLogService.LogAsync(
-                        procEx,
-                        module: "Biometric Device Integration",
-                        feature: "eSSL Attendance Processing",
-                        controller: "EsslAttendanceSyncService",
-                        action: "SyncAsync",
-                        tenantId: tenantId);
-                }
+                // No separate processing pass: every punch was already applied to
+                // AttendanceLogs / Attendances inside the batch loop above.
 
                 if (advanceWatermark)
                 {
@@ -816,12 +509,13 @@ namespace Application.Services.Attendances
                 state.LastError = null;
 
                 syncLog.Status = result.ErrorCount > 0 ? "PartialFailure" : "Success";
+                syncLog.AttendanceProcessedCount = result.AttendanceProcessed;
                 syncLog.SourceTables = sourceTables.Count == 0 ? null : string.Join(", ", sourceTables);
 
                 result.Success = true;
                 result.Message = sourceTables.Count == 0
                     ? "Sync completed. No AttenInfo source was configured."
-                    : $"Sync completed from AttenInfo. Found {result.RecordsFound}, imported {result.RecordsImported}, skipped {result.RecordsSkipped}, failed {result.ErrorCount}.";
+                    : $"Sync completed from AttenInfo. Fetched {result.RecordsFound}, AttendanceLogs inserted {result.RecordsImported}, duplicates skipped {result.DuplicateCount}, attendance records processed {result.AttendanceProcessed}, unmapped {result.UnknownEmployeeCount}, failed {result.ErrorCount}.";
 
                 // Phase 12 diagnostic: FINAL RESULT line - must always
                 // reconcile exactly: Source(Fetched) = AlreadyImported/Duplicate
@@ -836,19 +530,19 @@ namespace Application.Services.Attendances
                 // for the same window (if it doesn't, the gap is in
                 // AttenInfoDataSource's SQL, not
                 // in mapping/processing).
-                var reconciles = result.RecordsFound == (result.DuplicateCount + result.ErrorCount + result.RecordsImported);
+                var reconciles = result.RecordsFound == (result.DuplicateCount + result.ErrorCount + result.RecordsImported + result.UnknownEmployeeCount);
                 _logger.LogInformation(
-                    "eSSL sync FINAL RESULT: tenant={TenantId}, durationSec={DurationSec}, sourceTables=[{Tables}], sourceFetched={Fetched}, imported={Imported} (of which unmapped={Unmapped}), duplicate={Duplicate}, failed={Failed}, reconciles={Reconciles} (Fetched should == Duplicate+Failed+Imported).",
+                    "eSSL sync FINAL RESULT: tenant={TenantId}, durationSec={DurationSec}, sourceTables=[{Tables}], sourceFetched={Fetched}, attendanceLogsInserted={Imported}, unmapped={Unmapped}, duplicate={Duplicate}, failed={Failed}, attendanceProcessed={Processed}, reconciles={Reconciles} (Fetched should == Inserted+Duplicate+Unmapped+Failed).",
                     tenantId, Math.Round((DateTime.Now - startedAt).TotalSeconds, 1),
                     sourceTables.Count == 0 ? "(none)" : string.Join(", ", sourceTables),
                     result.RecordsFound, result.RecordsImported, result.UnknownEmployeeCount,
-                    result.DuplicateCount, result.ErrorCount, reconciles);
+                    result.DuplicateCount, result.ErrorCount, result.AttendanceProcessed, reconciles);
 
                 if (!reconciles)
                 {
                     _logger.LogWarning(
-                        "eSSL sync FINAL RESULT did NOT reconcile for tenant {TenantId}: Fetched={Fetched} but Duplicate+Failed+Imported={Sum}. Investigate before trusting this run's counts.",
-                        tenantId, result.RecordsFound, result.DuplicateCount + result.ErrorCount + result.RecordsImported);
+                        "eSSL sync FINAL RESULT did NOT reconcile for tenant {TenantId}: Fetched={Fetched} but Inserted+Duplicate+Unmapped+Failed={Sum}. Investigate before trusting this run's counts.",
+                        tenantId, result.RecordsFound, result.DuplicateCount + result.ErrorCount + result.RecordsImported + result.UnknownEmployeeCount);
                 }
             }
             // Requirement: the lifecycle must reach Completed, Failed, OR
@@ -1094,6 +788,40 @@ namespace Application.Services.Attendances
             };
         }
 
+        /// <summary>
+        /// Sync Control card: only the Automatic Sync switch and the interval.
+        /// Never touches connection details (those come from server-side
+        /// configuration, see EsslAttendanceDataSource.BuildConnectionStringAsync).
+        /// </summary>
+        public async Task<(bool Success, string Message)> SaveSyncControlAsync(bool enabled, int intervalMinutes, string tenantId, string modifiedBy)
+        {
+            if (intervalMinutes < 1 || intervalMinutes > 1440)
+                return (false, "Sync interval must be between 1 and 1440 minutes.");
+
+            var setting = await _db.EsslIntegrationSettings.FirstOrDefaultAsync(x => x.TenantId == tenantId);
+            if (setting == null)
+            {
+                setting = new EsslIntegrationSetting
+                {
+                    Id = IDManager.GetNewId(new EsslIntegrationSetting()),
+                    TenantId = tenantId,
+                    CreatedBy = modifiedBy,
+                    CreatedOn = DateTime.UtcNow,
+                    AuthenticationType = EsslAuthenticationTypes.Sql,
+                    BatchSize = _configuration.GetValue<int?>("EsslDatabase:BatchSize") ?? 500
+                };
+                _db.EsslIntegrationSettings.Add(setting);
+            }
+
+            setting.IntegrationEnabled = enabled;
+            setting.SyncIntervalMinutes = intervalMinutes;
+            setting.ModifiedBy = modifiedBy;
+            setting.ModifiedOn = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+
+            return (true, enabled ? "Automatic sync is ON." : "Automatic sync is OFF.");
+        }
+
         public async Task<(bool Success, string Message)> SaveConfigurationAsync(EsslDatabaseConfigDto dto, string tenantId, string modifiedBy)
         {
             // Server-side validation (requirement #7 - "server-side
@@ -1267,6 +995,9 @@ namespace Application.Services.Attendances
                     RecordsInserted = (int?)x.RecordsInserted ?? 0,
                     RecordsSkipped = (int?)x.RecordsSkipped ?? 0,
                     RecordsFailed = (int?)x.RecordsFailed ?? 0,
+                    DuplicateCount = (int?)x.DuplicateCount ?? 0,
+                    UnmappedCount = (int?)x.UnmappedCount ?? 0,
+                    AttendanceProcessedCount = (int?)x.AttendanceProcessedCount ?? 0,
                     Status = x.Status ?? "Unknown",
                     ErrorMessage = x.ErrorMessage,
                     TriggeredBy = x.TriggeredBy
@@ -1293,7 +1024,7 @@ namespace Application.Services.Attendances
         // responsive while a sync is running) - same ReadUncommitted
         // reasoning as GetSettingsAsync/GetSyncHistoryAsync above. This is
         // also the query most likely to actually be blocked in practice,
-        // since it scans BiometricAttendanceLogs - the exact table a
+        // since it queries the source database (dbo.AttenInfo) - the table a
         // large sync batch-inserts into.
         private async Task<List<EsslUnmappedEmployeeDto>> GetUnmappedEmployeesCoreAsync(string tenantId)
         {
@@ -1318,22 +1049,11 @@ namespace Application.Services.Attendances
                 .Select(BiometricEmployeeCodeNormalizer.Normalize)
                 .ToHashSet();
 
-            // Only ever looks at eSSL-sourced raw punches (DeviceId starts
-            // with "ESSL-") - agent-pushed punches from other biometric
-            // devices have their own, already-existing mapping workflow via
-            // EmployeeBiometricMappingController.
-            var grouped = await _db.BiometricAttendanceLogs
-                .AsNoTracking()
-                .Where(x => x.TenantId == tenantId && x.DeviceId != null && x.DeviceId.StartsWith("ESSL-"))
-                .GroupBy(x => x.EmployeeCode)
-                .Select(g => new
-                {
-                    Code = g.Key,
-                    Count = g.Count(),
-                    First = g.Min(x => x.PunchTime),
-                    Last = g.Max(x => x.PunchTime)
-                })
-                .ToListAsync();
+            // The source of truth is dbo.AttenInfo itself (no staging table holds punches any
+            // more): group its employee codes and keep the ones with no active mapping.
+            var grouped = (await _attenInfoDataSource.GetEmployeeCodeSummaryAsync(tenantId))
+                .Select(g => new { g.Code, Count = g.PunchCount, First = g.FirstSeen, Last = g.LastSeen })
+                .ToList();
 
             var unmapped = grouped
                 .Where(g => !activeCodeSet.Contains(BiometricEmployeeCodeNormalizer.Normalize(g.Code)))

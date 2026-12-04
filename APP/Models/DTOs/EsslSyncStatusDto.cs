@@ -18,6 +18,9 @@ namespace APP.Models.DTOs
         public string? LastSyncStatus { get; set; }
         public bool LastSyncSucceeded { get; set; }
         public int Fetched { get; set; }
+        public int Inserted { get; set; }
+        public int Duplicates { get; set; }
+        public int AttendancesProcessed { get; set; }
         public int Processed { get; set; }
         public int Unmapped { get; set; }
         public int Failed { get; set; }
@@ -26,5 +29,6 @@ namespace APP.Models.DTOs
         public string? LastErrorMessage { get; set; }
         public DateTime? NextSyncTime { get; set; }
         public int SyncIntervalMinutes { get; set; }
+        public string SourceTable { get; set; } = "AttenInfo";
     }
 }

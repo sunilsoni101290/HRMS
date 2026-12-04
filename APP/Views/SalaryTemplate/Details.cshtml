@@ -2,20 +2,29 @@
 
 @{
     ViewData["Title"] = "Salary Structure Details";
+    var audit = ViewBag.Audit as List<SalaryTemplateAuditDto> ?? new List<SalaryTemplateAuditDto>();
+    bool canEdit = ViewBag.CanEdit == true;
+    bool canAssign = ViewBag.CanAssign == true;
+    bool isActive = Model.Status == "Active";
+    bool isArchived = Model.Status == "Archived";
 }
 
 <div class="panel panel-flat">
     <div class="panel-heading">
         <h5 class="panel-title">
             <i class="icon-list-numbered position-left"></i> @Model.Name
-            <span class="label @(Model.IsActive ? "bg-success" : "bg-grey")" style="margin-left:8px;">@(Model.IsActive ? "Active" : "Inactive")</span>
+            <span class="label @(isActive ? "bg-success" : Model.Status == "Draft" ? "bg-warning" : "bg-grey")" style="margin-left:8px;">@Model.Status</span>
+            <span class="label bg-info">v@(Model.Version)</span>
         </h5>
         <div class="heading-elements">
-            @if (Model.IsActive)
+            @if (canAssign && isActive)
             {
-                <a asp-controller="SalaryTemplate" asp-action="Assign" asp-route-templateId="@Model.Id" class="btn bg-success btn-xs"><i class="icon-user-plus"></i> Assign to Employees</a>
+                <a asp-controller="SalaryTemplate" asp-action="Assign" asp-route-templateId="@Model.Id" class="btn bg-success btn-xs"><i class="icon-user-plus"></i> Assign Employees</a>
             }
-            <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary btn-xs"><i class="icon-pencil7"></i> Edit</a>
+            @if (canEdit && !isArchived)
+            {
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary btn-xs"><i class="icon-pencil7"></i> Edit</a>
+            }
             <a asp-action="Index" class="btn btn-default btn-xs"><i class="icon-arrow-left13"></i> Back</a>
         </div>
     </div>
@@ -26,12 +35,24 @@
         }
 
         <div class="row">
-            <div class="col-md-4">
-                <p><strong>Effective From (default):</strong><br />@Model.EffectiveFrom.ToString("dd MMM yyyy")</p>
+            <div class="col-md-3"><p><strong>Structure Code:</strong><br />@(Model.Code ?? "-")</p></div>
+            <div class="col-md-3"><p><strong>Salary Type:</strong><br />@Model.SalaryType</p></div>
+            <div class="col-md-3"><p><strong>Department:</strong><br />@(Model.DepartmentName ?? "All departments")</p></div>
+            <div class="col-md-3"><p><strong>CTC Policy (PF / ESI / PT):</strong><br />@(Model.CtcSalaryPolicyName ?? "-")</p></div>
+        </div>
+        <div class="row">
+            <div class="col-md-3"><p><strong>Effective From:</strong><br />@Model.EffectiveFrom.ToString("dd MMM yyyy")</p></div>
+            <div class="col-md-3"><p><strong>Effective To:</strong><br />@(Model.EffectiveTo?.ToString("dd MMM yyyy") ?? "Open-ended")</p></div>
+            <div class="col-md-3">
+                <p><strong>Applied to Employees:</strong><br />
+                    @if (Model.EmployeeCount > 0)
+                    {
+                        <a asp-action="Assignments" asp-route-templateId="@Model.Id">@Model.EmployeeCount employee(s)</a>
+                    }
+                    else { <span>0 employee(s)</span> }
+                </p>
             </div>
-            <div class="col-md-4">
-                <p><strong>Applied to Employees:</strong><br />@Model.EmployeeCount employee(s)</p>
-            </div>
+            <div class="col-md-3"><p><strong>Employee-specific amounts:</strong><br />@(Model.AllowEmployeeOverride ? "Allowed" : "Not allowed")</p></div>
         </div>
 
         <table class="table table-striped">
@@ -61,6 +82,30 @@
                 <tr><th colspan="2" class="text-right">Total Deductions</th><th class="text-right text-danger">₹ @Model.TotalDeductions.ToString("N2")</th></tr>
                 <tr><th colspan="2" class="text-right">Gross Salary</th><th class="text-right"><strong>₹ @Model.GrossSalary.ToString("N2")</strong></th></tr>
             </tfoot>
+        </table>
+    </div>
+</div>
+
+<div class="panel panel-flat">
+    <div class="panel-heading"><h6 class="panel-title"><i class="icon-history position-left"></i> History</h6></div>
+    <div class="table-responsive">
+        <table class="table table-condensed">
+            <thead><tr><th width="170">When</th><th width="130">Action</th><th>Details</th><th width="220">By</th></tr></thead>
+            <tbody>
+                @foreach (var a in audit)
+                {
+                    <tr>
+                        <td>@a.PerformedOn.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+                        <td><span class="label bg-slate">@a.Action</span></td>
+                        <td>@a.Details</td>
+                        <td>@(a.PerformedBy ?? "-")</td>
+                    </tr>
+                }
+                @if (!audit.Any())
+                {
+                    <tr><td colspan="4" class="text-center text-muted">No history recorded yet.</td></tr>
+                }
+            </tbody>
         </table>
     </div>
 </div>

@@ -55,7 +55,7 @@ namespace Application.DTOs.Payroll
         public bool PreferEsiAtBoundary { get; set; }
         public bool EmployerPtInCtc { get; set; }
 
-        public decimal GratuityRate { get; set; } = 4.81m;
+        public decimal GratuityRate { get; set; } = 0m;
         public decimal OtherEmployerBenefitsMonthly { get; set; }
         public bool AllowNegativeOtherAllowance { get; set; }
         public decimal RoundingTolerance { get; set; } = 1m;
@@ -142,6 +142,9 @@ namespace Application.DTOs.Payroll
         public string? PolicyId { get; set; }
         public int PolicyVersion { get; set; }
         public bool PolicyApproved { get; set; }
+
+        /// <summary>How the PT figure was derived (state, slab, period amount, explanation).</summary>
+        public CtcPtDetail? ProfessionalTax { get; set; }
     }
 
     public class CtcSaveResult
@@ -206,8 +209,10 @@ namespace Application.DTOs.Payroll
         public decimal EsiGrossLimit { get; set; } = 21000m;
         public bool PreferEsiAtBoundary { get; set; }
         public bool EmployerPtInCtc { get; set; }
+        public string PtMethod { get; set; } = "StateWise";
+        public decimal FixedPtMonthly { get; set; }
 
-        public decimal GratuityRate { get; set; } = 4.81m;
+        public decimal GratuityRate { get; set; } = 0m;
         public decimal OtherEmployerBenefitsMonthly { get; set; }
         public bool AllowNegativeOtherAllowance { get; set; }
         public decimal RoundingTolerance { get; set; } = 1m;

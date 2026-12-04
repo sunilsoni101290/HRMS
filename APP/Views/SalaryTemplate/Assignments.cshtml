@@ -1,0 +1,80 @@
+@model IEnumerable<SalaryTemplateAssignmentDto>
+
+@{
+    ViewData["Title"] = "Salary Structure Assignments";
+    var rows = Model?.ToList() ?? new List<SalaryTemplateAssignmentDto>();
+    string? templateId = ViewBag.TemplateId as string;
+    string? templateName = ViewBag.TemplateName as string;
+    string? search = ViewBag.Search as string;
+}
+
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title">
+            <i class="icon-users4 position-left"></i> Assignment History
+            @if (!string.IsNullOrEmpty(templateName)) { <small>- @templateName</small> }
+        </h5>
+        <div class="heading-elements">
+            <a asp-action="Index" class="btn btn-default btn-xs"><i class="icon-arrow-left13"></i> Back</a>
+        </div>
+    </div>
+
+    <div class="panel-body">
+        <form method="get" class="row">
+            <input type="hidden" name="templateId" value="@templateId" />
+            <div class="col-md-4">
+                <input type="text" name="search" value="@search" class="form-control" placeholder="Search Employee Code or Name..." />
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary"><i class="icon-search4"></i> Search</button>
+                @if (!string.IsNullOrEmpty(templateId) || !string.IsNullOrEmpty(search))
+                {
+                    <a asp-action="Assignments" class="btn btn-default">Clear</a>
+                }
+            </div>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover table-striped">
+            <thead>
+                <tr>
+                    <th>Employee Code</th>
+                    <th>Employee</th>
+                    <th>Department</th>
+                    <th>Structure</th>
+                    <th class="text-center">Ver.</th>
+                    <th>Effective From</th>
+                    <th>Effective To</th>
+                    <th class="text-right">Gross (₹)</th>
+                    <th>State</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in rows)
+                {
+                    <tr>
+                        <td>@r.EmployeeCode</td>
+                        <td>@r.EmployeeName</td>
+                        <td>@(r.DepartmentName ?? "-")</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@r.TemplateId">@r.TemplateName</a>
+                            <br /><small class="text-muted">@r.TemplateCode</small>
+                        </td>
+                        <td class="text-center">@(r.TemplateVersion.HasValue ? "v" + r.TemplateVersion.Value : "-")</td>
+                        <td>@r.EffectiveFrom.ToString("dd MMM yyyy")</td>
+                        <td>@(r.EffectiveTo?.ToString("dd MMM yyyy") ?? "Open")</td>
+                        <td class="text-right">@r.Gross.ToString("N2")</td>
+                        <td><span class="label @(r.State == "Current" ? "bg-success" : r.State == "Future" ? "bg-info" : "bg-grey")">@r.State</span></td>
+                        <td>@r.Remarks</td>
+                    </tr>
+                }
+                @if (!rows.Any())
+                {
+                    <tr><td colspan="10" class="text-center text-muted" style="padding:30px;">No assignments found.</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

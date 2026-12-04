@@ -19,7 +19,13 @@ namespace Application.Services.PayrollService
     {
         private readonly ApplicationDbContext _context;
 
-        public CtcSalaryService(ApplicationDbContext context) => _context = context;
+        private readonly ProfessionalTaxCalculationService _pt;
+
+        public CtcSalaryService(ApplicationDbContext context)
+        {
+            _context = context;
+            _pt = new ProfessionalTaxCalculationService(context);
+        }
 
         #region Calculate
 
@@ -36,12 +42,46 @@ namespace Application.Services.PayrollService
                 return r;
             }
 
-            decimal pt = request.ProfessionalTaxMonthly
-                         ?? await ResolvePtAsync(request.EmployeeId, asOf, tenantId);
+            var settings = ToSettings(policy);
+            CtcCalculationResult result;
+            CtcPtDetail? ptDetail = null;
 
-            var result = CtcSalaryCalculationEngine.Calculate(
-                request.AnnualCtc, ToSettings(policy), pt, request.TdsMonthly);
+            if (request.ProfessionalTaxMonthly.HasValue)
+            {
+                // explicit override (policy preview screens); no state lookup
+                result = CtcSalaryCalculationEngine.Calculate(request.AnnualCtc, settings, request.ProfessionalTaxMonthly.Value, request.TdsMonthly);
+            }
+            else
+            {
+                // PT depends on the salary slab, and Gross depends on PT when the employer bears it inside CTC,
+                // so iterate until the PT amount stops changing (a few passes at most).
+                decimal salary = request.AnnualCtc / 12m;
+                decimal pt = 0m;
+                result = new CtcCalculationResult();
+                for (int pass = 0; pass < 5; pass++)
+                {
+                    ptDetail = await _pt.CalculateAsync(request.EmployeeId, salary, asOf, policy.PtMethod, policy.FixedPtMonthly, tenantId);
+                    pt = ptDetail.MonthlyAmount;
+                    result = CtcSalaryCalculationEngine.Calculate(request.AnnualCtc, settings, pt, request.TdsMonthly);
+                    var basisSalary = string.Equals(ptDetail.SalaryBasis, "Basic", StringComparison.OrdinalIgnoreCase)
+                        ? (result.Earnings.FirstOrDefault(e => e.Code == "BASIC")?.Monthly ?? 0m)
+                        : result.MonthlyGross;
+                    if (Math.Round(basisSalary, 2) == Math.Round(salary, 2) || ptDetail.Method != PtMethods.StateWise) break;
+                    salary = basisSalary;
+                    // slab lookup for the new salary; stop when it gives the same PT
+                    var again = await _pt.CalculateAsync(request.EmployeeId, salary, asOf, policy.PtMethod, policy.FixedPtMonthly, tenantId);
+                    if (again.MonthlyAmount == pt) { ptDetail = again; break; }
+                }
 
+                foreach (var e in ptDetail!.Errors) result.Errors.Add(e);
+                foreach (var w in ptDetail.Warnings) result.Warnings.Add(w);
+                result.ProfessionalTax = ptDetail;
+                var ptLine = result.Deductions.FirstOrDefault(x => x.Code == "PT");
+                if (ptLine != null) ptLine.Rule = ptDetail.Method == PtMethods.StateWise
+                    ? (ptDetail.StateName != null ? ptDetail.StateName + " state rule" : "State rule") : (ptDetail.Method == PtMethods.Fixed ? "Fixed (policy)" : "Not applicable");
+            }
+
+            if (result.Errors.Count > 0) result.IsValid = false;
             result.PolicyApproved = policy.PolicyStatus == CtcPolicyStatus.Approved;
             if (!result.PolicyApproved)
                 result.Warnings.Add("Policy is not approved by HR yet - this preview cannot be saved.");
@@ -159,6 +199,23 @@ namespace Application.Services.PayrollService
                     Amount = l.Monthly,
                     TenantId = request.TenantId,
                     CreatedBy = request.CreatedBy
+                });
+            }
+
+            if (calc.ProfessionalTax != null)
+            {
+                var pd = calc.ProfessionalTax;
+                var empCode = await _context.Employees.Where(e => e.Id == request.EmployeeId).Select(e => e.EmployeeCode).FirstOrDefaultAsync();
+                await _context.ProfessionalTaxCalculationAudits.AddAsync(new ProfessionalTaxCalculationAudit
+                {
+                    Id = IDManager.GetNewId(new ProfessionalTaxCalculationAudit()),
+                    EmployeeId = request.EmployeeId, EmployeeCode = empCode, SalaryStructureId = structure.Id,
+                    Method = pd.Method, StateId = pd.StateId, StateName = pd.StateName, RuleId = pd.RuleId, RuleVersion = pd.RuleVersion,
+                    ApplicableSalary = pd.ApplicableSalary, ApplicableSlab = pd.ApplicableSlab, PeriodStart = pd.PeriodStart,
+                    CalculatedMonthlyPt = pd.MonthlyAmount, CalculatedAnnualPt = pd.AnnualAmount, CalculatedOn = DateTime.UtcNow,
+                    CtcPolicyId = calc.PolicyId, CtcPolicyVersion = calc.PolicyVersion,
+                    DetailsJson = JsonSerializer.Serialize(pd),
+                    TenantId = request.TenantId, CreatedBy = request.CreatedBy
                 });
             }
 
@@ -389,6 +446,7 @@ namespace Application.Services.PayrollService
             e.EmployeePfMax = d.EmployeePfMax; e.EmployerPfMax = d.EmployerPfMax;
             e.EsiEnabled = d.EsiEnabled; e.EmployeeEsiRate = d.EmployeeEsiRate; e.EmployerEsiRate = d.EmployerEsiRate;
             e.EsiGrossLimit = d.EsiGrossLimit; e.PreferEsiAtBoundary = d.PreferEsiAtBoundary; e.EmployerPtInCtc = d.EmployerPtInCtc;
+            e.PtMethod = d.PtMethod; e.FixedPtMonthly = d.FixedPtMonthly;
             e.GratuityRate = d.GratuityRate; e.OtherEmployerBenefitsMonthly = d.OtherEmployerBenefitsMonthly;
             e.AllowNegativeOtherAllowance = d.AllowNegativeOtherAllowance; e.RoundingTolerance = d.RoundingTolerance;
         }
@@ -403,6 +461,9 @@ namespace Application.Services.PayrollService
         public async Task<CtcPolicySaveResult> SavePolicyAsync(CtcSalaryPolicyDto d)
         {
             if (string.IsNullOrWhiteSpace(d.Name)) throw new InvalidOperationException("Policy name is required.");
+            if (d.PtMethod != PtMethods.Fixed && d.PtMethod != PtMethods.StateWise && d.PtMethod != PtMethods.NotApplicable)
+                throw new InvalidOperationException("Professional Tax method must be Fixed, State Wise or Not Applicable.");
+            if (d.FixedPtMonthly < 0) throw new InvalidOperationException("Fixed Professional Tax cannot be negative.");
             if (d.EffectiveFrom.Year < 2000 || d.EffectiveFrom.Year > 2100) throw new InvalidOperationException("Effective From date is invalid.");
 
             CtcSalaryPolicy e;
@@ -558,6 +619,20 @@ namespace Application.Services.PayrollService
             await _context.SaveChangesAsync();
         }
 
+        /// <summary>Soft delete. Any policy (any status) that no salary structure was saved with can be deleted.</summary>
+        public async Task DeletePolicyAsync(string id, string? userId, string? remarks)
+        {
+            var e = await GetPolicyAsync(id);
+            if (await _context.CtcSalaryStructures.AnyAsync(s => !s.IsDeleted && s.PolicyId == id))
+                throw new InvalidOperationException("This policy is used by saved salary structures and cannot be deleted. Deactivate it instead.");
+            if (string.IsNullOrWhiteSpace(remarks))
+                throw new InvalidOperationException("Remarks are required to delete a policy.");
+
+            AddEvent(e, "Deleted", userId, remarks.Trim());
+            _context.CtcSalaryPolicies.Remove(e);   // soft delete (global filter + SoftDeleteProcessor)
+            await _context.SaveChangesAsync();
+        }
+
         public async Task<CtcPolicySaveResult> DuplicatePolicyAsync(string id, string? userId)
         {
             var src = await GetPolicyAsync(id);
@@ -586,33 +661,58 @@ namespace Application.Services.PayrollService
             => await _context.States.OrderBy(s => s.Name)
                 .Select(s => new CtcStateOption { Value = s.Id, Text = s.Name }).ToListAsync();
 
+        /// <summary>Lists the state-wise PT master (one row per slab). The legacy flat table is no longer read.</summary>
         public async Task<List<CtcProfessionalTaxRuleDto>> GetPtRulesAsync()
         {
-            var rules = await _context.CtcProfessionalTaxRules.Where(x => !x.IsDeleted)
-                .OrderBy(x => x.StateId).ThenByDescending(x => x.EffectiveFrom).ToListAsync();
+            var rules = await _context.ProfessionalTaxStateRules.AsNoTracking().Include(r => r.Slabs)
+                .Where(x => !x.IsDeleted).OrderBy(x => x.StateId).ThenByDescending(x => x.EffectiveFrom).ToListAsync();
             var states = await _context.States.ToDictionaryAsync(s => s.Id, s => s.Name);
-            return rules.Select(r => new CtcProfessionalTaxRuleDto
-            {
-                Id = r.Id, StateId = r.StateId,
-                StateName = states.TryGetValue(r.StateId, out var n) ? n : r.StateId,
-                MonthlyAmount = r.MonthlyAmount, EffectiveFrom = r.EffectiveFrom, Remarks = r.Remarks
-            }).ToList();
+            var list = new List<CtcProfessionalTaxRuleDto>();
+            foreach (var r in rules)
+                foreach (var sl in r.Slabs.Where(x => !x.IsDeleted).OrderBy(x => x.MinimumSalary))
+                    list.Add(new CtcProfessionalTaxRuleDto
+                    {
+                        Id = sl.Id, StateId = r.StateId,
+                        StateName = states.TryGetValue(r.StateId, out var n) ? n : r.StateId,
+                        MonthlyAmount = sl.TaxAmount, EffectiveFrom = r.EffectiveFrom,
+                        Remarks = $"{r.RuleName} v{r.Version}{(r.EffectiveTo.HasValue ? " (to " + r.EffectiveTo.Value.ToString("dd-MMM-yyyy") + ")" : "")} - {ProfessionalTaxEvaluator.Describe(sl)}"
+                    });
+            return list;
         }
 
+        /// <summary>Quick add: a flat, all-salary monthly rule for a state (new version; the previous one is closed the day before).
+        /// Slab / gender / half-yearly rules are maintained in ProfessionalTaxSlabs (see docs/CtcSalary/06-ProfessionalTax-StateWise.sql).</summary>
         public async Task<string> SavePtRuleAsync(CtcProfessionalTaxRuleDto d)
         {
             if (string.IsNullOrWhiteSpace(d.StateId)) throw new InvalidOperationException("State is required.");
             if (d.MonthlyAmount < 0) throw new InvalidOperationException("Professional Tax cannot be negative.");
-            var e = new CtcProfessionalTaxRule
+            var from = d.EffectiveFrom.Date;
+            var existing = await _context.ProfessionalTaxStateRules
+                .Where(x => !x.IsDeleted && x.StateId == d.StateId && x.TenantId == d.TenantId).ToListAsync();
+            if (existing.Any(x => x.EffectiveFrom.Date == from))
+                throw new InvalidOperationException("A Professional Tax rule already exists for this state with the same effective date.");
+            foreach (var prev in existing.Where(x => x.IsActive && x.EffectiveFrom.Date < from && (x.EffectiveTo == null || x.EffectiveTo >= from)))
+                prev.EffectiveTo = from.AddDays(-1);
+
+            var stateInfo = await _context.States.Where(s => s.Id == d.StateId).Select(s => new { s.Name, s.Code }).FirstOrDefaultAsync();
+            var rule = new ProfessionalTaxStateRule
             {
-                Id = IDManager.GetNewId(new CtcProfessionalTaxRule()),
-                StateId = d.StateId, MonthlyAmount = d.MonthlyAmount,
-                EffectiveFrom = d.EffectiveFrom.Date, Remarks = d.Remarks,
+                Id = IDManager.GetNewId(new ProfessionalTaxStateRule()),
+                StateId = d.StateId, StateCode = stateInfo?.Code,
+                RuleName = (stateInfo?.Name ?? "State") + " flat PT",
+                EffectiveFrom = from, Version = existing.Count == 0 ? 1 : existing.Max(x => x.Version) + 1,
+                SalaryBasis = "Gross", Source = d.Remarks,
                 TenantId = d.TenantId, CreatedBy = d.CreatedBy
             };
-            await _context.CtcProfessionalTaxRules.AddAsync(e);
+            await _context.ProfessionalTaxStateRules.AddAsync(rule);
+            await _context.ProfessionalTaxSlabs.AddAsync(new ProfessionalTaxSlab
+            {
+                Id = IDManager.GetNewId(new ProfessionalTaxSlab()), RuleId = rule.Id,
+                MinimumSalary = 0m, MaximumSalary = null, ApplicableGender = null, TaxAmount = d.MonthlyAmount,
+                CollectionFrequency = PtFrequencies.Monthly, TenantId = d.TenantId, CreatedBy = d.CreatedBy
+            });
             await _context.SaveChangesAsync();
-            return e.Id;
+            return rule.Id;
         }
 
         #endregion
@@ -671,6 +771,7 @@ namespace Application.Services.PayrollService
             EmployeePfMax = p.EmployeePfMax, EmployerPfMax = p.EmployerPfMax,
             EsiEnabled = p.EsiEnabled, EmployeeEsiRate = p.EmployeeEsiRate, EmployerEsiRate = p.EmployerEsiRate,
             EsiGrossLimit = p.EsiGrossLimit, PreferEsiAtBoundary = p.PreferEsiAtBoundary, EmployerPtInCtc = p.EmployerPtInCtc,
+            PtMethod = p.PtMethod, FixedPtMonthly = p.FixedPtMonthly,
             GratuityRate = p.GratuityRate, OtherEmployerBenefitsMonthly = p.OtherEmployerBenefitsMonthly,
             AllowNegativeOtherAllowance = p.AllowNegativeOtherAllowance, RoundingTolerance = p.RoundingTolerance
         };

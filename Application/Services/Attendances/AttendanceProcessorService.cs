@@ -612,6 +612,226 @@ namespace Application.Services.Attendances
             }
         }
 
+        /// <summary>
+        /// Direct source import path (eSSL AttenInfo -> AttendanceLogs -> Attendances):
+        /// the BiometricAttendanceLogs staging table is NOT touched. Each punch goes
+        /// through the same engine as every other biometric punch
+        /// (IAttendanceService.ApplyBiometricPunchAsync - first IN / last OUT, shift,
+        /// night shift, grace, overtime, status), and the AttendanceLog it writes is
+        /// stamped with SourceSystem + SourceRecordId so the punch can never be applied
+        /// twice. Idempotent and restart-safe: a punch whose log already carries its
+        /// source key is reported as Duplicate; a punch applied by a run that crashed
+        /// before the key was stamped is healed through the same-employee/same-time check.
+        /// </summary>
+        public async Task<SourcePunchApplyResult> ApplySourcePunchesAsync(
+            string tenantId, IReadOnlyList<SourcePunch> punches, string triggeredBy, CancellationToken ct = default)
+        {
+            var result = new SourcePunchApplyResult();
+            if (punches == null || punches.Count == 0)
+                return result;
+
+            void Record(SourcePunch p, SourcePunchOutcome outcome, string? reason = null)
+            {
+                result.Items.Add(new SourcePunchOutcomeItem
+                {
+                    SourceSystem = p.SourceSystem,
+                    SourceRecordId = p.SourceRecordId,
+                    SourceSequence = p.SourceSequence,
+                    Outcome = outcome,
+                    Reason = reason
+                });
+                switch (outcome)
+                {
+                    case SourcePunchOutcome.Inserted: result.Inserted++; break;
+                    case SourcePunchOutcome.Duplicate: result.Duplicates++; break;
+                    case SourcePunchOutcome.NoChange: result.NoChange++; break;
+                    case SourcePunchOutcome.Unmapped: result.Unmapped++; break;
+                    case SourcePunchOutcome.Rejected: result.Rejected++; break;
+                    default: result.Failed++; break;
+                }
+            }
+
+            var activeMappings = await _db.EmployeeBiometricMappings
+                .AsNoTracking()
+                .Where(x => x.IsActive && x.TenantId == tenantId)
+                .ToListAsync(ct);
+
+            var mappingByCode = activeMappings
+                .GroupBy(x => BiometricEmployeeCodeNormalizer.Normalize(x.BiometricEmployeeCode))
+                .ToDictionary(g => g.Key, g => g.First());
+
+            var employeeIds = punches
+                .Select(p => mappingByCode.TryGetValue(BiometricEmployeeCodeNormalizer.Normalize(p.EmployeeCode), out var m) ? m.EmployeeId : null)
+                .Where(id => id != null)
+                .Distinct()
+                .ToList();
+
+            var employeesById = await _db.Employees
+                .AsNoTracking()
+                .Where(x => employeeIds.Contains(x.Id))
+                .ToDictionaryAsync(x => x.Id, ct);
+
+            // Bulk duplicate pre-check on the stable source key (one query per source system).
+            var existingKeys = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var group in punches.GroupBy(p => p.SourceSystem))
+            {
+                var system = group.Key;
+                var ids = group.Select(p => p.SourceRecordId).Distinct().ToList();
+                var found = await _db.AttendanceLogs
+                    .AsNoTracking()
+                    .Where(x => x.TenantId == tenantId && x.SourceSystem == system && x.SourceRecordId != null && ids.Contains(x.SourceRecordId))
+                    .Select(x => x.SourceRecordId!)
+                    .ToListAsync(ct);
+                foreach (var id in found) existingKeys.Add(system + "|" + id);
+            }
+
+            // Chronological order (then source sequence) - same order the staging path used.
+            foreach (var p in punches.OrderBy(x => x.PunchTime).ThenBy(x => x.SourceSequence))
+            {
+                ct.ThrowIfCancellationRequested();
+
+                try
+                {
+                    if (existingKeys.Contains(p.SourceSystem + "|" + p.SourceRecordId))
+                    {
+                        Record(p, SourcePunchOutcome.Duplicate);
+                        continue;
+                    }
+
+                    if (!mappingByCode.TryGetValue(BiometricEmployeeCodeNormalizer.Normalize(p.EmployeeCode), out var mapping))
+                    {
+                        _logger.LogWarning(
+                            "Source punch skipped - no active Employee Biometric Mapping for code {Code} (source {Source} record {RecordId}, PunchTime={PunchTime:o}). Create a mapping; the punch is re-read from the source on the next runs.",
+                            p.EmployeeCode, p.SourceSystem, p.SourceRecordId, p.PunchTime);
+                        Record(p, SourcePunchOutcome.Unmapped, "No active EmployeeBiometricMapping for this code.");
+                        continue;
+                    }
+
+                    if (!employeesById.TryGetValue(mapping.EmployeeId, out var employee))
+                    {
+                        Record(p, SourcePunchOutcome.Unmapped, $"Mapped EmployeeId {mapping.EmployeeId} no longer exists.");
+                        continue;
+                    }
+
+                    // Heal: a log for this exact employee + time exists but carries no source key
+                    // (written by an earlier run that crashed before stamping it, or by the old
+                    // staging-based import) - adopt it instead of writing a second one.
+                    var possiblyExisting = await _db.AttendanceLogs
+                        .FirstOrDefaultAsync(x =>
+                            x.EmployeeId == employee.Id &&
+                            x.PunchTime == p.PunchTime &&
+                            (x.PunchType == PunchType.In || x.PunchType == PunchType.Out), ct);
+
+                    if (possiblyExisting != null)
+                    {
+                        if (possiblyExisting.SourceRecordId == null)
+                        {
+                            possiblyExisting.SourceSystem = p.SourceSystem;
+                            possiblyExisting.SourceRecordId = p.SourceRecordId;
+                            possiblyExisting.DeviceId ??= p.DeviceId;
+                            possiblyExisting.BiometricCode ??= p.EmployeeCode;
+                            await _db.SaveChangesAsync(ct);
+                        }
+                        Record(p, SourcePunchOutcome.Duplicate);
+                        continue;
+                    }
+
+                    var dto = new PunchRequestDto
+                    {
+                        EmployeeId = employee.Id,
+                        PunchTime = p.PunchTime,
+                        DeviceType = "Biometric",
+                        IsManual = false,
+                        CreatedBy = string.IsNullOrEmpty(triggeredBy) ? "BiometricSync" : triggeredBy
+                    };
+
+                    // Direction-agnostic (device Direction is unreliable): earliest punch of the
+                    // shift day = FirstIn, latest = LastOut - identical to ProcessAttendanceAsync.
+                    var ap = await _attendanceService.ApplyBiometricPunchAsync(dto);
+                    if (!ap.Success)
+                    {
+                        _logger.LogWarning(
+                            "Source punch could not be applied to attendance - Employee {EmployeeId}, code {Code}, PunchTime {PunchTime:o} (source {Source} record {RecordId}). Reason: {Reason}.",
+                            employee.Id, p.EmployeeCode, p.PunchTime, p.SourceSystem, p.SourceRecordId, ap.Reason);
+                        Record(p, SourcePunchOutcome.Rejected, ap.Reason ?? "Rejected by the attendance rules.");
+                        continue;
+                    }
+
+                    if (!ap.AppliedType.HasValue)
+                    {
+                        // Inside the existing first/last window, a duplicate, or a manual entry was
+                        // preserved - fully processed, nothing new to store.
+                        Record(p, SourcePunchOutcome.NoChange);
+                        continue;
+                    }
+
+                    var appliedType = ap.AppliedType.Value;
+                    var newLog = await _db.AttendanceLogs
+                        .Where(x => x.EmployeeId == employee.Id && x.PunchTime == p.PunchTime && x.PunchType == appliedType && x.SourceRecordId == null)
+                        .OrderByDescending(x => x.CreatedOn)
+                        .FirstOrDefaultAsync(ct);
+
+                    if (newLog == null)
+                    {
+                        Record(p, SourcePunchOutcome.Failed, "Attendance rules reported success but no matching AttendanceLog was found afterward (unexpected).");
+                        continue;
+                    }
+
+                    newLog.SourceSystem = p.SourceSystem;
+                    newLog.SourceRecordId = p.SourceRecordId;
+                    newLog.DeviceId = p.DeviceId;
+                    newLog.BiometricCode = p.EmployeeCode;
+
+                    var att = await _db.Attendances.FirstOrDefaultAsync(x => x.Id == newLog.AttendanceId, ct);
+                    if (att != null)
+                    {
+                        att.IsBiometricAttendance = true;
+                        att.SourceDeviceId = p.DeviceId;
+                        att.ProcessedOn = DateTime.UtcNow;
+                        att.ProcessedBy = "BiometricSync";
+                    }
+
+                    await _db.SaveChangesAsync(ct);
+
+                    existingKeys.Add(p.SourceSystem + "|" + p.SourceRecordId);
+                    if (ap.AttendanceCreated) result.AttendanceCreated++; else result.AttendanceUpdated++;
+                    Record(p, SourcePunchOutcome.Inserted);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (DbUpdateException dbEx) when (dbEx.InnerException != null &&
+                    dbEx.InnerException.Message.Contains("UX_AttendanceLogs_Source", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Unique-index backstop: a concurrent run stamped the same source punch first.
+                    _db.ChangeTracker.Clear();
+                    Record(p, SourcePunchOutcome.Duplicate);
+                }
+                catch (Exception rowEx)
+                {
+                    _db.ChangeTracker.Clear();
+
+                    _logger.LogError(rowEx,
+                        "Source punch import failed (source {Source} record {RecordId}, code {Code}, PunchTime {PunchTime:o}).",
+                        p.SourceSystem, p.SourceRecordId, p.EmployeeCode, p.PunchTime);
+
+                    Record(p, SourcePunchOutcome.Failed, $"Unhandled exception: {rowEx.Message}");
+
+                    await _errorLogService.LogAsync(
+                        rowEx,
+                        module: "Attendance",
+                        feature: "Direct Source Attendance Import",
+                        controller: "AttendanceProcessorService",
+                        action: "ApplySourcePunchesAsync",
+                        tenantId: tenantId);
+                }
+            }
+
+            _db.ChangeTracker.Clear();
+            return result;
+        }
+
         public async Task<FirstInLastOutReconcileResultDto> ReconcileFirstInLastOutAsync(DateTime fromDate, DateTime toDate, string? employeeId = null, CancellationToken ct = default)
         {
             var res = new FirstInLastOutReconcileResultDto();

@@ -323,6 +323,7 @@ builder.Services.AddScoped<Application.Interfaces.Assets.IAssetAllocationService
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryComponentService, Application.Services.PayrollService.SalaryComponentService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryStructureService, Application.Services.PayrollService.SalaryStructureService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ICtcSalaryService, Application.Services.PayrollService.CtcSalaryService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.IProfessionalTaxCalculationService, Application.Services.PayrollService.ProfessionalTaxCalculationService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendStructureService, Application.Services.PayrollService.StipendStructureService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendAssignmentService, Application.Services.PayrollService.StipendAssignmentService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendProcessingService, Application.Services.PayrollService.StipendProcessingService>();

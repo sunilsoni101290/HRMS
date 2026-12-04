@@ -30,5 +30,17 @@ namespace Application.Interfaces.Attendances
         Task<FirstInLastOutReconcileResultDto> ReconcileFirstInLastOutAsync(DateTime fromDate, DateTime toDate, string? employeeId = null, CancellationToken ct = default);
 
         Task<AttendanceProcessDto>CalculateAttendanceAsync(string employeeId,DateTime date);
+
+        /// <summary>
+        /// Direct source import (eSSL AttenInfo -> AttendanceLogs -> Attendances, no
+        /// BiometricAttendanceLogs staging): resolves each punch's employee through
+        /// EmployeeBiometricMapping, skips punches already imported (SourceSystem +
+        /// SourceRecordId, or the same employee/time), applies it through the SAME
+        /// attendance rules as every other punch path (ApplyBiometricPunchAsync) and
+        /// stamps the resulting AttendanceLog with its source key. Returns one outcome
+        /// per punch so the caller can advance its watermark only past punches that
+        /// are fully written.
+        /// </summary>
+        Task<SourcePunchApplyResult> ApplySourcePunchesAsync(string tenantId, IReadOnlyList<SourcePunch> punches, string triggeredBy, CancellationToken ct = default);
     }
 }

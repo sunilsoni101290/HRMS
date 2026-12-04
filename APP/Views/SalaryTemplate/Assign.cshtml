@@ -65,6 +65,38 @@
                             <span asp-validation-for="EffectiveFrom" class="text-danger"></span>
                         </div>
                     </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label asp-for="EffectiveTo">Effective To (optional)</label>
+                            <input asp-for="EffectiveTo" type="date" class="form-control"
+                                   value="@(Model.EffectiveTo?.ToString("yyyy-MM-dd"))" />
+                            <span asp-validation-for="EffectiveTo" class="text-danger"></span>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label asp-for="Remarks">Remarks (optional)</label>
+                            <input asp-for="Remarks" class="form-control" maxlength="500" placeholder="e.g. Annual revision, promotion, new joiner" />
+                        </div>
+                    </div>
+                </div>
+                <p class="text-muted">
+                    <i class="icon-info22"></i> If an employee already has an earlier assignment still open on the Effective From date,
+                    that assignment is closed the day before. Two assignments never overlap for the same employee.
+                </p>
+
+                <div id="overridePanel" style="display:none;">
+                    <div class="checkbox">
+                        <label><input type="checkbox" id="useOverrides" /> Set employee-specific amounts (applies to every selected employee)</label>
+                    </div>
+                    <div id="overrideTableWrap" style="display:none;">
+                        <table class="table table-bordered table-condensed" style="max-width:640px;">
+                            <thead><tr><th>Component</th><th width="130" class="text-right">Structure (₹)</th><th width="160">This assignment (₹)</th></tr></thead>
+                            <tbody id="overrideRows"></tbody>
+                        </table>
+                    </div>
                 </div>
             </fieldset>
 
@@ -188,6 +220,36 @@
 
             updateCount();
 
+            // ----- Employee-specific amounts (only when the structure allows it)
+            var componentsUrl = '@Url.Action("Components")';
+            function loadComponents() {
+                var id = $("#templateSelect").val();
+                $("#overrideRows").empty();
+                $("#useOverrides").prop("checked", false);
+                $("#overrideTableWrap").hide();
+                $("#overridePanel").hide();
+                if (!id) return;
+
+                $.getJSON(componentsUrl, { id: id }, function (r) {
+                    if (!r || !r.allowOverride || !r.lines || !r.lines.length) return;
+                    r.lines.forEach(function (l) {
+                        var $tr = $("<tr>");
+                        $tr.append($("<td>").text(l.name + (l.type == 2 ? " (Deduction)" : "")));
+                        $tr.append($("<td class='text-right'>").text(Number(l.amount).toFixed(2)));
+                        var $inp = $("<input type='number' step='0.01' min='0' class='form-control input-sm ov-amount'>")
+                            .val(Number(l.amount).toFixed(2))
+                            .attr("data-original", Number(l.amount).toFixed(2))
+                            .attr("data-component", l.componentId);
+                        $tr.append($("<td>").append($inp));
+                        $("#overrideRows").append($tr);
+                    });
+                    $("#overridePanel").show();
+                });
+            }
+            $("#templateSelect").on("change", loadComponents);
+            $("#useOverrides").on("change", function () { $("#overrideTableWrap").toggle($(this).is(":checked")); });
+            loadComponents();
+
             $("#assignForm").on("submit", function (e) {
                 var $checked = $(".emp-checkbox:checked");
 
@@ -215,6 +277,19 @@
                         value: $(this).val()
                     }).appendTo("#employeeIdsContainer");
                 });
+
+                // Only amounts the user actually changed are sent.
+                $("#assignForm input[name^='Overrides']").remove();
+                if ($("#useOverrides").is(":checked")) {
+                    var k = 0;
+                    $(".ov-amount").each(function () {
+                        var v = $(this).val();
+                        if (v === "" || parseFloat(v) === parseFloat($(this).attr("data-original"))) return;
+                        $("<input>").attr({ type: "hidden", name: "Overrides[" + k + "].SalaryComponentId", value: $(this).attr("data-component") }).appendTo("#employeeIdsContainer");
+                        $("<input>").attr({ type: "hidden", name: "Overrides[" + k + "].Amount", value: v }).appendTo("#employeeIdsContainer");
+                        k++;
+                    });
+                }
 
                 var templateName = $("#templateSelect option:selected").text();
                 var proceed = confirm(
