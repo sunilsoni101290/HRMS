@@ -156,6 +156,12 @@ namespace Application.DTOs.Attendances
 
         public int ErrorCount { get; set; }
 
+        /// <summary>Attendance rows created or updated by the punches inserted in this run ("Attendance Records Processed").</summary>
+        public int AttendanceProcessed { get; set; }
+
+        /// <summary>Of <see cref="ErrorCount"/>: punches rejected by the attendance rules (for example no shift). The rest are unexpected failures.</summary>
+        public int RejectedCount { get; set; }
+
         public double DurationSeconds { get; set; }
 
         /// <summary>
@@ -189,6 +195,12 @@ namespace Application.DTOs.Attendances
         public int RecordsSkipped { get; set; }
 
         public int RecordsFailed { get; set; }
+
+        public int DuplicateCount { get; set; }
+
+        public int UnmappedCount { get; set; }
+
+        public int AttendanceProcessedCount { get; set; }
 
         public string Status { get; set; } = "";
 

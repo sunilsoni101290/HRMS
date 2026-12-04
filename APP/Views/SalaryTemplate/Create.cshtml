@@ -4,6 +4,10 @@
     ViewData["Title"] = "Salary Structure";
     bool isEdit = !string.IsNullOrEmpty(Model?.Id);
     var componentList = ViewBag.ComponentList as List<SalaryComponentListDto> ?? new List<SalaryComponentListDto>();
+    var departmentList = ViewBag.Departments as List<DropdownDto> ?? new List<DropdownDto>();
+    var policyList = ViewBag.Policies as List<SalaryTemplatePolicyOptionDto> ?? new List<SalaryTemplatePolicyOptionDto>();
+    bool canApprove = ViewBag.CanApprove == true;
+    var salaryTypes = new[] { "Management", "Executive", "Staff", "Worker", "Trainee", "Intern", "Stipend", "Department", "Custom" };
 }
 
 <form asp-action="@(isEdit ? "Edit" : "Create")"
@@ -32,9 +36,23 @@
             }
 
             <fieldset>
-                <legend class="text-semibold"><i class="icon-info22 position-left"></i> Salary Structure Details</legend>
+                <legend class="text-semibold"><i class="icon-info22 position-left"></i> Salary Structure Details
+                    @if (isEdit)
+                    {
+                        <span class="label bg-info" style="margin-left:8px;">v@(Model.Version)</span>
+                        <span class="label @(Model.Status == "Active" ? "bg-success" : Model.Status == "Draft" ? "bg-warning" : "bg-grey")">@Model.Status</span>
+                    }
+                </legend>
 
                 <div class="row">
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label asp-for="Code"></label>
+                            <input asp-for="Code" class="form-control text-uppercase" placeholder="Auto-generated if blank" maxlength="50" />
+                            <span asp-validation-for="Code" class="text-danger"></span>
+                            <span class="help-block">Must be unique.</span>
+                        </div>
+                    </div>
                     <div class="col-md-5">
                         <div class="form-group">
                             <label asp-for="Name"></label> <span class="text-danger">*</span>
@@ -44,6 +62,59 @@
                     </div>
                     <div class="col-md-4">
                         <div class="form-group">
+                            <label asp-for="SalaryType"></label> <span class="text-danger">*</span>
+                            <select asp-for="SalaryType" class="form-control" id="salaryType">
+                                @foreach (var t in salaryTypes)
+                                {
+                                    <option value="@t">@t</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label asp-for="DepartmentId">Department</label> <span class="text-danger" id="deptStar" style="display:none;">*</span>
+                            <select asp-for="DepartmentId" class="form-control" id="departmentSelect"
+                                    asp-items="@(new SelectList(departmentList, "Value", "Text", Model?.DepartmentId))">
+                                <option value="">- None (all departments) -</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label asp-for="CtcSalaryPolicyId"></label>
+                            <select asp-for="CtcSalaryPolicyId" class="form-control"
+                                    asp-items="@(new SelectList(policyList, "Id", "Text", Model?.CtcSalaryPolicyId))">
+                                <option value="">- None -</option>
+                            </select>
+                            <span class="help-block">Reference only: the policy that carries this structure's PF / ESI / PT rules.</span>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label asp-for="Status"></label>
+                            @if (canApprove)
+                            {
+                                <select asp-for="Status" class="form-control">
+                                    <option value="Draft">Draft</option>
+                                    <option value="Active">Active</option>
+                                    @if (isEdit) { <option value="Inactive">Inactive</option> }
+                                </select>
+                            }
+                            else
+                            {
+                                <input asp-for="Status" type="hidden" />
+                                <p class="form-control-static"><span class="label bg-warning">@(string.IsNullOrEmpty(Model?.Status) ? "Draft" : Model.Status)</span>
+                                    <small class="text-muted">&nbsp;Activation needs the Approve permission.</small></p>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="form-group">
                             <label asp-for="EffectiveFrom"></label> <span class="text-danger">*</span>
                             <input asp-for="EffectiveFrom" type="date" class="form-control"
                                    value="@Model?.EffectiveFrom.ToString("yyyy-MM-dd")" />
@@ -52,13 +123,29 @@
                     </div>
                     <div class="col-md-3">
                         <div class="form-group">
-                            <label asp-for="IsActive">Status</label>
-                            <select asp-for="IsActive" class="form-control">
-                                <option value="true">Active</option>
-                                <option value="false">Inactive</option>
-                            </select>
+                            <label asp-for="EffectiveTo"></label>
+                            <input asp-for="EffectiveTo" type="date" class="form-control"
+                                   value="@(Model?.EffectiveTo?.ToString("yyyy-MM-dd"))" />
+                            <span class="help-block">Optional. After this date it cannot be assigned.</span>
                         </div>
                     </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <div class="checkbox">
+                                <label><input asp-for="AllowEmployeeOverride" type="checkbox" /> Allow employee-specific amounts</label>
+                            </div>
+                        </div>
+                    </div>
+                    @if (isEdit)
+                    {
+                        <div class="col-md-3">
+                            <div class="form-group">
+                                <label asp-for="ChangeRemarks"></label>
+                                <input asp-for="ChangeRemarks" class="form-control" placeholder="What changed? (kept in version history)" maxlength="500" />
+                            </div>
+                        </div>
+                    }
                 </div>
                 <div class="row">
                     <div class="col-md-12">
@@ -68,6 +155,10 @@
                         </div>
                     </div>
                 </div>
+                @if (isEdit)
+                {
+                    <p class="text-muted"><i class="icon-info22"></i> Saving creates version @(Model.Version + 1). Employees already assigned keep the amounts they were assigned with; payroll and payslips are not changed.</p>
+                }
             </fieldset>
 
             <fieldset>
@@ -187,7 +278,7 @@
 @section Scripts {
     @if (TempData["Success"] != null)
     {
-        <script>$(function(){ swal({ title:"Success", text:"@TempData["Success"]", type:"success" }); });</script>
+        <script>$(function(){ swal({ title:"Success", text:@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Success"]!.ToString())), type:"success" }); });</script>
     }
     <script>
         $(function () {
@@ -259,6 +350,14 @@
             if ($("#rows .component-row").length === 0) addRow(false);
 
             calcTotal();
+
+            function syncDept() {
+                var isDept = $("#salaryType").val() === "Department";
+                $("#deptStar").toggle(isDept);
+                $("#departmentSelect").prop("required", isDept);
+            }
+            $("#salaryType").on("change", syncDept);
+            syncDept();
 
             $("#templateForm").on("submit", reindex);
         });

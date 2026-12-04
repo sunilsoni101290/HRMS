@@ -133,7 +133,7 @@ namespace Application.Services.PayrollService
 
                     decimal basic = a * gross + b;
 
-                    bool esiOk = !p.EsiEnabled || (esiOn == (basic <= p.EsiGrossLimit));
+                    bool esiOk = !p.EsiEnabled || (esiOn == (basic < p.EsiGrossLimit));
                     bool pfOk = !p.PfEnabled || (capped == (p.PfBasicCeiling > 0 && basic >= p.PfBasicCeiling));
 
                     if (esiOk && pfOk)
@@ -161,7 +161,7 @@ namespace Application.Services.PayrollService
             if (!p.EsiEnabled)
                 res.Warnings.Add("ESI is not applied: 'ESI applicable' is switched off in the policy.");
             else if (!esiApplied)
-                res.Warnings.Add($"ESI is not applied: monthly Basic {R(a * gross0 + b):N2} is above the ESI limit {p.EsiGrossLimit:N2}. ESI is calculated on Basic and applies automatically only when Basic is up to the limit.");
+                res.Warnings.Add($"ESI is not applied: monthly Basic {R(a * gross0 + b):N2} is not below the ESI limit {p.EsiGrossLimit:N2}. ESI is calculated on Basic and applies automatically only when Basic is below the limit.");
 
             // ---- build components, then absorb rounding residue so CTC reconciles ----
             decimal basicAmt = 0, hra = 0, other = 0, grossAmt = gross0;
@@ -186,7 +186,7 @@ namespace Application.Services.PayrollService
 
                 decimal fixedOther = basicAmt + hra + R(p.TransportMonthly) + R(p.MedicalMonthly) + R(p.SpecialMonthly);
                 other = R(grossAmt - fixedOther);
-                if (otherFloored) { other = 0m; grossAmt = fixedOther; esiApplied = p.EsiEnabled && basicAmt <= p.EsiGrossLimit; }
+                if (otherFloored) { other = 0m; grossAmt = fixedOther; esiApplied = p.EsiEnabled && basicAmt < p.EsiGrossLimit; }
 
                 // PF on actual Basic (ceiling <= 0 = no cap); with a ceiling: IF(Basic < ceiling, Basic * rate, max)
                 empPf = !p.PfEnabled ? 0m
@@ -252,12 +252,12 @@ namespace Application.Services.PayrollService
             Add(res.Earnings, "OTHER", "Other Allowance", "Earning", "Balancing", other);
 
             Add(res.Deductions, "EPF", "Provident Fund (Employee)", "Deduction", p.PfBasicCeiling > 0 ? $"{p.EmployeePfRate:0.00}% of Basic (max {p.EmployeePfMax:0.00})" : $"{p.EmployeePfRate:0.00}% of Basic", empPf);
-            Add(res.Deductions, "ESI", "ESI (Employee)", "Deduction", $"{p.EmployeeEsiRate:0.00}% of Basic (up to {p.EsiGrossLimit:0.00})", empEsi);
+            Add(res.Deductions, "ESI", "ESI (Employee)", "Deduction", $"{p.EmployeeEsiRate:0.00}% of Basic (below {p.EsiGrossLimit:0.00})", empEsi);
             Add(res.Deductions, "PT", "Professional Tax", "Deduction", "State rule", pt);
             Add(res.Deductions, "TDS", "TDS", "Deduction", "Configured", tds);
 
             Add(res.EmployerBenefits, "EPF_ER", "Provident Fund (Employer)", "EmployerBenefit", p.PfBasicCeiling > 0 ? $"{p.EmployerPfRate:0.00}% of Basic (max {p.EmployerPfMax:0.00})" : $"{p.EmployerPfRate:0.00}% of Basic", erPf);
-            Add(res.EmployerBenefits, "ESI_ER", "ESI (Employer)", "EmployerBenefit", $"{p.EmployerEsiRate:0.00}% of Basic (up to {p.EsiGrossLimit:0.00})", erEsi);
+            Add(res.EmployerBenefits, "ESI_ER", "ESI (Employer)", "EmployerBenefit", $"{p.EmployerEsiRate:0.00}% of Basic (below {p.EsiGrossLimit:0.00})", erEsi);
             Add(res.EmployerBenefits, "GRATUITY", "Gratuity", "EmployerBenefit", $"{p.GratuityRate:0.00}% of Basic", gratuity);
             Add(res.EmployerBenefits, "OTHER_ER", "Other Benefits", "EmployerBenefit", "Configured", R(p.OtherEmployerBenefitsMonthly));
             if (p.EmployerPtInCtc)

@@ -2,7 +2,29 @@
 
 @{
     ViewData["Title"] = "Salary Structures";
+    var summary = ViewBag.Summary as SalaryTemplateSummaryDto ?? new SalaryTemplateSummaryDto();
+    bool canAdd = ViewBag.CanAdd == true;
+    bool canEdit = ViewBag.CanEdit == true;
+    bool canDelete = ViewBag.CanDelete == true;
+    bool canDuplicate = ViewBag.CanDuplicate == true;
+    bool canAssign = ViewBag.CanAssign == true;
+    bool canApprove = ViewBag.CanApprove == true;
+    bool canDeactivate = ViewBag.CanDeactivate == true;
+
+    var rows = Model?.ToList() ?? new List<SalaryTemplateListDto>();
+    var types = new[] { "Management", "Executive", "Staff", "Worker", "Trainee", "Intern", "Stipend", "Department", "Custom" };
+    var departments = rows.Select(r => r.DepartmentName).Where(x => !string.IsNullOrEmpty(x)).Distinct().OrderBy(x => x).ToList();
+
+    Func<string?, string> statusClass = s => s switch
+    {
+        "Active" => "bg-success",
+        "Draft" => "bg-warning",
+        "Archived" => "bg-slate",
+        _ => "bg-grey"
+    };
 }
+
+<form id="actionForm" method="post" style="display:none">@Html.AntiForgeryToken()</form>
 
 <div class="panel panel-flat">
 
@@ -11,102 +33,200 @@
             <i class="icon-list-numbered position-left"></i> Salary Structures
         </h5>
         <div class="heading-elements">
-            <a asp-action="Create" class="btn bg-primary">
-                <i class="icon-plus22"></i> Add Structure
-            </a>
+            <a asp-action="Assignments" class="btn btn-default"><i class="icon-users4"></i> Assignment History</a>
+            @if (canAssign)
+            {
+                <a asp-action="Assign" class="btn bg-success"><i class="icon-user-plus"></i> Assign Employees</a>
+            }
+            @if (canAdd)
+            {
+                <a asp-action="Create" class="btn bg-primary"><i class="icon-plus22"></i> Add Structure</a>
+            }
         </div>
     </div>
 
     <div class="panel-body">
+
+        <!-- Counters -->
         <div class="row">
-            <div class="col-md-4">
-                <input type="text" id="searchInput" class="form-control" placeholder="Search structure name..." />
+            <div class="col-sm-6 col-md-3 col-lg-2" style="margin-bottom:10px;">
+                <div class="panel panel-body bg-indigo-400 has-bg-image" style="margin:0;">
+                    <h3 class="no-margin text-semibold" id="cntTotal">@summary.Total</h3>
+                    <div class="text-uppercase text-size-mini">Total Structures</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3 col-lg-2" style="margin-bottom:10px;">
+                <div class="panel panel-body bg-success-400 has-bg-image" style="margin:0;">
+                    <h3 class="no-margin text-semibold">@summary.Active</h3>
+                    <div class="text-uppercase text-size-mini">Active Structures</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3 col-lg-2" style="margin-bottom:10px;">
+                <div class="panel panel-body bg-warning-400 has-bg-image" style="margin:0;">
+                    <h3 class="no-margin text-semibold">@summary.Draft</h3>
+                    <div class="text-uppercase text-size-mini">Draft Structures</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3 col-lg-2" style="margin-bottom:10px;">
+                <div class="panel panel-body bg-grey-400 has-bg-image" style="margin:0;">
+                    <h3 class="no-margin text-semibold">@summary.Inactive</h3>
+                    <div class="text-uppercase text-size-mini">Inactive Structures</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3 col-lg-2" style="margin-bottom:10px;">
+                <div class="panel panel-body bg-blue-400 has-bg-image" style="margin:0;">
+                    <h3 class="no-margin text-semibold">@summary.AssignedEmployees</h3>
+                    <div class="text-uppercase text-size-mini">Assigned Employees</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="row">
+            <div class="col-md-2"><input type="text" id="fName" class="form-control" placeholder="Structure name" /></div>
+            <div class="col-md-2"><input type="text" id="fCode" class="form-control" placeholder="Structure code" /></div>
+            <div class="col-md-2">
+                <select id="fType" class="form-control">
+                    <option value="">All Salary Types</option>
+                    @foreach (var t in types) { <option value="@t">@t</option> }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select id="fDept" class="form-control">
+                    <option value="">All Departments</option>
+                    @foreach (var d in departments) { <option value="@d">@d</option> }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select id="fStatus" class="form-control">
+                    <option value="">All Statuses</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                    <option value="Archived">Archived</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <div class="input-group">
+                    <input type="date" id="fDate" class="form-control" title="Structures effective on this date" />
+                    <span class="input-group-btn"><button type="button" class="btn btn-default" id="fClear" title="Clear filters"><i class="icon-cross2"></i></button></span>
+                </div>
             </div>
         </div>
     </div>
 
     <div class="table-responsive">
-        <table class="table table-hover table-striped datatable-basic">
+        <table class="table table-hover table-striped" id="structureTable">
             <thead>
                 <tr>
-                    <th width="60">#</th>
+                    <th width="50">#</th>
+                    <th>Code</th>
                     <th>Structure Name</th>
+                    <th>Type</th>
+                    <th>Department</th>
                     <th class="text-right">Gross Salary</th>
                     <th class="text-center">Components</th>
                     <th class="text-center">Employees</th>
+                    <th class="text-center">Ver.</th>
+                    <th>Effective</th>
                     <th>Status</th>
-                    <th width="200">Action</th>
+                    <th width="190">Action</th>
                 </tr>
             </thead>
             <tbody id="dataTable">
                 @{ int sr = 1; }
-                @if (Model != null && Model.Any())
+                @foreach (var item in rows)
                 {
-                    foreach (var item in Model)
-                    {
-                        <tr>
-                            <td>@sr</td>
-                            <td>
-                                <strong>@item.Name</strong>
-                                @if (!string.IsNullOrEmpty(item.Description))
+                    var isActive = item.Status == "Active";
+                    var isArchived = item.Status == "Archived";
+                    <tr data-name="@item.Name.ToLower()"
+                        data-code="@((item.Code ?? "").ToLower())"
+                        data-type="@item.SalaryType"
+                        data-dept="@item.DepartmentName"
+                        data-status="@item.Status"
+                        data-from="@item.EffectiveFrom.ToString("yyyy-MM-dd")"
+                        data-to="@(item.EffectiveTo?.ToString("yyyy-MM-dd") ?? "")">
+                        <td>@sr</td>
+                        <td><strong>@(item.Code ?? "-")</strong></td>
+                        <td>
+                            <strong>@item.Name</strong>
+                            @if (!string.IsNullOrEmpty(item.Description))
+                            {
+                                <br /><small class="text-muted">@item.Description</small>
+                            }
+                        </td>
+                        <td>@item.SalaryType</td>
+                        <td>@(item.DepartmentName ?? "-")</td>
+                        <td class="text-right">₹ @item.GrossSalary.ToString("N2")</td>
+                        <td class="text-center"><span class="label bg-info">@item.ComponentCount</span></td>
+                        <td class="text-center">
+                            @if (item.EmployeeCount > 0)
+                            {
+                                <a asp-action="Assignments" asp-route-templateId="@item.Id" class="label bg-primary" title="View assigned employees">@item.EmployeeCount</a>
+                            }
+                            else
+                            {
+                                <span class="label bg-grey">0</span>
+                            }
+                        </td>
+                        <td class="text-center">v@(item.Version)</td>
+                        <td>
+                            @item.EffectiveFrom.ToString("dd MMM yyyy")
+                            @if (item.EffectiveTo.HasValue)
+                            {
+                                <br /><small class="text-muted">to @item.EffectiveTo.Value.ToString("dd MMM yyyy")</small>
+                            }
+                        </td>
+                        <td><span class="label @statusClass(item.Status)">@item.Status</span></td>
+                        <td>
+                            <div class="btn-group">
+                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-default btn-icon" title="View"><i class="icon-eye"></i></a>
+                                @if (canEdit && !isArchived)
                                 {
-                                    <br /><small class="text-muted">@item.Description</small>
-                                }
-                            </td>
-                            <td class="text-right">₹ @item.GrossSalary.ToString("N2")</td>
-                            <td class="text-center"><span class="label bg-info">@item.ComponentCount</span></td>
-                            <td class="text-center">
-                                @if (item.EmployeeCount > 0)
-                                {
-                                    <a asp-controller="SalaryStructure" asp-action="Index" class="label bg-primary" title="View assigned employees">@item.EmployeeCount</a>
-                                }
-                                else
-                                {
-                                    <span class="label bg-grey">0</span>
-                                }
-                            </td>
-                            <td>
-                                <span class="label @(item.IsActive ? "bg-success" : "bg-grey")">@(item.IsActive ? "Active" : "Inactive")</span>
-                            </td>
-                            <td>
-                                <div class="btn-group">
-                                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-default btn-icon" title="View"><i class="icon-eye"></i></a>
                                     <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-primary btn-icon" title="Edit"><i class="icon-pencil7"></i></a>
-                                    @if (item.IsActive)
+                                }
+                                @if (canAssign && isActive)
+                                {
+                                    <a asp-action="Assign" asp-route-templateId="@item.Id" class="btn bg-success btn-icon" title="Assign Employees"><i class="icon-user-plus"></i></a>
+                                }
+                                <button type="button" class="btn btn-default btn-icon dropdown-toggle" data-toggle="dropdown" title="More">
+                                    <i class="icon-menu9"></i>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-right">
+                                    @if (canDuplicate)
                                     {
-                                        <a asp-action="Assign" asp-route-templateId="@item.Id" class="btn bg-success btn-icon" title="Assign to Employees"><i class="icon-user-plus"></i></a>
+                                        <li><a href="javascript:void(0)" class="js-post" data-url="@Url.Action("Duplicate", new { id = item.Id })"><i class="icon-copy3"></i> Duplicate</a></li>
                                     }
-                                    <button type="button" class="btn btn-default btn-icon dropdown-toggle" data-toggle="dropdown" title="More">
-                                        <i class="icon-menu9"></i>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-right">
-                                        <li>
-                                            <form asp-action="ToggleActive" asp-route-id="@item.Id" method="post">
-                                                <button type="submit" class="btn-link" style="border:0;background:none;padding:0;width:100%;text-align:left;">
-                                                    <i class="@(item.IsActive ? "icon-blocked" : "icon-checkmark3")"></i>
-                                                    @(item.IsActive ? "Deactivate" : "Activate")
-                                                </button>
-                                            </form>
-                                        </li>
-                                        <li>
-                                            <a asp-action="Delete" asp-route-id="@item.Id"
-                                               onclick="return confirmDelete(event, this, @item.EmployeeCount);">
-                                                <i class="icon-trash text-danger"></i> Delete
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </td>
-                        </tr>
-                        sr++;
-                    }
+                                    @if (canApprove && !isActive)
+                                    {
+                                        <li><a href="javascript:void(0)" class="js-post" data-url="@Url.Action("Activate", new { id = item.Id })"><i class="icon-checkmark3 text-success"></i> Activate</a></li>
+                                    }
+                                    @if (canDeactivate && isActive)
+                                    {
+                                        <li><a href="javascript:void(0)" class="js-post" data-confirm="Deactivate this structure? Existing assignments and payroll are not changed." data-url="@Url.Action("Deactivate", new { id = item.Id })"><i class="icon-blocked"></i> Deactivate</a></li>
+                                    }
+                                    @if (canDeactivate && !isArchived)
+                                    {
+                                        <li><a href="javascript:void(0)" class="js-post" data-confirm="Archive this structure? It can no longer be edited or assigned. Existing assignments and payroll are not changed." data-url="@Url.Action("Archive", new { id = item.Id })"><i class="icon-box"></i> Archive</a></li>
+                                    }
+                                    <li><a asp-action="Assignments" asp-route-templateId="@item.Id"><i class="icon-users4"></i> Assignment History</a></li>
+                                    @if (canDelete)
+                                    {
+                                        <li class="divider"></li>
+                                        <li><a href="javascript:void(0)" class="js-delete" data-id="@item.Id" data-name="@item.Name"><i class="icon-trash text-danger"></i> Delete</a></li>
+                                    }
+                                </ul>
+                            </div>
+                        </td>
+                    </tr>
+                    sr++;
                 }
-                else
+                @if (!rows.Any())
                 {
                     <tr>
-                        <td colspan="7" class="text-center text-muted" style="padding:30px;">
+                        <td colspan="12" class="text-center text-muted" style="padding:30px;">
                             <i class="icon-list-numbered" style="font-size:32px;"></i><br />
-                            No salary structures found. Click "Add Structure" to create one.
+                            No salary structures found. @(canAdd ? "Click \"Add Structure\" to create one." : "")
                         </td>
                     </tr>
                 }
@@ -118,15 +238,15 @@
 @section Scripts {
     @if (TempData["Success"] != null)
     {
-        <script>$(function(){ swal({ title:"Success", text:"@TempData["Success"]", type:"success" }); });</script>
+        <script>$(function(){ swal({ title:"Success", text:@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Success"]!.ToString())), type:"success" }); });</script>
     }
     @if (TempData["Info"] != null)
     {
-        <script>$(function(){ swal({ title:"Applied with Warnings", text:"@TempData["Info"]", type:"warning" }); });</script>
+        <script>$(function(){ swal({ title:"Applied with Warnings", text:@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Info"]!.ToString())), type:"warning" }); });</script>
     }
     @if (TempData["Error"] != null)
     {
-        <script>$(function(){ swal({ title:"Error", text:"@TempData["Error"]", type:"error" }); });</script>
+        <script>$(function(){ swal({ title:"Error", text:@Html.Raw(System.Text.Json.JsonSerializer.Serialize(TempData["Error"]!.ToString())), type:"error" }); });</script>
     }
     @if (TempData["AssignResult"] != null)
     {
@@ -146,70 +266,103 @@
         </script>
     }
     <script>
-        $(function () {
-            $("#searchInput").on("keyup", function () {
-                var value = $(this).val().toLowerCase();
-                $("#dataTable tr").filter(function () {
-                    $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
-                });
-            });
-        });
+        var canDeactivate = @(canDeactivate ? "true" : "false");
+        var deleteCheckUrl = '@Url.Action("DeleteCheck")';
+        var deleteUrl = '@Url.Action("Delete")';
+        var archiveUrl = '@Url.Action("Archive")';
 
-        function confirmDelete(event, linkEl, employeeCount) {
-            if (event && event.preventDefault) event.preventDefault();
-
-            var count = parseInt(employeeCount, 10) || 0;
-
-            if (count > 0) {
-                swal({
-                    title: "Cannot Delete",
-                    text: "This salary structure is applied to " + count + " employee(s). Deactivate it instead, or contact an administrator.",
-                    type: "warning"
-                });
-                return false;
-            }
-
-            // Uses the same project-wide SweetAlert confirm as every other
-            // delete across the app - see wwwroot/js/site.js.
-            return confirmSweetDelete(event, linkEl, "Delete this salary structure?");
+        function postTo(url) {
+            $('#actionForm').attr('action', url).trigger('submit');
         }
+
+        // Pick a property regardless of the API's JSON casing.
+        function pick(o, name) {
+            if (!o) return undefined;
+            var lower = name.charAt(0).toLowerCase() + name.slice(1);
+            return o[name] !== undefined ? o[name] : o[lower];
+        }
+
+        $(function () {
+            // ----- Row actions (all POST + antiforgery)
+            $(document).on('click', '.js-post', function () {
+                var url = $(this).data('url');
+                var msg = $(this).data('confirm');
+                if (!msg) { postTo(url); return; }
+                swal({ title: "Are you sure?", text: msg, type: "warning", showCancelButton: true, confirmButtonText: "Yes, continue" },
+                    function (ok) { if (ok) postTo(url); });
+            });
+
+            // ----- Delete: ask the server what would happen first
+            $(document).on('click', '.js-delete', function () {
+                var id = $(this).data('id');
+                $.getJSON(deleteCheckUrl, { id: id })
+                    .done(function (chk) {
+                        var msg = pick(chk, 'Message');
+                        if (pick(chk, 'CanDelete')) {
+                            swal({ title: "Delete salary structure?", text: msg, type: "warning", showCancelButton: true,
+                                   confirmButtonColor: "#EF5350", confirmButtonText: "Yes, delete it" },
+                                function (ok) { if (ok) postTo(deleteUrl + '?id=' + encodeURIComponent(id)); });
+                        } else if (canDeactivate && pick(chk, 'Status') !== 'Archived') {
+                            swal({ title: "Cannot delete", text: msg, type: "warning", showCancelButton: true,
+                                   confirmButtonText: "Archive instead" },
+                                function (ok) { if (ok) postTo(archiveUrl + '?id=' + encodeURIComponent(id)); });
+                        } else {
+                            swal({ title: "Cannot delete", text: msg, type: "warning" });
+                        }
+                    })
+                    .fail(function (xhr) {
+                        var m = (xhr.responseJSON && (xhr.responseJSON.message || xhr.responseJSON.Message)) || "Could not check dependencies.";
+                        swal({ title: "Error", text: m, type: "error" });
+                    });
+            });
+
+            // ----- Filters (DataTables custom search)
+            if ($.fn.DataTable && $('#structureTable tbody tr[data-status]').length) {
+                $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+                    if (settings.nTable.id !== 'structureTable') return true;
+                    var tr = $(settings.aoData[dataIndex].nTr);
+                    if (!tr.attr('data-status')) return true; // empty-state row
+
+                    var name = ($('#fName').val() || '').toLowerCase();
+                    var code = ($('#fCode').val() || '').toLowerCase();
+                    var type = $('#fType').val();
+                    var dept = $('#fDept').val();
+                    var status = $('#fStatus').val();
+                    var date = $('#fDate').val();
+
+                    if (name && String(tr.attr('data-name') || '').indexOf(name) < 0) return false;
+                    if (code && String(tr.attr('data-code') || '').indexOf(code) < 0) return false;
+                    if (type && tr.attr('data-type') !== type) return false;
+                    if (dept && tr.attr('data-dept') !== dept) return false;
+                    if (status && tr.attr('data-status') !== status) return false;
+                    if (date) {
+                        var from = tr.attr('data-from') || '', to = tr.attr('data-to') || '';
+                        if (from > date) return false;
+                        if (to && to < date) return false;
+                    }
+                    return true;
+                });
+
+                var table = $('#structureTable').DataTable({
+                    autoWidth: false, paging: true, ordering: true, searching: true, dom: 'rt<"datatable-footer"lip>',
+                    pageLength: 10, lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]], retrieve: true,
+                    columnDefs: [{ orderable: false, targets: 11 }]
+                });
+
+                $('#fName, #fCode, #fType, #fDept, #fStatus, #fDate').on('keyup change', function () { table.draw(); });
+                $('#fClear').on('click', function () {
+                    $('#fName, #fCode, #fDate').val('');
+                    $('#fType, #fDept, #fStatus').val('');
+                    table.draw();
+                });
+            }
+        });
     </script>
     <style>
         .table > thead > tr > th { font-weight: 600; }
         .table > tbody > tr > td { vertical-align: middle; }
         .label { font-size: 11px; }
         .btn-icon { width: 34px; }
-        .dropdown-menu li > a, .dropdown-menu li > form button { padding: 6px 15px; display: block; font-size: 13px; }
-        .dropdown-menu li > form { margin: 0; }
+        .dropdown-menu li > a { padding: 6px 15px; display: block; font-size: 13px; }
     </style>
-
-    <script>
-        // Auto-added: client-side pagination for this Index page's listing
-        // table (DataTables). Safe to run even if this page already
-        // initializes '.datatable-basic' itself above - 'retrieve: true'
-        // makes DataTables return the existing instance instead of
-        // re-initializing (and throwing) when that's the case.
-        $(document).ready(function () {
-            if ($.fn.DataTable) {
-                var __indexDataTable = $('.datatable-basic').DataTable({
-                    autoWidth: false,
-                    paging: true,
-                    ordering: true,
-                    searching: false,
-                    pageLength: 10,
-                    lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
-                    language: { search: "_INPUT_", searchPlaceholder: "Search..." },
-                    retrieve: true
-                });
-
-            // Rewire the page's existing search box to drive DataTables'
-            // own filtering pipeline (instead of any legacy row .toggle()
-            // logic still bound above), so search results stay correct once
-            // rows are split across pages.
-            $('#searchInput').on('keyup', function () {
-                __indexDataTable.search($(this).val() || '').draw();
-            });
-            }
-        });
-    </script>
 }

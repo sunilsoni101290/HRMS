@@ -193,16 +193,19 @@ namespace Application.Services.Attendances
         /// <summary>Resolves this tenant's connection string from its persisted EsslIntegrationSetting row, decrypting the password if SQL auth. Returns null only when neither a saved row nor a legacy appsettings connection string exists at all.</summary>
         private async Task<string?> BuildConnectionStringAsync(string tenantId, CancellationToken ct)
         {
+            // Server-side configuration wins: set EsslDatabase:ConnectionString via
+            // environment variable / user-secrets / protected config, never in the UI.
+            // (The password lives only in that secret store - not in code, JS, views or logs.)
+            var serverConfigured = _configuration.GetValue<string>("EsslDatabase:ConnectionString");
+            if (!string.IsNullOrWhiteSpace(serverConfigured))
+                return serverConfigured;
+
             var setting = await _db.EsslIntegrationSettings
                 .AsNoTracking()
                 .FirstOrDefaultAsync(x => x.TenantId == tenantId, ct);
 
             if (setting == null)
-            {
-                // Legacy fallback - the pre-Settings-form deployment path.
-                var legacy = _configuration.GetValue<string>("EsslDatabase:ConnectionString");
-                return string.IsNullOrWhiteSpace(legacy) ? null : legacy;
-            }
+                return null;
 
             string? password = null;
 

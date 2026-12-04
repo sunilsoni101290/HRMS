@@ -214,9 +214,15 @@ namespace Infrastructure
         public DbSet<StipendPayslip> StipendPayslips { get; set; }
         public DbSet<CtcSalaryPolicyEvent> CtcSalaryPolicyEvents { get; set; }
         public DbSet<CtcProfessionalTaxRule> CtcProfessionalTaxRules { get; set; }
+        public DbSet<ProfessionalTaxStateRule> ProfessionalTaxStateRules { get; set; }
+        public DbSet<ProfessionalTaxSlab> ProfessionalTaxSlabs { get; set; }
+        public DbSet<ProfessionalTaxRegistration> ProfessionalTaxRegistrations { get; set; }
+        public DbSet<ProfessionalTaxCalculationAudit> ProfessionalTaxCalculationAudits { get; set; }
         public DbSet<CtcSalaryStructure> CtcSalaryStructures { get; set; }
         public DbSet<SalaryTemplate> SalaryTemplates { get; set; }
         public DbSet<SalaryTemplateDetail> SalaryTemplateDetails { get; set; }
+        public DbSet<SalaryTemplateVersion> SalaryTemplateVersions { get; set; }
+        public DbSet<SalaryTemplateAuditLog> SalaryTemplateAuditLogs { get; set; }
 
         // Payslip Request approval workflow (Employee -> Reporting Manager
         // -> Finance) - see Domain/Entities/PayslipRequest.cs.
@@ -580,6 +586,15 @@ namespace Infrastructure
                 .IsUnique()
                 .HasFilter("[BiometricAttendanceLogId] IS NOT NULL")
                 .HasDatabaseName("IX_AttendanceLogs_BiometricAttendanceLogId");
+
+            // Direct-source idempotency (AttenInfo -> AttendanceLogs): the same source
+            // punch (SourceSystem + SourceRecordId) can never produce two live logs.
+            // Filtered so manual/web punches (SourceRecordId NULL) are unconstrained.
+            modelBuilder.Entity<AttendanceLog>()
+                .HasIndex(x => new { x.TenantId, x.SourceSystem, x.SourceRecordId })
+                .IsUnique()
+                .HasFilter("[SourceRecordId] IS NOT NULL AND [IsDeleted] = 0")
+                .HasDatabaseName("UX_AttendanceLogs_Source");
 
             modelBuilder.Entity<AttendanceRegularization>()
                 .HasIndex(x => new { x.EmployeeId, x.Date });
@@ -954,6 +969,18 @@ namespace Infrastructure
             modelBuilder.Entity<CtcProfessionalTaxRule>()
                 .HasIndex(x => new { x.TenantId, x.StateId, x.EffectiveFrom });
 
+            // State-wise Professional Tax master (slab based, effective dated)
+            modelBuilder.Entity<ProfessionalTaxSlab>().Property(x => x.MinimumSalary).HasPrecision(18, 2);
+            modelBuilder.Entity<ProfessionalTaxSlab>().Property(x => x.MaximumSalary).HasPrecision(18, 2);
+            modelBuilder.Entity<ProfessionalTaxSlab>().Property(x => x.TaxAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<ProfessionalTaxSlab>().Property(x => x.SpecialMonthAmount).HasPrecision(18, 2);
+            modelBuilder.Entity<ProfessionalTaxSlab>()
+                .HasOne(x => x.Rule).WithMany(r => r.Slabs).HasForeignKey(x => x.RuleId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<ProfessionalTaxCalculationAudit>().Property(x => x.ApplicableSalary).HasPrecision(18, 2);
+            modelBuilder.Entity<ProfessionalTaxCalculationAudit>().Property(x => x.CalculatedMonthlyPt).HasPrecision(18, 2);
+            modelBuilder.Entity<ProfessionalTaxCalculationAudit>().Property(x => x.CalculatedAnnualPt).HasPrecision(18, 2);
+            modelBuilder.Entity<CtcSalaryPolicy>().Property(x => x.FixedPtMonthly).HasPrecision(18, 2);
+
             // Traceability link only (see SalaryStructure.SourceTemplateId's
             // remarks) - SetNull so deleting a template never cascades into
             // deleting/blocking existing employee assignments or the
@@ -969,6 +996,29 @@ namespace Infrastructure
             // =====================================================
             modelBuilder.Entity<SalaryTemplate>()
                 .HasIndex(x => x.Name);
+
+            // Multiple structures: Code is the only unique business key
+            // (enforced per tenant in SalaryTemplateService and, where the
+            // TenantId column allows an index key, by
+            // UX_SalaryTemplates_Tenant_Code in 07-SalaryStructure-
+            // MultiStructure.sql). Status/IsActive is deliberately NOT
+            // unique - any number of structures may be Active together.
+            modelBuilder.Entity<SalaryTemplate>()
+                .HasIndex(x => x.Code).HasDatabaseName("IX_SalaryTemplates_Code");
+            modelBuilder.Entity<SalaryTemplate>()
+                .HasIndex(x => new { x.Status, x.SalaryType }).HasDatabaseName("IX_SalaryTemplates_Status_SalaryType");
+            modelBuilder.Entity<SalaryTemplate>()
+                .HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<SalaryTemplate>()
+                .HasOne(x => x.CtcSalaryPolicy).WithMany().HasForeignKey(x => x.CtcSalaryPolicyId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<SalaryStructure>()
+                .HasIndex(x => x.SourceTemplateId).HasDatabaseName("IX_SalaryStructures_SourceTemplateId");
+            modelBuilder.Entity<SalaryTemplateVersion>()
+                .HasIndex(x => new { x.SalaryTemplateId, x.Version }).HasDatabaseName("IX_SalaryTemplateVersions_Template_Version");
+            modelBuilder.Entity<SalaryTemplateAuditLog>()
+                .HasIndex(x => x.SalaryTemplateId).HasDatabaseName("IX_SalaryTemplateAuditLogs_Template");
 
             modelBuilder.Entity<SalaryTemplate>()
                 .HasMany(x => x.Details)

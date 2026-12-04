@@ -57,7 +57,7 @@ namespace API.Controllers
 
         [HttpPost("sync-now")]
         [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.Sync)]
-        public async Task<IActionResult> SyncNow()
+        public async Task<IActionResult> SyncNow([FromBody] EsslSyncRequestDto? request = null)
         {
             var tenantId = _tenantService.GetTenantId();
             var triggeredBy = User?.Identity?.Name ?? "Unknown";
@@ -81,7 +81,9 @@ namespace API.Controllers
             {
                 JobId = jobId,
                 TenantId = tenantId,
-                Request = new EsslSyncRequestDto(), // automatic incremental mode
+                // null dates = automatic incremental mode; both dates = manual window
+                // (never moves the automatic watermark).
+                Request = request ?? new EsslSyncRequestDto(),
                 TriggeredBy = triggeredBy
             });
 
@@ -89,6 +91,39 @@ namespace API.Controllers
                 jobId, tenantId, triggeredBy);
 
             return Ok(new ApiResponse<object> { Success = true, Message = "Synchronization started." });
+        }
+
+        public class SyncControlRequest
+        {
+            public bool Enabled { get; set; }
+            public int IntervalMinutes { get; set; } = 5;
+        }
+
+        /// <summary>Automatic Sync switch + interval. No connection details are accepted here.</summary>
+        [HttpPost("settings")]
+        [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.Configure)]
+        public async Task<IActionResult> SaveSettings([FromBody] SyncControlRequest request)
+        {
+            var (ok, message) = await _syncService.SaveSyncControlAsync(
+                request?.Enabled ?? false, request?.IntervalMinutes ?? 5,
+                _tenantService.GetTenantId(), User?.Identity?.Name ?? "Unknown");
+            return Ok(new ApiResponse<object> { Success = ok, Message = message });
+        }
+
+        [HttpPost("reset-stuck")]
+        [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.Sync)]
+        public async Task<IActionResult> ResetStuck()
+        {
+            var (ok, message) = await _syncService.ResetStuckSyncAsync(_tenantService.GetTenantId());
+            return Ok(new ApiResponse<object> { Success = ok, Message = message });
+        }
+
+        [HttpGet("unmapped")]
+        [PermissionAuthorize(AppFeatureConstants.ESSL_SYNC, Actions.View)]
+        public async Task<IActionResult> GetUnmapped()
+        {
+            var rows = await _syncService.GetUnmappedEmployeesAsync(_tenantService.GetTenantId());
+            return Ok(new ApiResponse<List<EsslUnmappedEmployeeDto>> { Success = true, Data = rows });
         }
 
         [HttpGet("logs")]

@@ -117,6 +117,14 @@ namespace API.Controllers
             catch (InvalidOperationException ex) { return BadRequest(new { Message = ex.Message }); }
         }
 
+        [HttpPost("policies/{id}/delete")]
+        [PermissionAuthorize(AppFeatureConstants.CTC_POLICY, Actions.Delete)]
+        public async Task<IActionResult> DeletePolicy(string id, [FromBody] CtcPolicyActionRequest? body)
+        {
+            try { await _service.DeletePolicyAsync(id, UserId, body?.Remarks); return Ok(new { Message = "Policy deleted." }); }
+            catch (InvalidOperationException ex) { return BadRequest(new { Message = ex.Message }); }
+        }
+
         [HttpPost("policies/{id}/duplicate")]
         [PermissionAuthorize(AppFeatureConstants.CTC_POLICY, Actions.Create)]
         public async Task<IActionResult> Duplicate(string id)

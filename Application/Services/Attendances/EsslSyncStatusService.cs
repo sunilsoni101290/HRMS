@@ -51,6 +51,9 @@ namespace Application.Services.Attendances
                     Fetched = (int?)x.RecordsFetched ?? 0,
                     Failed = (int?)x.RecordsFailed ?? 0,
                     Unmapped = (int?)x.UnmappedCount ?? 0,
+                    Inserted = (int?)x.RecordsInserted ?? 0,
+                    Duplicates = (int?)x.DuplicateCount ?? 0,
+                    AttProcessed = (int?)x.AttendanceProcessedCount ?? 0,
                     Status = x.Status
                 })
                 .FirstOrDefaultAsync();
@@ -66,9 +69,10 @@ namespace Application.Services.Attendances
                 dto.Fetched = last.Fetched;
                 dto.Failed = last.Failed;
                 dto.Unmapped = last.Unmapped;
-                // Reconciliation used by the engine's own logging:
-                // source = already-imported + imported + unmapped + failed.
-                dto.Processed = Math.Max(0, last.Fetched - last.Unmapped - last.Failed);
+                dto.Inserted = last.Inserted;
+                dto.Duplicates = last.Duplicates;
+                dto.AttendancesProcessed = last.AttProcessed;
+                dto.Processed = last.AttProcessed;
 
                 var seconds = last.EndTime.HasValue ? Math.Max(0, (last.EndTime.Value - last.StartTime).TotalSeconds) : 0;
                 dto.DurationSeconds = seconds;

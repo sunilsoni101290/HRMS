@@ -82,8 +82,15 @@ namespace Domain.Entities
         /// <summary>When true the Professional Tax is treated as an employer cost inside CTC (gross is reduced by it).</summary>
         public bool EmployerPtInCtc { get; set; }
 
+        /// <summary>Fixed | StateWise (default) | NotApplicable - see PtMethods.</summary>
+        [MaxLength(20)]
+        public string PtMethod { get; set; } = "StateWise";
+
+        /// <summary>Used only when PtMethod = Fixed.</summary>
+        public decimal FixedPtMonthly { get; set; }
+
         // ---- Gratuity / other ----
-        public decimal GratuityRate { get; set; } = 4.81m;
+        public decimal GratuityRate { get; set; } = 0m;
         public decimal OtherEmployerBenefitsMonthly { get; set; }
         public bool AllowNegativeOtherAllowance { get; set; }
         public decimal RoundingTolerance { get; set; } = 1m;

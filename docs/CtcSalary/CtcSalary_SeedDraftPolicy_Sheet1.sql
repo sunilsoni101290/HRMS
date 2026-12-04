@@ -26,7 +26,7 @@ VALUES
   1600, 1250, 4500,
   1, 15000, 12, 12, 1800, 1800,
   1, 0.75, 3.25, 21000, 0,
-  4.81, 0, 0, 1);
+  0, 0, 0, 1);
 
 SELECT Id, Name, Version, PolicyStatus FROM dbo.CtcSalaryPolicies WHERE TenantId = @TenantId;
 

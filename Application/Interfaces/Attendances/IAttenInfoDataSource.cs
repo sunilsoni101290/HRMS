@@ -36,5 +36,16 @@ namespace Application.Interfaces.Attendances
             DateTime? toDateExclusive,
             int batchSize,
             CancellationToken ct = default);
+
+        /// <summary>Distinct employee codes present in dbo.AttenInfo with punch counts and first/last punch time (read-only; feeds the Unmapped Employees screen).</summary>
+        Task<List<AttenInfoCodeSummary>> GetEmployeeCodeSummaryAsync(string tenantId, CancellationToken ct = default);
+    }
+
+    public class AttenInfoCodeSummary
+    {
+        public string Code { get; set; } = "";
+        public int PunchCount { get; set; }
+        public DateTime FirstSeen { get; set; }
+        public DateTime LastSeen { get; set; }
     }
 }

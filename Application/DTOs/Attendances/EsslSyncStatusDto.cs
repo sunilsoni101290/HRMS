@@ -34,6 +34,9 @@ namespace Application.DTOs.Attendances
         public string? LastSyncStatus { get; set; }
         public bool LastSyncSucceeded { get; set; }
         public int Fetched { get; set; }
+        public int Inserted { get; set; }
+        public int Duplicates { get; set; }
+        public int AttendancesProcessed { get; set; }
         public int Processed { get; set; }
         public int Unmapped { get; set; }
         public int Failed { get; set; }
@@ -46,5 +49,8 @@ namespace Application.DTOs.Attendances
         // ---- Schedule ----
         public DateTime? NextSyncTime { get; set; }
         public int SyncIntervalMinutes { get; set; }
+
+        // Always "AttenInfo" - the only punch source.
+        public string SourceTable { get; set; } = "AttenInfo";
     }
 }

@@ -70,8 +70,10 @@ namespace APP.Models.DTOs
         public decimal EsiGrossLimit { get; set; } = 21000m;
         public bool PreferEsiAtBoundary { get; set; }
         public bool EmployerPtInCtc { get; set; }
+        public string PtMethod { get; set; } = "StateWise";
+        public decimal FixedPtMonthly { get; set; }
 
-        public decimal GratuityRate { get; set; } = 4.81m;
+        public decimal GratuityRate { get; set; } = 0m;
         public decimal OtherEmployerBenefitsMonthly { get; set; }
         public bool AllowNegativeOtherAllowance { get; set; }
         public decimal RoundingTolerance { get; set; } = 1m;

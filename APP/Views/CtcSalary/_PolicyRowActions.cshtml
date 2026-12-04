@@ -22,5 +22,9 @@
             <li class="divider"></li>
             <li class="ei-mi ei-mi-danger"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('DeactivatePolicy','@p.Id',{ title:'Deactivate this policy?', text:'Existing salary structures keep their saved values.', remarks:true, optional:true, confirm:'Deactivate' })"><span class="ei-mi-text">Deactivate</span></a></li>
         }
+        @if (canDeact)
+        {
+            <li class="ei-mi ei-mi-danger"><a href="javascript:void(0)" class="ei-mi-item" onclick="CtcPolicy.act('DeletePolicy','@p.Id',{ title:'Delete this policy?', text:'Remarks are required. A policy used by saved salary structures cannot be deleted.', remarks:true, confirm:'Delete' })"><i class="icon-trash"></i><span class="ei-mi-text">Delete</span></a></li>
+        }
     </ul>
 </div>

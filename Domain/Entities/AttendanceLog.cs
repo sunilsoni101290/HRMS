@@ -45,6 +45,19 @@ namespace Domain.Entities
         public string? BiometricAttendanceLogId { get; set; }
         public virtual BiometricAttendanceLog? BiometricAttendanceLog { get; set; }
 
+        // Direct source identity (AttenInfo -> AttendanceLogs, no staging table).
+        // SourceSystem + SourceRecordId (e.g. "AttenInfo" + the source srno) is the
+        // stable idempotency key: a filtered unique index on
+        // (TenantId, SourceSystem, SourceRecordId) makes it impossible to import the
+        // same source punch twice (repeated sync, Sync Now clicked twice, overlapping
+        // automatic/manual runs, restart after a partial batch). Null for manual/web
+        // punches and logs that did not come from a direct source import.
+        [System.ComponentModel.DataAnnotations.MaxLength(30)]
+        public string? SourceSystem { get; set; }
+
+        [System.ComponentModel.DataAnnotations.MaxLength(100)]
+        public string? SourceRecordId { get; set; }
+
         public override string GetSequencePrefix() => "ATL";
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Linq;
@@ -28,6 +28,12 @@ namespace Domain.Helper
         // eSSL Sync page (Attendance -> eSSL Sync -> View / Sync / Configure)
         public const string Sync = "Sync";
         public const string Configure = "Configure";
+
+        // Salary Structure (multiple structures): Duplicate / Assign / Deactivate.
+        // Activate and Delete reuse Approve and Delete.
+        public const string Duplicate = "Duplicate";
+        public const string Assign = "Assign";
+        public const string Deactivate = "Deactivate";
 
         // Central action catalog (reused by Permission Management's Action
         // dropdown and its server-side validation - no separate Action table).

@@ -44,6 +44,7 @@
                 <button type="button" class="cp-btn primary" onclick="CtcPolicy.act('ApprovePolicy','@p.Id',{ title:'Approve and activate?', text:'Optional remarks:', remarks:true, optional:true, confirm:'Approve', ret:'details' })"><i class="bi bi-check2-circle"></i> Approve</button>
                 <button type="button" class="cp-btn danger" onclick="CtcPolicy.act('RejectPolicy','@p.Id',{ title:'Reject this policy?', text:'Remarks are required:', remarks:true, confirm:'Reject', ret:'details' })"><i class="bi bi-x-circle"></i> Reject</button>
             }
+            @if (canDeact) { <button type="button" class="cp-btn danger" onclick="CtcPolicy.act('DeletePolicy','@p.Id',{ title:'Delete this policy?', text:'Remarks are required. A policy used by saved salary structures cannot be deleted.', remarks:true, confirm:'Delete' })"><i class="bi bi-trash"></i> Delete</button> }
             @if (canDeact && p.IsApproved) { <button type="button" class="cp-btn danger" onclick="CtcPolicy.act('DeactivatePolicy','@p.Id',{ title:'Deactivate this policy?', text:'Existing salary structures keep their saved values.', remarks:true, optional:true, confirm:'Deactivate', ret:'details' })"><i class="bi bi-power"></i> Deactivate</button> }
         </div>
     </div>

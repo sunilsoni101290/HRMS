@@ -108,6 +108,9 @@ namespace APP.Models.DTOs
         public int RecordsInserted { get; set; }
         public int RecordsSkipped { get; set; }
         public int RecordsFailed { get; set; }
+        public int DuplicateCount { get; set; }
+        public int UnmappedCount { get; set; }
+        public int AttendanceProcessedCount { get; set; }
         public string Status { get; set; } = "";
         public string? ErrorMessage { get; set; }
         public string? TriggeredBy { get; set; }

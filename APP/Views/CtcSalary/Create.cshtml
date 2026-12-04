@@ -85,6 +85,8 @@
             </div>
         </div>
 
+        <div class="ctc-card" id="ptCard" style="display:none"><h6>Professional Tax</h6><div class="body" id="ptDetail"></div></div>
+
         <div class="ctc-card"><h6>Summary</h6><div class="body">
             <div class="ctc-sum" id="ctcSum"></div>
             <p id="ctcRecon" style="margin:10px 0 0"></p>
@@ -149,10 +151,22 @@
         $('#ctcRecon').html(r.Reconciled
             ? '<span class="ctc-ok">Reconciled: gross + employer benefits = ' + fmt(r.CalculatedAnnualCtc) + ' (difference ' + fmt(r.Difference) + ')</span>'
             : '<span class="ctc-bad">Not reconciled (difference ' + fmt(r.Difference) + ')</span>');
+        var pt = r.ProfessionalTax;
+        if (pt) {
+            var h = '<table class="ctc-table"><tbody>' +
+                '<tr><td>Calculation method</td><td class="num">' + esc(pt.Method === 'StateWise' ? 'State Wise Automatic' : (pt.Method === 'Fixed' ? 'Fixed Amount' : 'Not Applicable')) + '</td></tr>' +
+                (pt.StateName ? '<tr><td>State</td><td class="num">' + esc(pt.StateName) + '</td></tr>' : '') +
+                '<tr><td>Applicable salary (' + esc(pt.SalaryBasis) + ')</td><td class="num">' + fmt(pt.ApplicableSalary) + '</td></tr>' +
+                (pt.ApplicableSlab ? '<tr><td>Applicable slab</td><td class="num">' + esc(pt.ApplicableSlab) + '</td></tr>' : '') +
+                '<tr><td>Monthly / periodic PT' + (pt.Frequency ? ' (' + esc(pt.Frequency) + ')' : '') + '</td><td class="num">' + fmt(pt.MonthlyAmount) + '</td></tr>' +
+                '<tr><td>Annual PT</td><td class="num">' + fmt(pt.AnnualAmount) + '</td></tr></tbody></table>' +
+                (pt.Explanation ? '<p class="text-muted" style="margin:8px 0 0;font-size:12px">' + esc(pt.Explanation) + '</p>' : '');
+            $('#ptDetail').html(h); $('#ptCard').show();
+        } else { $('#ptCard').hide(); }
         $('#ctcWarn').html((r.Warnings || []).map(function (w) { return '<li>' + esc(w) + '</li>'; }).join(''));
     }
 
-    function clearTables() { $('#tbEarnings,#tbDeductions,#tbBenefits,#tfEarnings,#tfDeductions,#tfBenefits,#ctcSum,#ctcWarn').empty(); $('#ctcRecon').empty(); last = null; }
+    function clearTables() { $('#tbEarnings,#tbDeductions,#tbBenefits,#tfEarnings,#tfDeductions,#tfBenefits,#ctcSum,#ctcWarn,#ptDetail').empty(); $('#ptCard').hide(); $('#ctcRecon').empty(); last = null; }
 
     function calc() {
         var p = payload();

@@ -264,6 +264,11 @@ namespace APP.Controllers
         public Task<IActionResult> DeactivatePolicy(string id, string? remarks, string? returnTo)
             => Workflow(id, "deactivate", "Policy deactivated. Existing salary structures keep their values.", remarks, returnTo ?? "");
 
+        /// <summary>Delete is always followed by the list (the details page no longer exists afterwards).</summary>
+        [HttpPost, ValidateAntiForgeryToken, PermissionAuthorize(Feature, Actions.Delete)]
+        public Task<IActionResult> DeletePolicy(string id, string? remarks)
+            => Workflow(id, "delete", "Policy deleted.", remarks, "");
+
         [HttpPost, ValidateAntiForgeryToken, PermissionAuthorize(Feature, Actions.Create)]
         public async Task<IActionResult> DuplicatePolicy(string id)
         {

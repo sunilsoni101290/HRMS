@@ -370,6 +370,9 @@ namespace Domain.Entities
         /// </summary>
         public int UnmappedCount { get; set; }
 
+        /// <summary>Attendances rows created/updated by this run (EsslDbPull only). Added with the direct AttenInfo flow.</summary>
+        public int AttendanceProcessedCount { get; set; }
+
         [MaxLength(20)]
         public string Status { get; set; } = "Success";
 
