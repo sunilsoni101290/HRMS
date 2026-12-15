@@ -203,9 +203,10 @@ namespace Application.Services.Leaves
 
             return true;
             }
-            catch (Exception)
+            catch (Infrastructure.SoftDelete.SoftDeleteBlockedException)
             {
-                return false;
+                // Surfaced to the user by the API (400) instead of a silent "false".
+                throw new InvalidOperationException("This leave type is in use (leave balances, applications or policies still reference it). Deactivate it instead of deleting.");
             }
         }
 

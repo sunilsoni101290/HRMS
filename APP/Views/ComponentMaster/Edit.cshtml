@@ -1,0 +1,123 @@
+@model Application.DTOs.Payroll.ComponentMasterDto
+@{
+    bool isNew = string.IsNullOrEmpty(Model.Id);
+    bool ro = !((bool)(ViewBag.CanEdit ?? false) || (isNew && (bool)(ViewBag.CanAdd ?? false)));
+    ViewData["Title"] = isNew ? "Add Salary Component" : "Salary Component";
+    var names = ((IEnumerable<string>?)ViewBag.FormulaNames ?? new List<string>()).ToList();
+    string D(decimal? v) => v?.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    string Chk(bool b) => b ? "checked" : "";
+    string Dis() => ro ? "disabled" : "";
+}
+<form id="cmForm" method="post" onsubmit="return false;">@Html.AntiForgeryToken()
+<input type="hidden" id="Id" value="@Model.Id" />
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-diagram-3"></i> @ViewData["Title"]</h5>
+        <div class="heading-elements">
+            <a class="btn btn-default" href="@Url.Action("Index")">Back</a>
+            @if (!ro) { <button type="button" class="btn btn-primary" id="btnSave"><i class="bi bi-save"></i> Save</button> }
+        </div>
+    </div>
+    <div class="panel-body">
+        <div id="cmErr" class="alert alert-danger" style="display:none"></div>
+        <div class="row">
+            <div class="col-md-4"><div class="form-group"><label>Component name *</label><input id="Name" class="form-control" autocomplete="off" value="@Model.Name" @Dis() /></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Code *</label><input id="Code" class="form-control" autocomplete="off" style="text-transform:uppercase" value="@Model.Code" @Dis() /></div></div>
+            <div class="col-md-3"><div class="form-group"><label>Type</label>
+                <select id="ComponentCategory" class="form-control" @Dis()>
+                    <option value="1" selected="@(Model.ComponentCategory == 1)">Earning</option>
+                    <option value="2" selected="@(Model.ComponentCategory == 2)">Employee Deduction</option>
+                    <option value="3" selected="@(Model.ComponentCategory == 3)">Employer Contribution</option>
+                    <option value="4" selected="@(Model.ComponentCategory == 4)">CTC Provision</option></select></div></div>
+            <div class="col-md-3"><div class="form-group"><label>Calculation method</label>
+                <select id="CalculationMethod" class="form-control" @Dis()>
+                    <option value="1" selected="@(Model.CalculationMethod == 1)">Fixed amount</option>
+                    <option value="2" selected="@(Model.CalculationMethod == 2)">Percentage</option>
+                    <option value="3" selected="@(Model.CalculationMethod == 3)">% of Basic</option>
+                    <option value="4" selected="@(Model.CalculationMethod == 4)">% of CTC</option>
+                    <option value="5" selected="@(Model.CalculationMethod == 5)">% of Gross</option>
+                    <option value="6" selected="@(Model.CalculationMethod == 6)">Balance (remaining CTC)</option>
+                    <option value="7" selected="@(Model.CalculationMethod == 7)">Formula</option></select></div></div>
+        </div>
+        <div class="row">
+            <div class="col-md-2" id="wrapValue"><div class="form-group"><label id="lblValue">Default value</label><input id="DefaultValue" type="number" step="any" class="form-control" value="@D(Model.DefaultValue)" @Dis() /></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Minimum amount</label><input id="MinAmount" type="number" step="any" class="form-control" value="@D(Model.MinAmount)" @Dis() /></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Maximum amount</label><input id="MaxAmount" type="number" step="any" class="form-control" value="@D(Model.MaxAmount)" @Dis() /></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Rounding</label>
+                <select id="RoundingMode" class="form-control" @Dis()>
+                    <option value="0" selected="@(Model.RoundingMode == 0)">None (2 decimals)</option><option value="1" selected="@(Model.RoundingMode == 1)">Nearest rupee</option>
+                    <option value="2" selected="@(Model.RoundingMode == 2)">Round up</option><option value="3" selected="@(Model.RoundingMode == 3)">Round down</option></select></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Sequence</label><input id="SortOrder" type="number" class="form-control" value="@Model.SortOrder" @Dis() /></div></div>
+        </div>
+        <div class="row" id="wrapFormula" style="display:none">
+            <div class="col-md-8"><div class="form-group"><label>Formula (safe: numbers, + - * / ( ), MIN, MAX, ROUND, ABS)</label>
+                <input id="Formula" class="form-control" autocomplete="off" maxlength="300" value="@Model.Formula" placeholder="e.g. MIN(BASIC * 0.4, GROSS - BASIC)" @Dis() />
+                <div class="text-muted" style="font-size:11.5px;margin-top:3px">Names you can use: @foreach (var n in names) { <code>@n</code> <text> </text> }</div></div></div>
+            <div class="col-md-4"><label>Test (BASIC / GROSS / CTC)</label><div class="input-group">
+                <input id="tBasic" type="number" class="form-control" placeholder="BASIC" value="35000" /><input id="tGross" type="number" class="form-control" placeholder="GROSS" value="64424" /><input id="tCtc" type="number" class="form-control" placeholder="CTC" value="70000" />
+                <span class="input-group-btn"><button type="button" class="btn btn-default" id="btnTest">Test</button></span></div><div id="tOut" style="margin-top:4px"></div></div>
+        </div>
+        <div class="row">
+            <div class="col-md-2"><div class="form-group"><label>Effective from</label><input id="EffectiveFrom" type="date" class="form-control" value="@(Model.EffectiveFrom?.ToString("yyyy-MM-dd"))" @Dis() /></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Effective to</label><input id="EffectiveTo" type="date" class="form-control" value="@(Model.EffectiveTo?.ToString("yyyy-MM-dd"))" @Dis() /></div></div>
+        </div>
+        <h6 class="text-semibold" style="margin-top:14px;border-bottom:1px solid #ddd;padding-bottom:4px">Inclusion and wage flags</h6>
+        <div class="row">
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl" id="IncludeInGross" @Chk(Model.IncludeInGross) @Dis() /> Include in Gross</label></div>
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl" id="IncludeInCtc" @Chk(Model.IncludeInCtc) @Dis() /> Include in CTC</label></div>
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl" id="IsProratable" @Chk(Model.IsProratable) @Dis() /> Proratable (LOP)</label></div>
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl" id="ShowOnPayslip" @Chk(Model.ShowOnPayslip) @Dis() /> Show on payslip</label></div>
+        </div>
+        <div class="row" style="margin-top:6px">
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl wage" id="IsPfWage" @Chk(Model.IsPfWage) @Dis() /> PF wage</label></div>
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl wage" id="IsEsiWage" @Chk(Model.IsEsiWage) @Dis() /> ESI wage</label></div>
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl wage" id="IsGratuityWage" @Chk(Model.IsGratuityWage) @Dis() /> Gratuity wage</label></div>
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl wage" id="IsBonusWage" @Chk(Model.IsBonusWage) @Dis() /> Bonus wage</label></div>
+        </div>
+        <div class="row" style="margin-top:6px">
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl" id="IsTaxable" @Chk(Model.IsTaxable) @Dis() /> Taxable</label></div>
+            <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="fl" id="IsActive" @Chk(Model.IsActive) @Dis() /> Active</label></div>
+        </div>
+    </div>
+</div>
+</form>
+@section Scripts {
+<script>
+(function () {
+    var NUMS = ['DefaultValue', 'MinAmount', 'MaxAmount'];
+    function val(id) { return $('#' + id).val(); }
+    function sync() {
+        var m = parseInt(val('CalculationMethod'), 10), c = parseInt(val('ComponentCategory'), 10);
+        $('#wrapFormula').toggle(m === 7);
+        $('#wrapValue').toggle(m !== 6 && m !== 7);
+        $('#lblValue').text(m === 1 ? 'Amount per month' : 'Percent (0-100)');
+        $('.wage').prop('disabled', c !== 1 || @(ro ? "true" : "false"));
+        if (c !== 1) $('.wage').prop('checked', false);
+        if (c >= 3) { $('#IncludeInGross').prop('checked', false); }
+        if (c === 2) { $('#IncludeInCtc').prop('checked', false); }
+        $('option[value=6]', '#CalculationMethod').prop('disabled', c !== 1);
+    }
+    $('#CalculationMethod, #ComponentCategory').on('change', sync); sync();
+    function body() {
+        var o = { Id: val('Id') || null, Name: val('Name'), Code: (val('Code') || '').toUpperCase(),
+            ComponentCategory: parseInt(val('ComponentCategory'), 10), CalculationMethod: parseInt(val('CalculationMethod'), 10),
+            Formula: val('Formula') || null, RoundingMode: parseInt(val('RoundingMode'), 10), SortOrder: parseInt(val('SortOrder') || 0, 10),
+            EffectiveFrom: val('EffectiveFrom') || null, EffectiveTo: val('EffectiveTo') || null };
+        NUMS.forEach(function (n) { var v = val(n); o[n] = v === '' ? null : parseFloat(v); });
+        $('.fl').each(function () { o[this.id] = $(this).is(':checked'); });
+        return o;
+    }
+    function post(url, data) { return $.ajax({ url: url, type: 'POST', contentType: 'application/json', data: JSON.stringify(data), headers: { 'RequestVerificationToken': $('#cmForm input[name=__RequestVerificationToken]').val() } }); }
+    function msg(x) { return (x.responseJSON && (x.responseJSON.Message || x.responseJSON.message)) || x.statusText || 'Failed'; }
+    $('#btnSave').on('click', function () {
+        $('#cmErr').hide();
+        post('@Url.Action("Save")', body()).done(function () { window.location = '@Url.Action("Index")'; }).fail(function (x) { $('#cmErr').text(msg(x)).show(); });
+    });
+    $('#btnTest').on('click', function () {
+        post('@Url.Action("TestFormula")', { Formula: val('Formula'), Values: { BASIC: parseFloat(val('tBasic')) || 0, GROSS: parseFloat(val('tGross')) || 0, CTC: parseFloat(val('tCtc')) || 0, WAGES: parseFloat(val('tBasic')) || 0 } })
+            .done(function (r) { $('#tOut').html('<span class="text-success">= ' + Number(r.Result ?? r.result).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>'); })
+            .fail(function (x) { $('#tOut').html('<span class="text-danger">' + $('<i>').text(msg(x)).html() + '</span>'); });
+    });
+})();
+</script>
+}

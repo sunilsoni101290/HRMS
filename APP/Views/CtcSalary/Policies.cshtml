@@ -21,6 +21,8 @@
         {
             new IndexAction { Text = "CTC Salary Structure", Url = Url.Action("Create")!, Icon = "icon-calculator2" },
             new IndexAction { Text = "Professional Tax Rules", Url = Url.Action("PtRules")!, Icon = "icon-coins" },
+            new IndexAction { Text = "Statutory Configuration", Url = Url.Action("Index", "CtcStatutory")!, Icon = "icon-office" },
+            new IndexAction { Text = "Component Master", Url = Url.Action("Index", "ComponentMaster")!, Icon = "icon-list2" },
             new IndexAction { Text = "Export Excel", Url = Url.Action("ExportPolicies")!, Icon = "icon-file-excel", Visible = canExport },
             new IndexAction { Text = "Export PDF", Url = "javascript:window.print()", Icon = "icon-file-pdf" },
             new IndexAction { Text = "Add New Policy", Url = Url.Action("CreatePolicy")!, Style = "primary", Icon = "icon-plus22", Visible = canAdd }

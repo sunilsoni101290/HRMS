@@ -30,6 +30,7 @@ namespace Application.DTOs.Taxation
 
         public decimal TaxBeforeCess { get; set; }
         public decimal Rebate87A { get; set; }
+        public decimal Surcharge { get; set; }
         public decimal HealthEducationCess { get; set; }
         public decimal AnnualTaxLiability { get; set; }
 
@@ -39,5 +40,12 @@ namespace Application.DTOs.Taxation
         public DateTime ComputedOn { get; set; }
         public string? ComputedBy { get; set; }
         public string? ComputedByName { get; set; }
+    }
+
+    public class TaxComputeAllResultDto
+    {
+        public int Computed { get; set; }
+        public int Failed { get; set; }
+        public string? FirstError { get; set; }
     }
 }

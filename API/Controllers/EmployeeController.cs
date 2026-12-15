@@ -1,6 +1,8 @@
 ﻿using Application.Common.Responses;
 using Application.DTOs.Attendances;
+using Application.DTOs.Dropdown;
 using Application.DTOs.Employee;
+using Application.Interfaces;
 using Application.Interfaces.EmployeeInterface;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -16,10 +18,13 @@ namespace API.Controllers
         private readonly IEmployeeService _service;
         private readonly IEmployeeImportExportService _importExportService;
 
-        public EmployeeController(IEmployeeService service, IEmployeeImportExportService importExportService)
+        private readonly IBranchEmployeeService _branchService;
+
+        public EmployeeController(IEmployeeService service, IEmployeeImportExportService importExportService, IBranchEmployeeService branchService)
         {
             _service = service;
             _importExportService = importExportService;
+            _branchService = branchService;
         }
 
         // ==============================
@@ -162,11 +167,31 @@ namespace API.Controllers
         // GET ALL EMPLOYEES
         // ==============================
         [HttpGet("employee-list")]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAll([FromQuery] BranchEmployeeFilterDto filter)
         {
             var result = await _service.GetAllAsync();
 
-            return Ok(result);
+            // Branch authorization is enforced here, server side: the caller only ever receives employees of the
+            // branches (and department) they are allowed to see, whatever the client asks for.
+            var scope = await _branchService.GetScopeAsync(User);
+            var requested = filter.BranchIdList();
+            if (!scope.AllBranches && requested.Any(b => !scope.BranchIds.Contains(b)))
+                return Forbid();
+
+            IEnumerable<EmployeeListDto> rows = result.Where(e => _branchService.IsInScope(scope, e.BranchId, e.DepartmentId));
+            if (requested.Count > 0) rows = rows.Where(e => e.BranchId != null && requested.Contains(e.BranchId));
+            if (!string.IsNullOrEmpty(filter.DepartmentId)) rows = rows.Where(e => e.DepartmentId == filter.DepartmentId);
+            if (!string.IsNullOrEmpty(filter.EmployeeId)) rows = rows.Where(e => e.Id == filter.EmployeeId);
+
+            var today = DateTime.UtcNow.Date;
+            switch ((filter.EmploymentStatus ?? "").Trim().ToLowerInvariant())
+            {
+                case "active": rows = rows.Where(e => !e.RelievingDate.HasValue || e.RelievingDate.Value.Date > today); break;
+                case "notice": rows = rows.Where(e => e.RelievingDate.HasValue && e.RelievingDate.Value.Date > today); break;
+                case "relieved": rows = rows.Where(e => e.RelievingDate.HasValue && e.RelievingDate.Value.Date <= today); break;
+            }
+
+            return Ok(rows.ToList());
         }
 
         // ==============================

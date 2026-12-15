@@ -1,0 +1,119 @@
+@model Application.DTOs.Payroll.SalaryConfigResetPreviewDto
+@{
+    ViewData["Title"] = "Reset Salary Configurations";
+    bool canReset = (bool)(ViewBag.CanReset ?? false);
+}
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-arrow-counterclockwise"></i> Reset Salary Configurations</h5>
+    </div>
+    <div class="panel-body">
+        @if (ViewBag.Error != null) { <div class="alert alert-danger">@ViewBag.Error</div> }
+        <div class="alert alert-info">
+            Salary configuration ko fresh start ke liye clear karta hai. <b>Employees, attendance, bank details, processed payroll, payslips aur PF/ESIC history ko kabhi touch nahi kiya jata.</b>
+            Records soft-delete hote hain (audit log me save). Jo salary component purane payslip/payroll me use hua hai wo delete nahi, sirf <b>deactivate</b> hota hai.
+        </div>
+
+        <div class="row" id="resetCards">
+            <div class="col-md-4">
+                <div class="panel panel-body border-left-lg border-left-primary">
+                    <h6>Salary Structures</h6>
+                    <ul class="list-unstyled text-muted">
+                        <li>Employee assignments: <b id="cAssign">@Model.SalaryAssignments</b> (<span id="cEmp">@Model.EmployeesAssigned</span> employees)</li>
+                        <li>Salary templates: <b id="cTpl">@Model.SalaryTemplates</b></li>
+                        <li>Salary components: <b id="cComp">@Model.SalaryComponents</b> (<span id="cUsed">@Model.ComponentsUsedByPayroll</span> payroll me used - deactivate honge)</li>
+                    </ul>
+                    @if (canReset) { <button class="btn btn-danger btn-block btnReset" data-scope="structures">Delete All Salary Structures</button> }
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="panel panel-body border-left-lg border-left-warning">
+                    <h6>CTC Configurations</h6>
+                    <ul class="list-unstyled text-muted">
+                        <li>CTC policies: <b id="cPol">@Model.CtcPolicies</b></li>
+                        <li>CTC structure links: <b id="cLink">@Model.CtcStructureLinks</b></li>
+                    </ul>
+                    @if (canReset) { <button class="btn btn-danger btn-block btnReset" data-scope="ctc">Delete All CTC Configurations</button> }
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="panel panel-body border-left-lg border-left-info">
+                    <h6>Statutory Configurations</h6>
+                    <ul class="list-unstyled text-muted">
+                        <li>Statutory configs (PF/ESI/LWF/Gratuity): <b id="cStat">@Model.StatutoryConfigs</b></li>
+                        <li>Professional Tax rules: <b id="cPt">@(Model.ProfessionalTaxStateRules + Model.CtcProfessionalTaxRules)</b></li>
+                        <li class="text-muted">Tax Slabs / Tax Settings (TDS) ko touch nahi kiya jata.</li>
+                    </ul>
+                    @if (canReset) { <button class="btn btn-danger btn-block btnReset" data-scope="statutory">Delete All Statutory Configurations</button> }
+                </div>
+            </div>
+        </div>
+        <div class="text-center" style="margin-top:10px">
+            @if (canReset) { <button class="btn btn-danger btn-lg btnReset" data-scope="all"><i class="bi bi-exclamation-triangle-fill"></i> Reset All Salary Configurations</button> }
+            <div class="text-muted" style="margin-top:8px">Processed payrolls (safe, untouched): <b id="cPay">@Model.ProcessedPayrolls</b></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="resetModal" tabindex="-1" role="dialog" data-backdrop="static">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h5 class="modal-title"><i class="bi bi-exclamation-triangle-fill"></i> Reset Salary Configurations?</h5>
+            </div>
+            <div class="modal-body">
+                <p>This action will permanently remove the selected salary configuration records. You can create new configurations after resetting. This operation cannot be undone.</p>
+                <p class="text-semibold" id="rsScopeLbl"></p>
+                <table class="table table-condensed table-bordered" id="rsSummary"><tbody></tbody></table>
+                <div class="form-group">
+                    <label>Type <b>RESET SALARY</b> to confirm</label>
+                    <input type="text" class="form-control" id="rsConfirm" autocomplete="off" />
+                </div>
+                <div class="alert alert-danger" id="rsErr" style="display:none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal" id="rsCancel">Cancel</button>
+                <button type="button" class="btn btn-danger" id="rsGo" disabled><span id="rsSpin" class="spinner-border spinner-border-sm" style="display:none"></span> Reset</button>
+            </div>
+        </div>
+    </div>
+</div>
+<form id="rsToken">@Html.AntiForgeryToken()</form>
+
+@section Scripts {
+<script>
+(function () {
+    var scope = '', phrase = 'RESET SALARY';
+    var labels = { structures: 'Delete All Salary Structures', ctc: 'Delete All CTC Configurations', statutory: 'Delete All Statutory Configurations', all: 'Reset All Salary Configurations' };
+    function tok() { return $('#rsToken input[name="__RequestVerificationToken"]').val(); }
+    function row(k, v) { return '<tr><td>' + k + '</td><td class="text-right"><b>' + v + '</b></td></tr>'; }
+    function summary(raw, s) {
+        // API may send PascalCase or camelCase - normalise to camelCase numbers.
+        var p = {};
+        Object.keys(raw || {}).forEach(function (k) { p[k.charAt(0).toLowerCase() + k.slice(1)] = Number(raw[k]) || 0; });
+        var h = '';
+        if (s === 'structures' || s === 'all') h += row('Salary Structures (assignments)', p.salaryAssignments) + row('Salary Templates', p.salaryTemplates) + row('Salary Components (delete)', p.salaryComponents - p.componentsUsedByPayroll) + row('Salary Components (deactivate - used in payroll)', p.componentsUsedByPayroll);
+        if (s === 'ctc' || s === 'all') h += row('CTC Policies', p.ctcPolicies) + row('CTC structure links', p.ctcStructureLinks);
+        if (s === 'statutory' || s === 'all') h += row('Statutory Configurations', p.statutoryConfigs) + row('Professional Tax rules', p.professionalTaxStateRules + p.ctcProfessionalTaxRules);
+        return h;
+    }
+    $(document).on('click', '.btnReset', function () {
+        scope = $(this).data('scope');
+        $('#rsScopeLbl').text(labels[scope]); $('#rsConfirm').val(''); $('#rsGo').prop('disabled', true); $('#rsErr').hide();
+        $('#rsSummary tbody').html('<tr><td>Loading...</td></tr>');
+        $('#resetModal').modal('show');
+        $.get('@Url.Action("Preview")').done(function (p) { $('#rsSummary tbody').html(summary(p, scope)); })
+         .fail(function (x) { $('#rsSummary tbody').html(''); $('#rsErr').text((x.responseJSON && x.responseJSON.message) || 'Counts load nahi hue.').show(); });
+    });
+    $('#rsConfirm').on('input', function () { $('#rsGo').prop('disabled', $(this).val().trim() !== phrase); });
+    $('#rsGo').on('click', function () {
+        var $b = $(this); $b.prop('disabled', true); $('#rsCancel').prop('disabled', true); $('#rsSpin').show(); $('#rsErr').hide();
+        $.ajax({ url: '@Url.Action("Reset")', type: 'POST', contentType: 'application/json', headers: { RequestVerificationToken: tok() },
+            data: JSON.stringify({ scope: scope, confirmation: $('#rsConfirm').val().trim() }) })
+        .done(function () { alert('Reset complete. Employees, payroll aur payslips safe hain.'); location.reload(); })
+        .fail(function (x) { $('#rsErr').text((x.responseJSON && (x.responseJSON.message || x.responseJSON.Message)) || 'Reset fail hua. Kuch change nahi hua.').show(); $('#rsSpin').hide(); $('#rsCancel').prop('disabled', false); $b.prop('disabled', false); });
+    });
+})();
+</script>
+}

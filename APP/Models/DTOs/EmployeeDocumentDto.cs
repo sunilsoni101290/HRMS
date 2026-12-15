@@ -80,6 +80,28 @@ namespace APP.Models.DTOs
 
         #endregion
 
+        [Display(Name = "Verification Status")]
+        public string? VerificationStatus { get; set; }
+
+        #region Status / options
+
+        [Display(Name = "Document Status")]
+        public string? DocumentStatus { get; set; } = "Active";
+
+        [Display(Name = "Set Expiry Reminder")]
+        public bool ExpiryReminderEnabled { get; set; }
+
+        [Display(Name = "Apply to Compliance")]
+        public bool ApplyToCompliance { get; set; }
+
+        public DateTime? LastReminderSentOn { get; set; }
+
+        public string? DisplayStatus { get; set; }
+
+        public string? DocumentNumberMasked { get; set; }
+
+        #endregion
+
         #region Remarks
 
         [StringLength(500)]
@@ -103,64 +125,15 @@ namespace APP.Models.DTOs
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            // Expiry Date Validation
-            if (IssueDate.HasValue &&
-                ExpiryDate.HasValue &&
-                ExpiryDate <= IssueDate)
+            // Expiry may equal the issue date but never precede it.
+            if (IssueDate.HasValue && ExpiryDate.HasValue && ExpiryDate.Value.Date < IssueDate.Value.Date)
             {
                 yield return new ValidationResult(
-                    "Expiry Date must be greater than Issue Date.",
+                    "Expiry Date cannot be earlier than Issue Date.",
                     new[] { nameof(ExpiryDate) });
             }
 
-            // Verification Validation
-            if (IsVerified)
-            {
-                if (string.IsNullOrWhiteSpace(VerifiedBy))
-                {
-                    yield return new ValidationResult(
-                        "Verified By is required.",
-                        new[] { nameof(VerifiedBy) });
-                }
-
-                if (!VerifiedOn.HasValue)
-                {
-                    yield return new ValidationResult(
-                        "Verified On is required.",
-                        new[] { nameof(VerifiedOn) });
-                }
-            }
-
-            // File Size Validation (10 MB)
-            if (UploadFile != null && UploadFile.Length > 10 * 1024 * 1024)
-            {
-                yield return new ValidationResult(
-                    "Maximum allowed file size is 10 MB.",
-                    new[] { nameof(UploadFile) });
-            }
-
-            // Allowed File Types
-            if (UploadFile != null)
-            {
-                var allowedExtensions = new[]
-                {
-                ".pdf",
-                ".jpg",
-                ".jpeg",
-                ".png",
-                ".doc",
-                ".docx"
-            };
-
-                var extension = Path.GetExtension(UploadFile.FileName).ToLowerInvariant();
-
-                if (!allowedExtensions.Contains(extension))
-                {
-                    yield return new ValidationResult(
-                        "Only PDF, JPG, JPEG, PNG, DOC and DOCX files are allowed.",
-                        new[] { nameof(UploadFile) });
-                }
-            }
+            // File type / size / content are validated by IEmployeeDocumentFileStore (configurable limits, content check).
         }
     }
 }

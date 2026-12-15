@@ -1,0 +1,58 @@
+@model List<Application.DTOs.Payroll.CtcStatutoryConfigDto>
+@{
+    ViewData["Title"] = "Statutory Configuration";
+    bool canAdd = (bool)(ViewBag.CanAdd ?? false), canEdit = (bool)(ViewBag.CanEdit ?? false),
+         canApprove = (bool)(ViewBag.CanApprove ?? false), canDeact = (bool)(ViewBag.CanDeactivate ?? false);
+    string Lbl(string s) => s switch { "Active" => "success", "Draft" => "default", "Scheduled" => "info", "Inactive" => "danger", _ => "warning" };
+}
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-bank"></i> Statutory Configuration</h5>
+        <div class="heading-elements">
+            <a class="btn btn-default" href="@Url.Action("Policies", "CtcSalary")">CTC Salary Policies</a>
+            @if (canAdd) { <a class="btn btn-primary" href="@Url.Action("Create")"><i class="icon-plus22"></i> Add Configuration</a> }
+        </div>
+    </div>
+    <div class="panel-body">
+        <p class="text-muted">Effective-dated PF, ESI, LWF, PT, gratuity, bonus and minimum-wage rules used by the CTC engine. Approved rows are read-only; duplicate one to create a new revision. Approving a row closes the previous one the day before.</p>
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    </div>
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover" id="tblCfg">
+            <thead><tr><th>Name</th><th>State</th><th>Effective From</th><th>Effective To</th><th>PF Ceiling</th><th>ESI Ceiling</th><th>Status</th><th>Approved By</th><th class="text-center">Actions</th></tr></thead>
+            <tbody>
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td>@c.Name</td><td>@(string.IsNullOrEmpty(c.StateName) ? "All (default)" : c.StateName)</td>
+                    <td>@c.EffectiveFrom.ToString("dd-MMM-yyyy")</td><td>@(c.EffectiveTo?.ToString("dd-MMM-yyyy") ?? "-")</td>
+                    <td>@c.PfWageCeiling.ToString("#,##0")</td><td>@c.EsiWageCeiling.ToString("#,##0")</td>
+                    <td><span class="label label-@Lbl(c.StatusText)">@c.StatusText</span></td>
+                    <td>@(c.ApprovedOn?.ToLocalTime().ToString("dd-MMM-yyyy") ?? "-")</td>
+                    <td class="text-center" style="white-space:nowrap">
+                        <a class="btn btn-xs btn-default" href="@Url.Action("Edit", new { id = c.Id })">@(c.ConfigStatus == 1 && canEdit ? "Edit" : "View")</a>
+                        @if (canAdd)
+                        {
+                            <form method="post" asp-action="Duplicate" style="display:inline"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-xs btn-default">Duplicate</button></form>
+                        }
+                        @if (c.ConfigStatus == 1 && canApprove)
+                        {
+                            <form method="post" asp-action="Approve" style="display:inline" onsubmit="return confirm('Approve this configuration? It becomes effective from @c.EffectiveFrom.ToString("dd-MMM-yyyy") and closes the previous one.');"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-xs btn-success">Approve</button></form>
+                        }
+                        @if (c.ConfigStatus == 2 && canDeact)
+                        {
+                            <form method="post" asp-action="Deactivate" style="display:inline" onsubmit="return confirm('Deactivate? Existing salary structures keep their saved values.');"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-xs btn-danger">Deactivate</button></form>
+                        }
+                        @if (c.ConfigStatus != 2 && canDeact)
+                        {
+                            <form method="post" asp-action="Delete" style="display:inline" onsubmit="return confirm('Delete configuration &quot;@Html.Raw(System.Net.WebUtility.HtmlEncode(c.Name ?? "").Replace("'", "\\'"))&quot;?\n\nSaved salary structures keep their values. This cannot be undone from here.');"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-xs btn-danger"><i class="bi bi-trash"></i> Delete</button></form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (Model.Count == 0) { <tr><td colspan="9" class="text-center text-muted">No statutory configuration yet. Run the seed script or add one.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

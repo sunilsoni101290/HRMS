@@ -11,6 +11,8 @@ namespace APP.Controllers
     // see API/Controllers/TaxComputationController.cs
     // (api/taxcomputation). Named exactly "TaxComputation" to match
     // AppFeatureConstants.TAX_COMPUTATION_CONTROLLER.
+    public class ComputeAllResultVm { public int Computed { get; set; } public int Failed { get; set; } public string? FirstError { get; set; } }
+
     [JwtAuthorize]
     public class TaxComputationController : Controller
     {
@@ -84,8 +86,78 @@ namespace APP.Controllers
             {
                 TempData["GlobalError"] = GetErrorMessage(ex.ResponseContent);
             }
+            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            {
+                // ApiService raises a plain Exception carrying the API's message for 400s (e.g. "no Salary Structure ...").
+                TempData["GlobalError"] = ex.Message;
+            }
 
             return RedirectToAction(nameof(Index), new { financialYearId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ComputeAll(string financialYearId, string? departmentId)
+        {
+            try
+            {
+                var r = await _apiService.PostAsync<ComputeAllResultVm>(
+                    $"taxcomputation/compute-all?financialYearId={Uri.EscapeDataString(financialYearId ?? string.Empty)}" +
+                    $"&departmentId={Uri.EscapeDataString(departmentId ?? string.Empty)}" +
+                    $"&tenantId={Uri.EscapeDataString(_tenantId ?? string.Empty)}" +
+                    $"&actingUserId={Uri.EscapeDataString(_userId ?? string.Empty)}", new { });
+
+                if (r == null) TempData["GlobalError"] = "Unable to compute Tax.";
+                else if (r.Computed == 0 && r.Failed > 0) TempData["GlobalError"] = $"Tax could not be computed for {r.Failed} employee(s): {r.FirstError}";
+                else TempData["Success"] = $"Tax computed for {r.Computed} employee(s)" + (r.Failed > 0 ? $"; {r.Failed} failed ({r.FirstError})." : ".");
+            }
+            catch (ApiException ex)
+            {
+                TempData["GlobalError"] = GetErrorMessage(ex.ResponseContent);
+            }
+            catch (Exception ex) when (ex is not UnauthorizedAccessException)
+            {
+                // ApiService raises a plain Exception carrying the API's message for 400s (e.g. "no Salary Structure ...").
+                TempData["GlobalError"] = ex.Message;
+            }
+
+            return RedirectToAction(nameof(Index), new { financialYearId, departmentId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Delete(string employeeId, string financialYearId, string? departmentId)
+        {
+            try
+            {
+                await _apiService.DeleteAsync(
+                    $"taxcomputation?employeeId={Uri.EscapeDataString(employeeId ?? string.Empty)}" +
+                    $"&financialYearId={Uri.EscapeDataString(financialYearId ?? string.Empty)}" +
+                    $"&tenantId={Uri.EscapeDataString(_tenantId ?? string.Empty)}" +
+                    $"&actingUserId={Uri.EscapeDataString(_userId ?? string.Empty)}");
+                TempData["Success"] = "Tax computation deleted.";
+            }
+            catch (ApiException ex) { TempData["GlobalError"] = GetErrorMessage(ex.ResponseContent); }
+            catch (Exception ex) when (ex is not UnauthorizedAccessException) { TempData["GlobalError"] = ex.Message; }
+            return RedirectToAction(nameof(Index), new { financialYearId, departmentId });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteAll(string financialYearId, string? departmentId)
+        {
+            try
+            {
+                await _apiService.DeleteAsync(
+                    $"taxcomputation/all?financialYearId={Uri.EscapeDataString(financialYearId ?? string.Empty)}" +
+                    $"&departmentId={Uri.EscapeDataString(departmentId ?? string.Empty)}" +
+                    $"&tenantId={Uri.EscapeDataString(_tenantId ?? string.Empty)}" +
+                    $"&actingUserId={Uri.EscapeDataString(_userId ?? string.Empty)}");
+                TempData["Success"] = "Tax computations deleted for the selected year" + (string.IsNullOrWhiteSpace(departmentId) ? "." : " and department.");
+            }
+            catch (ApiException ex) { TempData["GlobalError"] = GetErrorMessage(ex.ResponseContent); }
+            catch (Exception ex) when (ex is not UnauthorizedAccessException) { TempData["GlobalError"] = ex.Message; }
+            return RedirectToAction(nameof(Index), new { financialYearId, departmentId });
         }
 
         private async Task BindFinancialYearDropdown(string? selectedId)

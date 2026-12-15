@@ -1,0 +1,69 @@
+@using Application.DTOs.EmployeeProfile
+@model PayrollSummaryDto
+@{
+    string empId = ViewBag.EmployeeId;
+    bool canAssign = ViewBag.CanAssign == true;
+    var inr = new System.Globalization.CultureInfo("en-IN");
+    string M(decimal v) => v.ToString("N0", inr);
+    string D(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "Open";
+}
+<div class="row">
+    <div class="col-md-8">
+        <div class="ep-card">
+            <div class="ep-card-head"><span><i class="bi bi-cash-stack"></i> Assigned Salary Structure</span>
+                @if (canAssign) { <a asp-controller="SalaryTemplate" asp-action="Assign" class="btn btn-primary btn-xs"><i class="bi bi-plus-circle"></i> Assign Payroll</a> }</div>
+            @if (!Model.HasStructure)
+            {
+                <div class="ep-card-body text-muted">No salary structure is active for this employee today.</div>
+            }
+            else
+            {
+                <div class="ep-card-body">
+                    <div class="row ep-kpis">
+                        <div class="col-sm-4"><small>Effective from</small><b>@D(Model.EffectiveFrom)</b></div>
+                        <div class="col-sm-4"><small>Monthly earnings</small><b>₹ @M(Model.MonthlyEarnings)</b></div>
+                        <div class="col-sm-4"><small>Annual gross (×12)</small><b>₹ @M(Model.AnnualGross)</b></div>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.TemplateName)) { <p class="text-muted" style="margin-top:10px;">Template: <b>@Model.TemplateName</b>@(Model.TemplateVersion.HasValue ? " (v" + Model.TemplateVersion + ")" : "")</p> }
+                </div>
+                <table class="table ep-table">
+                    <thead><tr><th>Component</th><th>Type</th><th class="text-right">Monthly Amount (₹)</th></tr></thead>
+                    <tbody>
+                    @foreach (var c in Model.Components)
+                    {
+                        <tr><td>@c.Name</td><td>@(c.IsEarning ? "Earning" : "Deduction")</td><td class="text-right">@M(c.Amount)</td></tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="ep-card">
+            <div class="ep-card-head"><span><i class="bi bi-receipt"></i> Recent Payroll</span></div>
+            <table class="table ep-table">
+                <tbody>
+                @foreach (var p in Model.RecentPayrolls)
+                {
+                    <tr><td>@(new DateTime(p.Year, Math.Clamp(p.Month, 1, 12), 1).ToString("MMM yyyy"))<br /><small class="text-muted">@p.Status</small></td>
+                        <td class="text-right">Net ₹ @M(p.Net)<br /><small class="text-muted">Gross ₹ @M(p.Gross)</small></td></tr>
+                }
+                @if (Model.RecentPayrolls.Count == 0) { <tr><td class="text-muted">No payroll generated yet.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+        <div class="ep-card">
+            <div class="ep-card-head"><span><i class="bi bi-clock-history"></i> Structure History</span></div>
+            <table class="table ep-table">
+                <tbody>
+                @foreach (var h in Model.History)
+                {
+                    <tr><td>@D(h.EffectiveFrom) → @D(h.EffectiveTo)<br /><small class="text-muted">@(h.Template ?? "Direct assignment")</small></td></tr>
+                }
+                @if (Model.History.Count == 0) { <tr><td class="text-muted">No history.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<p class="text-muted small">Annual gross is the monthly earnings × 12. Cost-to-company with employer contributions is calculated in the CTC module.</p>

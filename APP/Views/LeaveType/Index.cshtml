@@ -200,11 +200,13 @@
                             </li>
 
                             <li>
-                                <a asp-action="Delete"
-                                   asp-route-id="@item.Id"
- onclick="return confirmSweetDelete(event, this, 'Delete this leave type?');">
-                                    <i class="icon-trash"></i>
-                                </a>
+                                <form asp-action="Delete" asp-route-id="@item.Id" method="post" style="display:inline;"
+                                      onsubmit="return confirmSweetDeleteForm(event, this, 'Delete this leave type?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-link" title="Delete">
+                                        <i class="icon-trash"></i>
+                                    </button>
+                                </form>
                             </li>
 
                         </ul>

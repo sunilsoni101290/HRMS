@@ -19,13 +19,21 @@ namespace Application.DTOs.Dashboard
         public DateTime? CheckIn { get; set; }
         public DateTime? CheckOut { get; set; }
         public decimal WorkingHours { get; set; }
+        public decimal BreakHours { get; set; }
         public string AttendanceStatus { get; set; } = "—";
 
         // KPIs
         public int PresentDaysThisMonth { get; set; }
         public int WorkingDaysThisMonth { get; set; }
         public int AttendancePercent { get; set; }
+        public int AbsentDaysThisMonth { get; set; }
         public decimal TotalLeaveBalance { get; set; }
+        public decimal TotalLeaveUsed { get; set; }
+
+        // True when a payroll exists but the employee has no Completed (approved) PayslipRequest for it:
+        // the salary summary is then withheld (RecentPayslip stays null) until the request is approved.
+        public bool PayrollLocked { get; set; }
+        public string? PayrollRequestStatus { get; set; }
         public int PendingTaskCount { get; set; }
         public int PendingLeaveCount { get; set; }
         public int UnreadNotificationCount { get; set; }
@@ -54,6 +62,7 @@ namespace Application.DTOs.Dashboard
         public string? LeaveTypeName { get; set; }
         public string? Code { get; set; }
         public decimal Balance { get; set; }
+        public decimal Used { get; set; }
     }
 
     public class HolidayItemDto
@@ -85,6 +94,17 @@ namespace Application.DTOs.Dashboard
         public decimal NetSalary { get; set; }
         public DateTime PayDate { get; set; }
         public string? Status { get; set; }
+
+        // Month breakdown (read from PayrollDetail by SalaryComponent code).
+        // A deduction is null when the payroll has no such component, so the
+        // dashboard can hide it instead of showing a misleading 0.
+        public string? PayrollId { get; set; }
+        public decimal GrossSalary { get; set; }
+        public decimal TotalDeductions { get; set; }
+        public decimal? PfAmount { get; set; }
+        public decimal? EsiAmount { get; set; }
+        public decimal? ProfessionalTax { get; set; }
+        public decimal? Tds { get; set; }
     }
 
     // Employee Dashboard widget: status of the employee's own most recent

@@ -1,54 +1,91 @@
+@using Application.DTOs.EmployeeDocuments
 @model EmployeeDocumentDto
-
 @{
     ViewData["Title"] = "Document Details";
-    bool isAdmin = ViewBag.IsAdmin ?? true;
+    bool canView = ViewBag.CanView == true, canEdit = ViewBag.CanEdit == true, canApprove = ViewBag.CanApprove == true;
+    bool sensitive = ViewBag.IsSensitive == true;
+    var audit = ViewBag.Audit as List<DocumentAuditDto>;
+    string title = string.IsNullOrEmpty(Model.DocumentName) ? (Model.DocumentTypeText ?? Model.DocumentType.ToString()) : Model.DocumentName;
+    string shown = sensitive || canEdit ? (Model.DocumentNumberMasked ?? Model.DocumentNumber ?? "-") : (Model.DocumentNumber ?? "-");
+    string st = Model.DisplayStatus ?? "Active";
+    string badge = st == "Active" ? "bg-success" : st == "Expiring Soon" ? "bg-warning" : st == "Pending Verification" ? "bg-purple" : st == "Expired" || st == "Rejected" ? "bg-danger" : "bg-grey";
 }
+<form id="tokenForm">@Html.AntiForgeryToken()</form>
 
 <div class="panel panel-flat">
     <div class="panel-heading">
-        <h5 class="panel-title">
-            <i class="icon-file-text2 position-left"></i> @(item_title())
-            @if (Model.IsVerified) { <span class="label bg-success" style="margin-left:8px;">Verified</span> }
-        </h5>
+        <h5 class="panel-title"><i class="icon-file-text2 position-left"></i> @title <span class="label @badge" style="margin-left:8px;">@st</span></h5>
         <div class="heading-elements">
-            @if (!string.IsNullOrEmpty(Model.FilePath))
+            @if (!string.IsNullOrEmpty(Model.FileName))
             {
-                <a href="@Model.FilePath" target="_blank" class="btn btn-info btn-xs"><i class="icon-eye"></i> View</a>
+                <a asp-action="Preview" asp-route-id="@Model.Id" target="_blank" class="btn btn-info btn-xs"><i class="icon-eye"></i> View</a>
                 <a asp-action="Download" asp-route-id="@Model.Id" class="btn btn-default btn-xs"><i class="icon-download"></i> Download</a>
             }
-            @if (isAdmin)
-            {
-                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary btn-xs"><i class="icon-pencil7"></i> Edit</a>
-                <a asp-action="Index" class="btn btn-default btn-xs"><i class="icon-arrow-left13"></i> Back</a>
-            }
-            else
-            {
-                <a asp-action="MyDocuments" class="btn btn-default btn-xs"><i class="icon-arrow-left13"></i> Back</a>
-            }
+            @if (canEdit) { <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary btn-xs"><i class="icon-pencil7"></i> Edit</a> }
+            <a asp-action="@(canView ? "Index" : "MyDocuments")" class="btn btn-default btn-xs"><i class="icon-arrow-left13"></i> Back</a>
         </div>
     </div>
     <div class="panel-body">
         <table class="table table-striped">
             <tr><th style="width:220px;">Employee</th><td>@(string.IsNullOrEmpty(Model.EmployeeCode) ? "" : Model.EmployeeCode + " - ")@Model.EmployeeName</td></tr>
             <tr><th>Document Type</th><td>@(Model.DocumentTypeText ?? Model.DocumentType.ToString())</td></tr>
-            <tr><th>Document Number</th><td>@(Model.DocumentNumber ?? "-")</td></tr>
+            <tr><th>Document Number</th><td><span id="docNum">@shown</span>
+                @if (sensitive && canEdit) { <a href="#" id="revealNum" class="text-muted" title="Show full number (audited)"><i class="icon-eye"></i></a> }</td></tr>
             <tr><th>Document Name</th><td>@(Model.DocumentName ?? "-")</td></tr>
             <tr><th>File</th><td>@(Model.FileName ?? "-") @(Model.FileSize.HasValue ? $"({Model.FileSize.Value / 1024} KB)" : "")</td></tr>
             <tr><th>Issue Date</th><td>@(Model.IssueDate?.ToString("dd MMM yyyy") ?? "-")</td></tr>
             <tr><th>Expiry Date</th><td>@(Model.ExpiryDate?.ToString("dd MMM yyyy") ?? "-")</td></tr>
             <tr><th>Issued By</th><td>@(Model.IssuedBy ?? "-")</td></tr>
-            <tr><th>Verified</th><td>@(Model.IsVerified ? $"Yes — {Model.VerifiedBy} on {Model.VerifiedOn:dd MMM yyyy}" : "No")</td></tr>
+            <tr><th>Document Status</th><td>@(Model.DocumentStatus ?? "Active")</td></tr>
+            <tr><th>Verification</th><td>@(Model.VerificationStatus ?? (Model.IsVerified ? "Verified" : "Pending"))@(Model.IsVerified ? $" — {Model.VerifiedBy} on {Model.VerifiedOn:dd MMM yyyy}" : "")</td></tr>
+            <tr><th>Expiry Reminder</th><td>@(Model.ExpiryReminderEnabled ? "On" : "Off")@(Model.LastReminderSentOn.HasValue ? $" (last sent {Model.LastReminderSentOn:dd MMM yyyy})" : "")</td></tr>
+            <tr><th>Applies to Compliance</th><td>@(Model.ApplyToCompliance ? "Yes" : "No")</td></tr>
             <tr><th>Remarks</th><td>@(Model.Remarks ?? "-")</td></tr>
         </table>
+
+        @if (canApprove)
+        {
+            <form method="post" class="form-inline" style="margin-top:10px;">
+                @Html.AntiForgeryToken()
+                <input type="text" name="remarks" class="form-control" maxlength="200" placeholder="Remarks (optional)" style="min-width:260px;" />
+                <button type="submit" asp-action="Verify" asp-route-id="@Model.Id" class="btn btn-success"><i class="icon-checkmark3 position-left"></i> Verify</button>
+                <button type="submit" asp-action="Reject" asp-route-id="@Model.Id" class="btn btn-danger"><i class="icon-cross2 position-left"></i> Reject</button>
+                <button type="submit" asp-action="UnVerify" asp-route-id="@Model.Id" class="btn btn-default">Mark Pending</button>
+            </form>
+        }
     </div>
 </div>
 
-@functions {
-    string item_title()
-    {
-        return string.IsNullOrEmpty(Model.DocumentName)
-            ? (Model.DocumentTypeText ?? Model.DocumentType.ToString())
-            : Model.DocumentName;
-    }
+@if (audit != null)
+{
+    <div class="panel panel-flat">
+        <div class="panel-heading"><h6 class="panel-title"><i class="icon-history position-left"></i> Audit trail</h6></div>
+        <div class="table-responsive">
+            <table class="table table-condensed">
+                <thead><tr><th>When</th><th>Action</th><th>By</th><th>Old</th><th>New</th><th>Details</th></tr></thead>
+                <tbody>
+                @foreach (var a in audit)
+                {
+                    <tr><td>@a.PerformedOn.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td><td>@a.Action</td><td>@a.PerformedBy</td><td>@a.OldValue</td><td>@a.NewValue</td><td>@a.Details</td></tr>
+                }
+                @if (audit.Count == 0) { <tr><td colspan="6" class="text-center text-muted">No history yet.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+    $('#revealNum').on('click', function (e) {
+        e.preventDefault();
+        fetch('@Url.Action("Reveal", new { id = Model.Id })', { method: 'POST', credentials: 'same-origin',
+            headers: { 'RequestVerificationToken': $('#tokenForm input[name="__RequestVerificationToken"]').val() } })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+                if (!j.ok) { swal({ title: 'Error', text: j.message || 'Could not reveal.', type: 'error' }); return; }
+                var $n = $('#docNum'), old = $n.text(); $n.text(j.number); setTimeout(function () { $n.text(old); }, 20000);
+            });
+    });
+    </script>
 }

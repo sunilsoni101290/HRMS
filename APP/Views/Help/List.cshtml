@@ -1,0 +1,29 @@
+@model Application.DTOs.Help.HelpPage<Application.DTOs.Help.HelpArticleListItem>
+@{ ViewData["Title"] = (string)ViewBag.Title2; }
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title">@ViewBag.Title2</h5>
+        <div class="heading-elements"><a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8"></i> Help Center</a></div>
+    </div>
+    <div class="panel-body">
+        @if (!Model.Items.Any()) { <p class="text-muted">Nothing has been published here yet.</p> }
+        @foreach (var a in Model.Items)
+        {
+            <div class="media">
+                <div class="media-body">
+                    <h6 class="media-heading"><a asp-action="Article" asp-route-id="@a.Slug">@a.Title</a>
+                        @if (a.NeedsReview) { <span class="label label-warning">Under review for changes</span> }</h6>
+                    <p class="text-muted no-margin">@a.ShortDescription</p>
+                    <span class="text-muted text-size-small">@a.CategoryName &middot; @a.ReadingMinutes min read &middot; v@(a.PublishedVersion)</span>
+                </div>
+            </div><hr />
+        }
+        @{ var pages = (int)Math.Ceiling(Model.Total / (double)Math.Max(1, Model.PageSize)); }
+        @if (pages > 1)
+        {
+            <ul class="pagination">
+                @for (int i = 1; i <= pages; i++) { <li class="@(i == Model.Page ? "active" : "")"><a href="?page=@i">@i</a></li> }
+            </ul>
+        }
+    </div>
+</div>

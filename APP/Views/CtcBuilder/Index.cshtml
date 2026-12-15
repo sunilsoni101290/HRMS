@@ -1,0 +1,189 @@
+@{
+    ViewData["Title"] = "Salary Structure Builder";
+    bool canSave = (bool)(ViewBag.CanSave ?? false), canApply = (bool)(ViewBag.CanApply ?? false);
+    var states = ((IEnumerable<string>?)ViewBag.StateNames ?? new List<string>()).ToList();
+}
+<style>
+    .sb-card{background:#fff;border:1px solid #e3e8ef;border-radius:8px;margin-bottom:16px}
+    .sb-card .sb-h{padding:10px 14px;border-bottom:1px solid #e3e8ef;font-weight:600}
+    .sb-card .sb-b{padding:12px 14px}
+    .sb-tbl{width:100%;font-size:13px} .sb-tbl th{color:#667085;font-weight:600;padding:6px 8px;border-bottom:1px solid #e3e8ef}
+    .sb-tbl td{padding:6px 8px;border-bottom:1px solid #f1f3f7} .sb-tbl .r{text-align:right;font-variant-numeric:tabular-nums}
+    .sb-tbl tr.tot td{font-weight:700;background:#f7f9fc}
+    .sb-sum .row-i{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #e3e8ef;font-size:13px}
+    .sb-sum .row-i.big{font-weight:700;font-size:15px;border-bottom:0}
+    .sb-note{font-size:12px;color:#667085} .sb-rule{color:#98a2b3;font-size:11.5px}
+</style>
+<form id="sbForm" method="post" onsubmit="return false;">@Html.AntiForgeryToken()
+<div class="sb-card">
+    <div class="sb-h"><i class="bi bi-diagram-3"></i> Salary Structure Builder
+        <span class="pull-right">
+            <a class="btn btn-default btn-sm" asp-controller="CtcExcel" asp-action="Import"><i class="bi bi-file-earmark-excel"></i> Import / Export Excel</a>
+            <button type="button" class="btn btn-default btn-sm" id="btnBreakdown"><i class="bi bi-download"></i> Download breakdown</button>
+            @if (canSave) { <button type="button" class="btn btn-default btn-sm" id="btnEnsure" title="Create BASIC, HRA, EPF_EE ... in the Component Master if missing">Create standard components</button> }
+        </span></div>
+    <div class="sb-b">
+        <div id="sbMsg" style="display:none" class="alert"></div>
+        <div class="row">
+            <div class="col-md-3"><div class="form-group"><label>Employee(s) (optional; many = bulk apply)</label>
+                <select id="sbEmp" class="form-control" style="width:100%" multiple></select></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Work state</label>
+                <select id="sbState" class="form-control" autocomplete="off"><option value="">All states (default)</option>@foreach (var s in states) { <option value="@s">@s</option> }</select></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Effective date</label><input type="date" id="sbDate" class="form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Monthly CTC (₹)</label><input type="number" id="sbMonthly" class="form-control" value="70000" min="0" step="any" /></div></div>
+            <div class="col-md-3"><div class="form-group"><label>Annual CTC (auto, server)</label><input id="sbAnnualOut" class="form-control" readonly value="-" /></div></div>
+        </div>
+        <div class="row">
+            <div class="col-md-2"><label>Skill category</label><select id="sbSkill" class="form-control"><option value="0">Unskilled</option><option value="1">Semi-skilled</option><option value="2">Skilled</option><option value="3">Highly skilled</option></select></div>
+            <div class="col-md-2"><label>PF above ceiling</label><select id="sbPf" class="form-control"><option value="0">Ceiling</option><option value="1">Actual wages</option><option value="2">Not applicable</option></select></div>
+            <div class="col-md-8" style="padding-top:24px">
+                <label class="checkbox-inline"><input type="checkbox" id="sbEps" checked /> EPS member</label>
+                <label class="checkbox-inline"><input type="checkbox" id="sbEsiCov" /> Already ESI covered</label>
+                <label class="checkbox-inline"><input type="checkbox" id="sbDis" /> Person with disability</label></div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="sb-card"><div class="sb-h">Earnings</div><div class="sb-b" style="padding:0">
+            <table class="sb-tbl"><thead><tr><th>Component</th><th>Rule</th><th class="r">Monthly (₹)</th><th class="r">Annual (₹)</th></tr></thead><tbody id="tbEarn"><tr><td colspan="4" class="text-muted">Enter CTC to calculate.</td></tr></tbody></table></div></div>
+        <div class="sb-card"><div class="sb-h">Employer cost (inside CTC, not take-home)</div><div class="sb-b" style="padding:0">
+            <table class="sb-tbl"><thead><tr><th>Component</th><th>Rule</th><th class="r">Monthly (₹)</th><th class="r">Annual (₹)</th></tr></thead><tbody id="tbEmp"></tbody></table></div></div>
+        <div class="sb-card"><div class="sb-h">Employee deductions</div><div class="sb-b" style="padding:0">
+            <table class="sb-tbl"><thead><tr><th>Component</th><th>Rule</th><th class="r">Monthly (₹)</th><th class="r">Annual (₹)</th></tr></thead><tbody id="tbDed"></tbody></table></div></div>
+    </div>
+    <div class="col-md-4">
+        <div class="sb-card sb-sum"><div class="sb-h">CTC summary</div><div class="sb-b" id="sbSum"><span class="text-muted">-</span></div></div>
+        <div class="sb-card"><div class="sb-h">Policy &amp; calculation info</div><div class="sb-b sb-note" id="sbInfo">-</div></div>
+        <div class="sb-card"><div class="sb-h">Month preview (LOP / overtime / TDS)</div><div class="sb-b">
+            <div class="row"><div class="col-xs-12"><label>Payroll month (divisor = its calendar days)</label><input type="month" id="sbPayMonth" class="form-control" /></div></div>
+            <div class="row"><div class="col-xs-12"><label>Monthly TDS override (₹) <small class="text-muted">0 = auto estimate from CTC</small></label><input type="number" id="sbTds" class="form-control" value="0" min="0" step="1" /></div></div>
+            <div class="row"><div class="col-xs-6"><label>LOP days</label><input type="number" id="sbLop" class="form-control" value="0" min="0" step="0.5" /></div>
+            <div class="col-xs-6"><label>Overtime hours</label><input type="number" id="sbOt" class="form-control" value="0" min="0" step="0.5" /></div></div>
+            <div id="sbMonth" style="margin-top:8px" class="sb-note"></div></div></div>
+    </div>
+</div>
+
+<div class="sb-card"><div class="sb-b text-right">
+    <button type="button" class="btn btn-default" id="btnReset"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+    <button type="button" class="btn btn-default" id="btnCalc"><i class="bi bi-calculator"></i> Calculation Preview</button>
+    @if (canSave) { <button type="button" class="btn btn-default" id="btnTpl"><i class="bi bi-files"></i> Save as Template</button> }
+    @if (canApply) { <button type="button" class="btn btn-primary" id="btnApply"><i class="bi bi-check2-circle"></i> Save &amp; Apply</button> }
+    <div class="sb-note" style="margin-top:6px">All figures come from the server engine and the approved statutory configuration. Applying creates a salary structure from the template; historical payroll is never recalculated.</div>
+</div></div>
+<div class="sb-card"><div class="sb-h">Salary revision history <span class="sb-note">(select exactly one employee)</span></div>
+    <div class="sb-b" style="padding:0"><table class="sb-tbl"><thead><tr><th>Effective from</th><th>To</th><th>Status</th><th>Source structure</th><th class="r">Gross</th><th class="r">Deductions</th><th>Payroll</th><th></th></tr></thead><tbody id="sbHist"></tbody></table></div></div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var tok = function () { return $('#sbForm input[name=__RequestVerificationToken]').val(); };
+    var inr = function (v) { return Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var esc = function (s) { return $('<i>').text(s == null ? '' : s).html(); };
+    var g = function (o, a) { return o[a] !== undefined ? o[a] : o[a.charAt(0).toLowerCase() + a.slice(1)]; };
+    var timer = null, last = null;
+
+    $('#sbEmp').select2({ width: '100%', placeholder: 'Search employee(s)', multiple: true,
+        ajax: { url: '@Url.Action("Search", "DropdownSearch")', dataType: 'json', delay: 250, cache: false,
+            data: function (p) { return { type: 'employees', search: p.term || '', page: p.page || 1, pageSize: 20 }; },
+            processResults: function (r) { var it = (r && (r.items || r.Items)) || [];
+                return { results: it.map(function (i) { var c = i.code || i.Code || '', n = i.text || i.Text || ''; return { id: i.id || i.Id, text: (c ? c + ' - ' : '') + n }; }),
+                         pagination: { more: !!(r && (r.hasMore || r.HasMore)) } }; } } });
+
+    // Payroll month: defaults to the current month; the engine uses that month's calendar days as the LOP divisor.
+    (function () { var d = new Date(); $('#sbPayMonth').val(d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2)); })();
+    function payYM() { var v = ($('#sbPayMonth').val() || '').split('-'); var y = parseInt(v[0], 10), m = parseInt(v[1], 10); return (y > 0 && m >= 1 && m <= 12) ? [y, m] : [null, null]; }
+
+    function req() {
+        return { EmployeeIds: $('#sbEmp').val() || [], StateName: $('#sbState').val() || null, EffectiveFrom: $('#sbDate').val(),
+            AnnualCtc: 0,
+            Input: { MonthlyCtc: parseFloat($('#sbMonthly').val()) || 0, Skill: parseInt($('#sbSkill').val(), 10), PfPolicy: parseInt($('#sbPf').val(), 10), EpsMember: $('#sbEps').is(':checked'),
+                     AlreadyEsiCovered: $('#sbEsiCov').is(':checked'), Disabled: $('#sbDis').is(':checked'),
+                     PayrollYear: payYM()[0], PayrollMonth: payYM()[1],
+                     TdsMonthly: parseFloat($('#sbTds').val()) || 0, LopDays: parseFloat($('#sbLop').val()) || 0, OvertimeHours: parseFloat($('#sbOt').val()) || 0 } };
+    }
+    function post(url, data) { return $.ajax({ url: url, type: 'POST', contentType: 'application/json', data: JSON.stringify(data), headers: { 'RequestVerificationToken': tok() } }); }
+    function msg(type, text) { $('#sbMsg').attr('class', 'alert alert-' + type).text(text).show(); }
+    function errText(x) { return (x.responseJSON && (x.responseJSON.Message || x.responseJSON.message)) || x.statusText || 'Failed'; }
+
+    function rows(lines, grp) {
+        var h = '', tot = 0;
+        lines.filter(function (l) { return g(l, 'Group') === grp; }).forEach(function (l) {
+            var m = g(l, 'Monthly'); tot += m;
+            h += '<tr><td>' + esc(g(l, 'Name')) + '</td><td class="sb-rule">' + esc(g(l, 'Formula')) + '</td><td class="r">' + inr(m) + '</td><td class="r">' + inr(m * 12) + '</td></tr>';
+        });
+        return h + '<tr class="tot"><td colspan="2">Total</td><td class="r">' + inr(tot) + '</td><td class="r">' + inr(tot * 12) + '</td></tr>';
+    }
+    function render(r) {
+        last = r; var E = g(r, 'Errors') || [], W = g(r, 'Warnings') || [], L = g(r, 'Lines') || [];
+        var m = '';
+        E.forEach(function (e) { m += '<div class="alert alert-danger" style="margin:0 0 6px">' + esc(e) + '</div>'; });
+        W.forEach(function (e) { m += '<div class="alert alert-warning" style="margin:0 0 6px">' + esc(e) + '</div>'; });
+        if (m) { $('#sbMsg').attr('class', '').html(m).show(); } else { $('#sbMsg').hide(); }
+        if (!L.length) { $('#tbEarn,#tbEmp,#tbDed,#sbSum').empty(); $('#sbAnnualOut').val('-'); return; }
+        $('#sbAnnualOut').val(inr(g(r, 'AnnualCtc')));
+        $('#tbEarn').html(rows(L, 'Earning')); $('#tbEmp').html(rows(L, 'EmployerContribution')); $('#tbDed').html(rows(L, 'EmployeeDeduction'));
+        var row = function (a, b, big) { return '<div class="row-i' + (big ? ' big' : '') + '"><span>' + a + '</span><span>₹ ' + inr(b) + '</span></div>'; };
+        $('#sbSum').html(row('Gross salary', g(r, 'Gross')) + row('Employer contributions &amp; provisions', g(r, 'EmployerCost')) + row('Rounding adjustment', g(r, 'RoundingAdjustment')) +
+            row('Monthly CTC', g(r, 'CtcUsed'), true) + row('Annual CTC', g(r, 'AnnualCtc'), true) + row('Employee deductions', g(r, 'EmployeeDeductions')) + row('Net take-home (monthly)', g(r, 'NetMonthly'), true));
+        var eff = g(r, 'ConfigEffectiveFrom');
+        $('#sbInfo').html('<b>Statutory configuration:</b> ' + esc(g(r, 'ConfigName')) + (eff ? ' (effective ' + esc(String(eff).substr(0, 10)) + ')' : '') +
+            '<br><b>Minimum wage used:</b> ₹ ' + inr(g(r, 'MinimumWage')) + '<br><b>Lowest lawful CTC:</b> ₹ ' + inr(g(r, 'LowestLawfulCtc')) +
+            '<br><b>Statutory wages:</b> ₹ ' + inr(g(r, 'StatutoryWages')) + '<br><b>LOP divisor:</b> ' + esc(g(r, 'FixedDivisor')) + ' days (calendar days of the payroll month)' +
+            (g(r, 'TdsSource') ? '<br><b>TDS (' + esc(g(r, 'TdsSource')) + '):</b> ₹ ' + inr(g(r, 'TdsMonthly')) + ' / month' +
+                (g(r, 'TdsSource') === 'Manual' ? '' : '<br>&nbsp;&nbsp;Annual salary ₹ ' + inr(g(r, 'TdsAnnualSalary')) + ' + taxable employer PF ₹ ' + inr(g(r, 'TdsEmployerPfTaxable')) +
+                    ' − std. deduction ₹ ' + inr(g(r, 'TdsStandardDeduction')) + '<br>&nbsp;&nbsp;Taxable income ₹ ' + inr(g(r, 'TdsTaxableIncome')) + ' → annual tax ₹ ' + inr(g(r, 'TdsAnnualTax'))) : '') +
+            '<br>PF: ' + (g(r, 'PfApplied') ? 'applied' : 'not applicable') + ' · ESI: ' + (g(r, 'EsiApplied') ? 'applied' : 'not applicable') + ' · Bonus: ' + (g(r, 'BonusApplied') ? 'applied' : 'not applicable'));
+        $('#sbMonth').html('LOP deduction: <b>₹ ' + inr(g(r, 'LopDeduction')) + '</b> · Overtime: <b>₹ ' + inr(g(r, 'OvertimeAmount')) + '</b><br>Net this month: <b>₹ ' + inr(g(r, 'NetThisMonth')) + '</b>');
+    }
+    function calc() { post('@Url.Action("Calculate")', req()).done(render).fail(function (x) { msg('danger', errText(x)); }); }
+    function soon() { clearTimeout(timer); timer = setTimeout(calc, 450); }
+    $('#sbForm').on('change keyup', 'input,select', function (e) { if (e.target.id !== 'sbEmp') soon(); });
+    $('#btnCalc').on('click', calc);
+
+    $('#btnReset').on('click', function () {
+        $('#sbEmp').val(null).trigger('change'); $('#sbHist').empty(); $('#sbState').val(''); $('#sbMonthly').val(70000); $('#sbSkill').val(0); $('#sbPf').val(0);
+        $('#sbEps').prop('checked', true); $('#sbEsiCov,#sbDis').prop('checked', false); $('#sbLop,#sbOt').val(0); $('#sbMsg').hide(); calc();
+    });
+    function save(url, okMsg) {
+        post(url, req()).done(function (r) {
+            var er = g(r, 'EmployeeResults') || []; msg('success', (g(r, 'Message') || okMsg) + (er.length ? ' ' + er.join(' | ') : '')); loadHist(); })
+            .fail(function (x) { msg('danger', errText(x)); });
+    }
+    $('#btnTpl').on('click', function () { save('@Url.Action("SaveTemplate")', 'Saved.'); });
+    $('#btnApply').on('click', function () {
+        if (!($('#sbEmp').val() || []).length) { msg('warning', 'Select at least one employee to apply the structure to.'); return; }
+        if (confirm('Apply this structure to ' + $('#sbEmp').val().length + ' employee(s) from ' + $('#sbDate').val() + '? A template is created and assigned.')) save('@Url.Action("SaveApply")', 'Applied.');
+    });
+    $('#btnBreakdown').on('click', function () {
+        fetch('@Url.Action("Breakdown", "CtcExcel")', { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': tok() }, body: JSON.stringify(req()) })
+            .then(function (r) { if (!r.ok) { return r.json().then(function (j) { throw new Error(j.Message || j.message || 'Failed'); }); } return r.blob(); })
+            .then(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'CTC_Breakdown.xlsx'; document.body.appendChild(a); a.click(); a.remove(); })
+            .catch(function (e) { msg('danger', e.message); });
+    });
+    $('#btnEnsure').on('click', function () {
+        post('@Url.Action("EnsureComponents")', {}).done(function (r) {
+            var c = g(r, 'Created') || []; msg('success', c.length ? 'Created: ' + c.join(', ') : 'All standard components already exist.');
+        }).fail(function (x) { msg('danger', errText(x)); });
+    });
+    function loadHist() {
+        var v = $('#sbEmp').val() || [];
+        if (v.length !== 1) { $('#sbHist').html('<tr><td colspan="8" class="text-muted">Select one employee to see the revision history.</td></tr>'); return; }
+        $.get('@Url.Action("History")', { employeeId: v[0] }).done(function (rows) {
+            var d = function (x) { return x ? String(x).substr(0, 10) : '-'; };
+            $('#sbHist').html((rows || []).length ? rows.map(function (x, i) {
+                var s = function (k) { return x[k] !== undefined ? x[k] : x[k.charAt(0).toLowerCase() + k.slice(1)]; };
+                var lines = (s('Lines') || []).map(function (l) { return esc(g(l, 'Component')) + ': ' + inr(g(l, 'Amount')); }).join(' · ');
+                return '<tr><td>' + d(s('EffectiveFrom')) + '</td><td>' + d(s('EffectiveTo')) + '</td><td>' + esc(s('Status')) + '</td><td>' + esc(s('SourceTemplate') || 'Manual') + '</td><td class="r">' + inr(s('Gross')) + '</td><td class="r">' + inr(s('Deductions')) + '</td><td>' + (s('PayrollGenerated') ? 'Generated (locked)' : '-') + '</td><td class="sb-rule">' + lines + '</td></tr>';
+            }).join('') : '<tr><td colspan="8" class="text-muted">No salary structure assigned yet.</td></tr>');
+        }).fail(function () { $('#sbHist').html('<tr><td colspan="8" class="text-danger">Could not load history.</td></tr>'); });
+    }
+    $('#sbEmp').on('change', loadHist); loadHist();
+    var qs = new URLSearchParams(location.search).get('employeeId');
+    @if (!string.IsNullOrEmpty((string?)ViewBag.InitEmployeeId)) { <text>/* employee preselect handled via select2 data fetch is skipped; id passed only */</text> }
+    calc();
+})();
+</script>
+}

@@ -1,0 +1,168 @@
+@using Application.DTOs.Statutory
+@model IEnumerable<EmployeeStatutoryListDto>
+
+@{
+    ViewData["Title"] = "Statutory Register";
+    var summary = ViewBag.Summary as EmployeeStatutorySummaryDto ?? new EmployeeStatutorySummaryDto();
+    var f = ViewBag.Filter as EmployeeStatutoryFilterDto ?? new EmployeeStatutoryFilterDto();
+    var departments = ViewBag.Departments as List<DropdownDto> ?? new List<DropdownDto>();
+    bool canExport = ViewBag.CanExport == true;
+    bool canImport = ViewBag.CanImport == true;
+    var rows = Model?.ToList() ?? new List<EmployeeStatutoryListDto>();
+
+    string App(bool? v) => v == true ? "Applicable" : v == false ? "Not applicable" : "Not determined";
+    string AppCls(bool? v) => v == true ? "bg-success" : v == false ? "bg-grey" : "bg-warning";
+    string Vc(string s) => s == "Verified" ? "bg-success" : s == "Rejected" ? "bg-danger" : "bg-warning";
+}
+
+<form id="importForm" method="post" asp-action="BackfillLegacy" style="display:none">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="commit" id="importCommit" value="false" />
+</form>
+
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-shield-lock position-left"></i> Statutory Register
+            <small class="text-muted"> UAN / PF Member ID / ESIC IP - masked</small></h5>
+        <div class="heading-elements">
+            @if (canImport)
+            {
+                <button type="button" class="btn btn-default" id="btnImportPreview"><i class="icon-database-check"></i> Preview legacy PF/ESIC import</button>
+                <button type="button" class="btn btn-default" id="btnImportCommit"><i class="icon-database-add"></i> Import legacy PF/ESIC</button>
+            }
+            @if (canExport)
+            {
+                <a class="btn bg-success" asp-action="Export"
+                   asp-route-Search="@f.Search" asp-route-DepartmentId="@f.DepartmentId" asp-route-PFApplicability="@f.PFApplicability"
+                   asp-route-ESICApplicability="@f.ESICApplicability" asp-route-Pending="@f.Pending" asp-route-Verification="@f.Verification">
+                    <i class="icon-file-excel"></i> Export
+                </a>
+            }
+        </div>
+    </div>
+
+    <div class="panel-body">
+        <div class="row" style="margin-bottom:15px;">
+            @{
+                void Card(string label, int value, string cls)
+                {
+                    <div class="col-md-2 col-sm-4 col-xs-6">
+                        <div class="panel panel-body text-center" style="margin-bottom:10px;border-top:3px solid #1e88e5;">
+                            <h3 class="no-margin text-semibold @cls">@value</h3>
+                            <div class="text-muted text-size-small">@label</div>
+                        </div>
+                    </div>
+                }
+            }
+            @{ Card("Employees", summary.TotalEmployees, ""); }
+            @{ Card("PF applicable", summary.PFApplicable, "text-success"); }
+            @{ Card("ESIC applicable", summary.ESICApplicable, "text-success"); }
+            @{ Card("Not determined", summary.Undetermined, "text-warning"); }
+            @{ Card("UAN pending", summary.UANPending, "text-danger"); }
+            @{ Card("ESIC IP pending", summary.ESICPending, "text-danger"); }
+        </div>
+
+        <form method="get" class="form-inline" style="margin-bottom:15px;">
+            <input type="text" name="Search" value="@f.Search" class="form-control" placeholder="Employee code / name" style="min-width:180px;" />
+            <select name="DepartmentId" class="form-control">
+                <option value="">All departments</option>
+                @foreach (var d in departments)
+                {
+                    <option value="@d.Value" selected="@(f.DepartmentId == d.Value)">@d.Text</option>
+                }
+            </select>
+            <select name="PFApplicability" class="form-control">
+                <option value="">PF: all</option>
+                <option value="Applicable" selected="@(f.PFApplicability == "Applicable")">PF applicable</option>
+                <option value="NotApplicable" selected="@(f.PFApplicability == "NotApplicable")">PF not applicable</option>
+                <option value="Undetermined" selected="@(f.PFApplicability == "Undetermined")">PF not determined</option>
+            </select>
+            <select name="ESICApplicability" class="form-control">
+                <option value="">ESIC: all</option>
+                <option value="Applicable" selected="@(f.ESICApplicability == "Applicable")">ESIC applicable</option>
+                <option value="NotApplicable" selected="@(f.ESICApplicability == "NotApplicable")">ESIC not applicable</option>
+                <option value="Undetermined" selected="@(f.ESICApplicability == "Undetermined")">ESIC not determined</option>
+            </select>
+            <select name="Pending" class="form-control">
+                <option value="">Pending: all</option>
+                <option value="Any" selected="@(f.Pending == "Any")">Anything pending</option>
+                <option value="UAN" selected="@(f.Pending == "UAN")">UAN pending</option>
+                <option value="PF" selected="@(f.Pending == "PF")">PF pending</option>
+                <option value="ESIC" selected="@(f.Pending == "ESIC")">ESIC pending</option>
+            </select>
+            <select name="Verification" class="form-control">
+                <option value="">Verification: all</option>
+                <option value="Pending" selected="@(f.Verification == "Pending")">Pending</option>
+                <option value="Verified" selected="@(f.Verification == "Verified")">Verified</option>
+                <option value="Rejected" selected="@(f.Verification == "Rejected")">Rejected</option>
+            </select>
+            <button type="submit" class="btn btn-primary"><i class="icon-filter3"></i> Filter</button>
+            <a asp-action="Index" class="btn btn-default">Clear</a>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover" id="statutoryTable">
+                <thead>
+                    <tr>
+                        <th>Code</th><th>Employee</th><th>Department</th>
+                        <th>UAN</th><th>PF Member ID</th><th>ESIC IP</th>
+                        <th>PF</th><th>ESIC</th><th>UAN verif.</th><th>ESIC verif.</th><th>Pending</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in rows)
+                    {
+                        <tr>
+                            <td>@r.EmployeeCode</td>
+                            <td>@r.EmployeeName<div class="text-muted text-size-small">@r.DesignationName</div></td>
+                            <td>@r.DepartmentName</td>
+                            <td>@(r.UANMasked ?? "-")</td>
+                            <td>@(r.PFMemberIdMasked ?? "-")</td>
+                            <td>@(r.ESICIPMasked ?? "-")</td>
+                            <td><span class="label @AppCls(r.IsPFApplicable)">@App(r.IsPFApplicable)</span></td>
+                            <td><span class="label @AppCls(r.IsESICApplicable)">@App(r.IsESICApplicable)</span></td>
+                            <td><span class="label @Vc(r.UANVerificationStatus)">@r.UANVerificationStatus</span></td>
+                            <td><span class="label @Vc(r.ESICVerificationStatus)">@r.ESICVerificationStatus</span></td>
+                            <td>@(r.PendingItems.Count == 0 ? "-" : string.Join(", ", r.PendingItems))</td>
+                            <td><a asp-controller="Employee" asp-action="Details" asp-route-id="@r.EmployeeId" class="btn btn-xs btn-default" title="Open employee"><i class="icon-eye"></i></a></td>
+                        </tr>
+                    }
+                    @if (rows.Count == 0)
+                    {
+                        <tr><td colspan="12" class="text-center text-muted">No employees match the filters.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            // legacy import: always preview first, then ask before saving
+            $('#btnImportCommit').on('click', function () {
+                swal({
+                    title: 'Import legacy PF / ESIC details?',
+                    text: 'Creates statutory records for employees that do not have one yet. Existing records are never changed. Applicability stays "Not determined".',
+                    type: 'warning', showCancelButton: true, confirmButtonText: 'Import'
+                }, function (ok) {
+                    if (!ok) return;
+                    $('#importCommit').val('true');
+                    $('#importForm').trigger('submit');
+                });
+            });
+            $('#btnImportPreview').on('click', function () {
+                swal({
+                    title: 'Import from legacy PF / ESIC details?',
+                    text: 'This first shows what would be imported (nothing is saved). Applicability is NOT assumed - it stays "Not determined".',
+                    type: 'info', showCancelButton: true, confirmButtonText: 'Preview'
+                }, function (ok) {
+                    if (!ok) return;
+                    $('#importCommit').val('false');
+                    $('#importForm').trigger('submit');
+                });
+            });
+        });
+    </script>
+}

@@ -1,4 +1,4 @@
-@model IEnumerable<EmployeeListDto>
+﻿@model IEnumerable<EmployeeListDto>
 
 @{
     ViewData["Title"] = "Employees";
@@ -43,8 +43,16 @@
 </div>
 
 <div class="ent-filter-card">
-    <div class="row">
-        <div class="col-md-3">
+    @* Centralized Branch / Department / Status / Employee filter (same component on every HR/Admin screen) *@
+    @await Component.InvokeAsync("BranchEmployeeFilter", new { options = new APP.ViewComponents.BranchEmployeeFilterOptions
+    {
+        Id = "empFilter",
+        Statuses = "active,notice,relieved,all",
+        ShowClearButton = false,
+        PreselectFromQuery = false
+    } })
+    <div class="row" style="margin-top:10px;">
+        <div class="col-md-4">
             <div class="form-group">
                 <label>Search</label>
                 <input type="text" id="filterSearch" class="form-control"
@@ -52,31 +60,11 @@
             </div>
         </div>
 
-        <div class="col-md-2">
-            <div class="form-group">
-                <label>Department</label>
-                <select id="filterDepartment" class="form-control">
-                    <option value="">All Departments</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="col-md-2">
+        <div class="col-md-3">
             <div class="form-group">
                 <label>Designation</label>
                 <select id="filterDesignation" class="form-control">
                     <option value="">All Designations</option>
-                </select>
-            </div>
-        </div>
-
-        <div class="col-md-2">
-            <div class="form-group">
-                <label>Status</label>
-                <select id="filterStatus" class="form-control">
-                    <option value="">All</option>
-                    <option value="active">Active</option>
-                    <option value="relieved">Relieved</option>
                 </select>
             </div>
         </div>
@@ -115,7 +103,9 @@
                 {
                     @foreach (var item in Model)
                     {
+                        var __today = DateTime.Today;
                         bool isActive = !item.RelievingDate.HasValue;
+                        string empStatus = !item.RelievingDate.HasValue ? "active" : (item.RelievingDate.Value.Date > __today ? "notice" : "relieved");
                         var fullName = $"{item.FirstName} {item.LastName}".Trim();
                         var initials = string.Concat(
                         (item.FirstName?.Length > 0 ? item.FirstName[0].ToString() : ""),
@@ -125,7 +115,10 @@
                             data-search="@($"{fullName} {item.EmployeeCode} {item.Phone} {item.Email}".ToLower())"
                             data-department="@item.DepartmentName"
                             data-designation="@item.DesignationName"
-                            data-status="@(isActive ? "active" : "relieved")">
+                            data-status="@empStatus"
+                            data-branch="@item.BranchId"
+                            data-deptid="@item.DepartmentId"
+                            data-empid="@item.Id">
 
                             <td>
                                 <div class="ent-name-cell">
@@ -156,6 +149,10 @@
                                 @if (isActive)
                                 {
                                     <span class="ent-status-pill ent-badge-success">Active</span>
+                                }
+                                else if (empStatus == "notice")
+                                {
+                                    <span class="ent-status-pill" style="background:#fff4e0;color:#b45309;">On Notice</span>
                                 }
                                 else
                                 {
@@ -221,85 +218,98 @@
     <script>
         $(function () {
 
-            // Populate Department/Designation filters from the rendered rows
-            // themselves - no extra API call needed, this data is already
-            // on the page.
-            var deptSet = {}, desigSet = {};
+            // Designation filter is populated from the rendered rows themselves (data already on the page).
+            // Branch / Department / Employee / Status come from the shared BranchEmployeeFilter component.
+            var desigSet = {};
 
             $('#employeeTableBody .employee-row').each(function () {
-                var dept = $(this).data('department');
                 var desig = $(this).data('designation');
-                if (dept) deptSet[dept] = true;
                 if (desig) desigSet[desig] = true;
-            });
-
-            Object.keys(deptSet).sort().forEach(function (d) {
-                $('#filterDepartment').append('<option value="' + d + '">' + d + '</option>');
             });
 
             Object.keys(desigSet).sort().forEach(function (d) {
                 $('#filterDesignation').append('<option value="' + d + '">' + d + '</option>');
             });
 
-            function applyFilters() {
+            function fv() { return (window.BranchEmployeeFilter && BranchEmployeeFilter.values('empFilter')) || { branchIds: '', departmentId: '', employeeId: '', status: 'active' }; }
+
+            function rowMatches($row) {
+                var f = fv();
                 var search = $('#filterSearch').val().toLowerCase().trim();
-                var dept = $('#filterDepartment').val();
                 var desig = $('#filterDesignation').val();
-                var status = $('#filterStatus').val();
+                var branches = f.branchIds ? f.branchIds.split(',') : null;
 
-                var visibleCount = 0;
+                return (!search || ($row.data('search') + '').indexOf(search) !== -1)
+                    && (!desig || $row.data('designation') === desig)
+                    && (!branches || branches.indexOf(String($row.data('branch') || '')) !== -1)
+                    && (!f.departmentId || String($row.data('deptid') || '') === f.departmentId)
+                    && (!f.employeeId || String($row.data('empid') || '') === f.employeeId)
+                    && (!f.status || f.status === 'all' || $row.data('status') === f.status
+                        || (f.status === 'active' && $row.data('status') === 'notice'));   // people serving notice still work here
+            }
 
-                $('#employeeTableBody .employee-row').each(function () {
-                    var $row = $(this);
-
-                    var matchesSearch = !search || ($row.data('search') + '').indexOf(search) !== -1;
-                    var matchesDept = !dept || $row.data('department') === dept;
-                    var matchesDesig = !desig || $row.data('designation') === desig;
-                    var matchesStatus = !status || $row.data('status') === status;
-
-                    var visible = matchesSearch && matchesDept && matchesDesig && matchesStatus;
-
-                    $row.toggle(visible);
-
-                    if (visible) visibleCount++;
+            // Filter through DataTables (so paging/counts stay correct); fall back to plain show/hide if it is not loaded.
+            if ($.fn.dataTable) {
+                $.fn.dataTable.ext.search.push(function (settings, data, idx) {
+                    if (!settings.nTable || settings.nTable.id !== 'employeeDataTable') return true;
+                    return rowMatches($(settings.aoData[idx].nTr));
                 });
+            }
+
+            function applyFilters() {
+                var visibleCount = 0;
+                var dt = ($.fn.DataTable && $.fn.DataTable.isDataTable('#employeeDataTable')) ? $('#employeeDataTable').DataTable() : null;
+
+                if (dt) {
+                    dt.draw();
+                    visibleCount = dt.rows({ search: 'applied' }).count();
+                } else {
+                    $('#employeeTableBody .employee-row').each(function () {
+                        var visible = rowMatches($(this));
+                        $(this).toggle(visible);
+                        if (visible) visibleCount++;
+                    });
+                }
 
                 $('#employeeCount').text(visibleCount);
                 $('#noResultsRow').toggle(visibleCount === 0 && $('#employeeTableBody .employee-row').length > 0);
             }
 
             // Export always reflects whatever the admin currently sees -
-            // the link's querystring is rebuilt from the same four filter
-            // inputs applyFilters() reads, and EmployeeController.Export
-            // applies the identical matching rules server-side so the
-            // downloaded file and the on-screen list can never disagree.
+            // the link's querystring is rebuilt from the same filter inputs
+            // applyFilters() reads, and EmployeeController.Export applies the
+            // identical matching rules server-side (branch access is enforced
+            // by the API either way).
             function updateExportLink() {
                 var params = new URLSearchParams();
+                var f = fv();
 
                 var search = $('#filterSearch').val().trim();
-                var dept = $('#filterDepartment').val();
                 var desig = $('#filterDesignation').val();
-                var status = $('#filterStatus').val();
 
                 if (search) params.set('search', search);
-                if (dept) params.set('department', dept);
                 if (desig) params.set('designation', desig);
-                if (status) params.set('status', status);
+                if (f.branchIds) params.set('branchIds', f.branchIds);
+                if (f.departmentId) params.set('departmentId', f.departmentId);
+                if (f.employeeId) params.set('employeeId', f.employeeId);
+                if (f.status) params.set('status', f.status);
 
                 var qs = params.toString();
                 $('#btnExport').attr('href', '@Url.Action("Export")' + (qs ? '?' + qs : ''));
             }
 
-            $('#filterSearch').on('keyup', function () { applyFilters(); updateExportLink(); });
-            $('#filterDepartment, #filterDesignation, #filterStatus').on('change', function () { applyFilters(); updateExportLink(); });
+            function refresh() { applyFilters(); updateExportLink(); }
+
+            $('#filterSearch').on('keyup', refresh);
+            $('#filterDesignation').on('change', refresh);
+            document.addEventListener('bef:change', function (e) { if (e.target && e.target.id === 'empFilter') refresh(); });
+            document.addEventListener('bef:ready', function (e) { if (e.target && e.target.id === 'empFilter') refresh(); });
 
             $('#btnClearFilters').on('click', function () {
                 $('#filterSearch').val('');
-                $('#filterDepartment').val('');
                 $('#filterDesignation').val('');
-                $('#filterStatus').val('');
-                applyFilters();
-                updateExportLink();
+                BranchEmployeeFilter.reset('empFilter');   // fires bef:change -> refresh()
+                refresh();
             });
 
             updateExportLink();

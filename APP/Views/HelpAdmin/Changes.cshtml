@@ -1,0 +1,26 @@
+@model List<Application.DTOs.Help.HelpModuleChangeDto>
+@{ ViewData["Title"] = "Module Changes"; var mods = (IEnumerable<Application.Services.Help.HelpModuleInfo>)ViewBag.Modules; }
+<div class="panel panel-flat">
+    <div class="panel-heading"><h5 class="panel-title">Module Changes</h5>
+        <div class="heading-elements"><a asp-action="Index" class="btn btn-default">Back to articles</a></div></div>
+    <div class="panel-body">
+        <p class="text-muted">Register a change whenever a module's screens or business logic change. Every guide linked to that module is flagged "Needs review" until someone confirms it.</p>
+        <form asp-action="RegisterChange" method="post" class="form-inline">
+            <select name="ModuleKey" class="form-control" required>
+                <option value="">Module...</option>
+                @foreach (var m in mods) { <option value="@m.Key">@m.Name</option> }
+            </select>
+            <select name="ChangeType" class="form-control"><option>UI</option><option>Logic</option><option selected>Both</option></select>
+            <input name="Summary" class="form-control" style="width:340px" placeholder="What changed?" required maxlength="500" />
+            <input name="AppVersion" class="form-control" style="width:110px" placeholder="App version" maxlength="50" />
+            <button class="btn bg-primary">Register</button>
+            @Html.AntiForgeryToken()
+        </form>
+    </div>
+    <div class="table-responsive"><table class="table">
+        <thead><tr><th>When</th><th>Module</th><th>v</th><th>Type</th><th>Summary</th><th>By</th></tr></thead>
+        <tbody>
+        @foreach (var c in Model) { <tr><td>@c.ChangedOn.ToString("dd MMM yyyy HH:mm")</td><td>@c.ModuleName</td><td>@c.Version</td><td>@c.ChangeType</td><td>@c.Summary</td><td>@c.ChangedBy</td></tr> }
+        @if (!Model.Any()) { <tr><td colspan="6" class="text-muted text-center">No changes registered.</td></tr> }
+        </tbody></table></div>
+</div>

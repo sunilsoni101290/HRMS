@@ -19,11 +19,11 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using static Domain.Enums.EnumExtensions;
 
-// Lets EsslIntegration.Tests exercise ResolvePunchType (internal static)
+// Lets APP.Tests (EsslIntegrationTests) exercise ResolvePunchType (internal static)
 // directly - the only piece of this service worth pure unit-testing
 // without a database; everything else is covered by the InMemory
 // integration tests in that project instead.
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("EsslIntegration.Tests")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("APP.Tests")]
 
 namespace Application.Services.Attendances
 {

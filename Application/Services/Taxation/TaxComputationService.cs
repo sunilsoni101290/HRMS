@@ -13,17 +13,9 @@ using static Domain.Enums.EnumExtensions;
 
 namespace Application.Services.Taxation
 {
-    // The core Income Tax / TDS calculation engine for Indian salaried
-    // employees - see Domain/Entities/EmployeeTaxComputation.cs /
-    // ITaxComputationService. Slab RATES are DB-driven (TaxSlab, Admin-
-    // configurable per Financial Year since the Union Budget revises them
-    // almost every year); the HANDFUL of numbers the Income Tax Act fixes
-    // in the section text itself (Section 80C's Rs. 1,50,000 cap, Section
-    // 87A's rebate thresholds, the 4% cess rate, the Rs. 50,000/75,000
-    // standard deduction) are kept as named constants below, following
-    // this codebase's own convention of inline business-rule constants
-    // (see ProbationConfirmationService.DueForReviewLookaheadDays) -
-    // update them centrally here whenever a Budget changes these figures.
+    // Income Tax / TDS orchestration for Indian salaried employees. The FORMULA lives in IncomeTaxCalculator (pure, tested);
+    // every rate/limit is DB-driven: slabs from TaxSlab, standard deduction / 87A / cess / surcharge tiers / Chapter VI-A caps
+    // from TaxSetting (per FinancialYear + Regime). TaxRules.Default is only a fallback when no TaxSetting row exists yet.
     public class TaxComputationService : ITaxComputationService
     {
         private readonly ApplicationDbContext _context;
@@ -33,25 +25,6 @@ namespace Application.Services.Taxation
             _context = context;
         }
 
-        // ---- FY2025-26 fixed figures (Income Tax Act, as amended) ----
-        private const decimal StandardDeductionOldRegime = 50000m;
-        private const decimal StandardDeductionNewRegime = 75000m;
-
-        private const decimal Section80CCap = 150000m;
-        private const decimal Section80CCD1BCap = 50000m;
-        // Non-senior-citizen self+family cap; senior-citizen/parent higher
-        // caps (Rs. 50,000) are not separately modeled in this phase.
-        private const decimal Section80DCap = 25000m;
-        private const decimal Section24BCap = 200000m;
-
-        private const decimal Rebate87AOldRegimeIncomeLimit = 500000m;
-        private const decimal Rebate87AOldRegimeMaxAmount = 12500m;
-
-        private const decimal Rebate87ANewRegimeIncomeLimit = 700000m;
-        private const decimal Rebate87ANewRegimeMaxAmount = 25000m;
-
-        private const decimal CessRate = 0.04m;
-
         #region Compute
 
         public async Task<EmployeeTaxComputationDto> ComputeAsync(string employeeId, string financialYearId, string tenantId, string actingUserId)
@@ -59,6 +32,71 @@ namespace Application.Services.Taxation
             if (!await HasPermissionAsync(actingUserId))
                 throw new UnauthorizedAccessException("You are not authorized to compute Tax records.");
 
+            return await ComputeCoreAsync(employeeId, financialYearId, tenantId, actingUserId);
+        }
+
+        public async Task<int> DeleteAsync(string employeeId, string financialYearId, string tenantId, string actingUserId)
+        {
+            if (!await HasPermissionAsync(actingUserId))
+                throw new UnauthorizedAccessException("You are not authorized to delete Tax records.");
+
+            var rows = await _context.EmployeeTaxComputations
+                .Where(x => x.TenantId == tenantId && !x.IsDeleted && x.EmployeeId == employeeId && x.FinancialYearId == financialYearId)
+                .ToListAsync();
+            if (rows.Count == 0) throw new InvalidOperationException("Tax computation not found.");
+            _context.EmployeeTaxComputations.RemoveRange(rows);   // becomes a soft delete + audit row
+            await _context.SaveChangesAsync();
+            return rows.Count;
+        }
+
+        public async Task<int> DeleteAllAsync(string financialYearId, string? departmentId, string tenantId, string actingUserId)
+        {
+            if (!await HasPermissionAsync(actingUserId))
+                throw new UnauthorizedAccessException("You are not authorized to delete Tax records.");
+
+            var query = _context.EmployeeTaxComputations
+                .Where(x => x.TenantId == tenantId && !x.IsDeleted && x.FinancialYearId == financialYearId);
+            if (!string.IsNullOrWhiteSpace(departmentId))
+                query = query.Where(x => x.Employee.DepartmentId == departmentId);
+            var rows = await query.ToListAsync();
+            _context.EmployeeTaxComputations.RemoveRange(rows);
+            await _context.SaveChangesAsync();
+            return rows.Count;
+        }
+
+        public async Task<TaxComputeAllResultDto> ComputeAllAsync(string tenantId, string financialYearId, string? departmentId, string actingUserId)
+        {
+            if (!await HasPermissionAsync(actingUserId))
+                throw new UnauthorizedAccessException("You are not authorized to compute Tax records.");
+
+            var withStructure = _context.SalaryStructures.Where(s => !s.IsDeleted).Select(s => s.EmployeeId);
+            var query = _context.Employees.AsNoTracking().Where(e => e.TenantId == tenantId && !e.IsDeleted && e.IsActive && withStructure.Contains(e.Id));
+            if (!string.IsNullOrWhiteSpace(departmentId))
+                query = query.Where(e => e.DepartmentId == departmentId);
+            var ids = await query.Select(e => e.Id).ToListAsync();
+
+            var result = new TaxComputeAllResultDto();
+            foreach (var id in ids)
+            {
+                try
+                {
+                    await ComputeCoreAsync(id, financialYearId, tenantId, actingUserId);
+                    result.Computed++;
+                }
+                catch (Exception ex)
+                {
+                    result.Failed++;
+                    result.FirstError ??= ex.Message;
+                    _context.ChangeTracker.Clear();
+                }
+            }
+            return result;
+        }
+
+        // The computation itself, without the HR permission gate, so Payroll can trigger it for an employee that has no
+        // computation yet (see GetMonthlyTdsAsync). Public callers must go through ComputeAsync.
+        private async Task<EmployeeTaxComputationDto> ComputeCoreAsync(string employeeId, string financialYearId, string tenantId, string actingUserId)
+        {
             var employee = await _context.Employees
                 .FirstOrDefaultAsync(x => x.Id == employeeId && x.TenantId == tenantId && !x.IsDeleted);
 
@@ -88,7 +126,25 @@ namespace Application.Services.Taxation
 
             var (annualGross, annualBasic, annualHra) = await ProjectAnnualSalaryAsync(employeeId, financialYear);
 
-            decimal standardDeduction = regime == TaxRegime.Old ? StandardDeductionOldRegime : StandardDeductionNewRegime;
+            // Never save a silent zero: an employee without earnings would show "tax 0.00" and look computed.
+            if (annualGross <= 0)
+            {
+                var ss = await _context.SalaryStructures.AsNoTracking()
+                    .Where(s => s.EmployeeId == employeeId && !s.IsDeleted && s.EffectiveFrom <= financialYear.EndDate)
+                    .OrderByDescending(s => s.EffectiveFrom)
+                    .Select(s => new { s.EffectiveFrom, Lines = s.SalaryDetails.Count(d => !d.IsDeleted) })
+                    .FirstOrDefaultAsync();
+                var code = employee.EmployeeCode;
+                throw new Exception(ss == null
+                    ? $"Employee {code}: no Salary Structure effective on or before {financialYear.EndDate:dd-MMM-yyyy}. Assign a salary structure first."
+                    : ss.Lines == 0
+                        ? $"Employee {code}: salary structure (from {ss.EffectiveFrom:dd-MMM-yyyy}) has no component lines."
+                        : $"Employee {code}: salary structure (from {ss.EffectiveFrom:dd-MMM-yyyy}) has no Earning components with an amount.");
+            }
+
+            var rules = await LoadRulesAsync(financialYearId, regime, tenantId);
+
+            decimal standardDeduction = rules.StandardDeduction;
 
             decimal hraExemption = 0;
             decimal chapterVia = 0;
@@ -97,10 +153,10 @@ namespace Application.Services.Taxation
             {
                 hraExemption = ComputeHraExemption(declaration, annualBasic, annualHra);
 
-                var capped80C = Math.Min(declaration.Section80C, Section80CCap);
-                var capped80CCD1B = Math.Min(declaration.Section80CCD1B, Section80CCD1BCap);
-                var capped80D = Math.Min(declaration.Section80D, Section80DCap);
-                var capped24B = Math.Min(declaration.Section24B, Section24BCap);
+                var capped80C = Math.Min(declaration.Section80C, rules.Section80CCap);
+                var capped80CCD1B = Math.Min(declaration.Section80CCD1B, rules.Section80CCD1BCap);
+                var capped80D = Math.Min(declaration.Section80D, rules.Section80DCap);
+                var capped24B = Math.Min(declaration.Section24B, rules.Section24BCap);
 
                 chapterVia = capped80C + capped80CCD1B + capped80D + capped24B + Math.Max(0, declaration.OtherDeductions);
             }
@@ -115,20 +171,20 @@ namespace Application.Services.Taxation
             if (!slabs.Any())
                 throw new Exception($"No Tax Slabs are configured for {financialYear.Name} ({regime} Regime). Please configure Tax Slabs first.");
 
-            var taxBeforeCess = ComputeSlabTax(taxableIncome, slabs);
+            var result = IncomeTaxCalculator.Calculate(taxableIncome, slabs.Select(s => new SlabBand(s.MinIncome, s.MaxIncome, s.RatePercent)).ToList(), rules);
 
-            var rebate = ApplyRebate87A(taxableIncome, taxBeforeCess, regime);
-
-            var cess = Math.Round(Math.Max(0, taxBeforeCess - rebate) * CessRate, 2);
-
-            var annualTax = Math.Max(0, taxBeforeCess - rebate + cess);
+            var taxBeforeCess = result.TaxOnSlabs;
+            var rebate = result.Rebate;
+            var surcharge = result.Surcharge;
+            var cess = result.Cess;
+            var annualTax = result.AnnualTax;
 
             var tdsDeducted = await GetTdsDeductedTillDateAsync(employeeId, financialYear, tenantId);
 
             var remainingMonths = CountRemainingPayrollMonths(financialYear);
 
             var monthlyTds = remainingMonths > 0
-                ? Math.Round(Math.Max(0, annualTax - tdsDeducted) / remainingMonths, 2)
+                ? IncomeTaxCalculator.RoundTo(Math.Max(0, annualTax - tdsDeducted) / remainingMonths, rules.MonthlyTdsRoundTo)
                 : 0;
 
             var entity = await _context.EmployeeTaxComputations
@@ -164,9 +220,10 @@ namespace Application.Services.Taxation
             entity.StandardDeduction = standardDeduction;
             entity.HraExemption = hraExemption;
             entity.TotalChapterVIADeductions = chapterVia;
-            entity.TaxableIncome = taxableIncome;
+            entity.TaxableIncome = result.TaxableIncome;
             entity.TaxBeforeCess = taxBeforeCess;
             entity.Rebate87A = rebate;
+            entity.Surcharge = surcharge;
             entity.HealthEducationCess = cess;
             entity.AnnualTaxLiability = annualTax;
             entity.TdsDeductedTillDate = tdsDeducted;
@@ -176,8 +233,9 @@ namespace Application.Services.Taxation
 
             await _context.SaveChangesAsync();
 
-            return await GetAsync(employeeId, financialYearId, tenantId, actingUserId)
-                ?? throw new Exception("Tax computation failed to persist.");
+            await _context.Entry(entity).Reference(x => x.Employee).LoadAsync();
+            await _context.Entry(entity).Reference(x => x.FinancialYear).LoadAsync();
+            return await AssembleDtoAsync(entity);
         }
 
         public async Task<EmployeeTaxComputationDto?> GetAsync(string employeeId, string financialYearId, string tenantId, string actingUserId)
@@ -252,12 +310,31 @@ namespace Application.Services.Taxation
                     x.TenantId == tenantId &&
                     !x.IsDeleted);
 
-            return computation?.MonthlyTdsForRemainingMonths ?? 0;
+            // A row with zero gross is an empty/stale result (e.g. computed before the salary structure existed): recompute it.
+            if (computation != null && computation.AnnualGrossSalary > 0)
+                return computation.MonthlyTdsForRemainingMonths;
+
+            // Nothing computed yet: compute it now (system run) so payroll/CTC pick up TDS without a manual "Compute" click.
+            // Never throws - if slabs/salary structure are missing the answer is simply 0.
+            try
+            {
+                var created = await ComputeCoreAsync(employeeId, financialYear.Id, tenantId, "system");
+                return created.MonthlyTdsForRemainingMonths;
+            }
+            catch (Exception)
+            {
+                return 0;
+            }
         }
 
         #endregion
 
         #region Calculation Helpers
+
+        // Rules for (FY, regime): TaxSetting row if present, otherwise the built-in default. A missing TaxSettings
+        // table (script not yet run) also falls back, so Taxation keeps working until the migration is applied.
+        private Task<TaxRules> LoadRulesAsync(string financialYearId, TaxRegime regime, string tenantId)
+            => TaxRulesLoader.LoadAsync(_context, financialYearId, regime, tenantId);
 
         // Projects full-year gross salary from the latest SalaryStructure
         // effective on/before the Financial Year's end date - a simple x12
@@ -306,40 +383,6 @@ namespace Application.Services.Taxation
             var percentOfBasic = (declaration.IsMetroCity ? 0.50m : 0.40m) * annualBasic;
 
             return Math.Max(0, Math.Min(annualHraReceived, Math.Min(rentMinusTenPercentBasic, percentOfBasic)));
-        }
-
-        // Progressive slab walk - each slab's rate applies only to the
-        // portion of taxableIncome that falls within that slab's
-        // [MinIncome, MaxIncome) band.
-        private static decimal ComputeSlabTax(decimal taxableIncome, List<TaxSlab> slabs)
-        {
-            decimal tax = 0;
-
-            foreach (var slab in slabs)
-            {
-                if (taxableIncome <= slab.MinIncome)
-                    continue;
-
-                var upperBound = slab.MaxIncome ?? decimal.MaxValue;
-                var amountInSlab = Math.Min(taxableIncome, upperBound) - slab.MinIncome;
-
-                if (amountInSlab > 0)
-                    tax += amountInSlab * (slab.RatePercent / 100m);
-            }
-
-            return Math.Round(tax, 2);
-        }
-
-        private static decimal ApplyRebate87A(decimal taxableIncome, decimal taxBeforeCess, TaxRegime regime)
-        {
-            var (limit, maxRebate) = regime == TaxRegime.Old
-                ? (Rebate87AOldRegimeIncomeLimit, Rebate87AOldRegimeMaxAmount)
-                : (Rebate87ANewRegimeIncomeLimit, Rebate87ANewRegimeMaxAmount);
-
-            if (taxableIncome > limit)
-                return 0;
-
-            return Math.Min(taxBeforeCess, maxRebate);
         }
 
         // Sums PayrollDetail amounts already withheld this Financial Year
@@ -456,6 +499,7 @@ namespace Application.Services.Taxation
 
                 TaxBeforeCess = x.TaxBeforeCess,
                 Rebate87A = x.Rebate87A,
+                Surcharge = x.Surcharge,
                 HealthEducationCess = x.HealthEducationCess,
                 AnnualTaxLiability = x.AnnualTaxLiability,
 

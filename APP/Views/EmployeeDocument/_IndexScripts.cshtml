@@ -1,0 +1,631 @@
+@using Application.DTOs.EmployeeDocuments
+@{
+    var tpl = (List<DocumentTemplateDto>)(ViewBag.Templates ?? new List<DocumentTemplateDto>());
+    var exts = (List<string>)(ViewBag.AllowedExtensions ?? new List<string>());
+    long maxBytes = (long)(ViewBag.MaxFileMb ?? 5) * 1024 * 1024;
+}
+<script>
+(function () {
+    'use strict';
+
+    var EDM = {
+        urls: {
+            data: '@Url.Action("Data")', summary: '@Url.Action("Summary")', preview: '@Url.Action("Preview")', download: '@Url.Action("Download")',
+            edit: '@Url.Action("Edit")', details: '@Url.Action("Details")', del: '@Url.Action("Delete")', reveal: '@Url.Action("Reveal")',
+            bulkUpdate: '@Url.Action("BulkUpdate")', bulkDelete: '@Url.Action("BulkDelete")', bulkReminder: '@Url.Action("BulkReminder")',
+            validate: '@Url.Action("BulkUploadValidate")', execute: '@Url.Action("BulkUploadExecute")', parse: '@Url.Action("ParseMapping")',
+            zip: '@Url.Action("BulkDownload")', exportXlsx: '@Url.Action("Export")', empSearch: '@Url.Action("Search", "DropdownSearch")'
+        },
+        can: { create: @(ViewBag.CanCreate == true ? "true" : "false"), edit: @(ViewBag.CanEdit == true ? "true" : "false"),
+               del: @(ViewBag.CanDelete == true ? "true" : "false"), approve: @(ViewBag.CanApprove == true ? "true" : "false"),
+               export: @(ViewBag.CanExport == true ? "true" : "false") },
+        maxBytes: @maxBytes,
+        exts: @Json.Serialize(exts),
+        maxFiles: @(ViewBag.MaxBulkFiles ?? 100),
+        types: @Json.Serialize(tpl.Select(t => new { v = t.Value, n = t.Name })),
+        init: { validity: @Json.Serialize((string?)ViewBag.InitValidity), verification: @Json.Serialize((string?)ViewBag.InitVerification), docStatus: @Json.Serialize((string?)ViewBag.InitDocStatus), employeeId: @Json.Serialize((string?)ViewBag.InitEmployeeId), employeeName: @Json.Serialize((string?)ViewBag.InitEmployeeName) }
+    };
+
+    // ---------------------------------------------------------------- helpers
+    function esc(s) { return $('<div>').text(s == null ? '' : String(s)).html(); }
+    function token() { return $('#edmTokenForm input[name="__RequestVerificationToken"]').val(); }
+    function fmtSize(b) { if (b == null) return ''; if (b < 1024) return b + ' B'; if (b < 1048576) return (b / 1024).toFixed(0) + ' KB'; return (b / 1048576).toFixed(1) + ' MB'; }
+    function ext(name) { var i = (name || '').lastIndexOf('.'); return i < 0 ? '' : name.substring(i).toLowerCase(); }
+    function warn(msg) { swal({ title: 'Please check', text: msg, type: 'warning' }); }
+    function fail(msg) { swal({ title: 'Error', text: msg, type: 'error' }); }
+
+    function postJson(url, body) {
+        return fetch(url, { method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token(), 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify(body) }).then(function (r) {
+            return r.text().then(function (t) {
+                var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) { }
+                if (!r.ok) { var m = (j && (j.message || j.Message)) || ('Request failed (' + r.status + ').'); throw new Error(m); }
+                return j;
+            });
+        });
+    }
+
+    function statusBadge(s) {
+        var c = s === 'Active' ? 'b-active' : s === 'Expiring Soon' ? 'b-expiring' : s === 'Expired' ? 'b-expired'
+              : s === 'Pending Verification' || s === 'Pending' ? 'b-pending' : s === 'Rejected' ? 'b-rejected' : s === 'Verified' ? 'b-active' : 'b-muted';
+        return '<span class="edm-badge ' + c + '">' + esc(s) + '</span>';
+    }
+    function fileIcon(e) { return e === '.pdf' ? 'icon-file-pdf text-danger' : (e === '.jpg' || e === '.jpeg' || e === '.png') ? 'icon-file-picture text-info' : (e === '.xls' || e === '.xlsx') ? 'icon-file-excel text-success' : 'icon-file-word text-primary'; }
+
+    // ---------------------------------------------------------------- selection (kept across pages)
+    var sel = {};
+    function selIds() { return Object.keys(sel); }
+
+    function updateSel() {
+        var n = selIds().length;
+        $('#selCount').text(n);
+        $('.need-sel').prop('disabled', n === 0);
+        $('#buCount').text(n + ' selected'); $('#bdCount').text(n + ' selected'); $('#expCount').text(n);
+        renderSelLists();
+    }
+
+    function renderSelLists() {
+        var bu = '', bd = '';
+        selIds().forEach(function (id) {
+            var r = sel[id];
+            bu += '<tr><td>' + esc(r.code) + ' - ' + esc(r.name) + '</td><td>' + esc(r.type) + '</td><td>' + esc(r.expiry || '-') + '</td><td>' + statusBadge(r.status) +
+                  '</td><td><a href="#" class="js-unsel text-danger" data-id="' + esc(id) + '" title="Remove"><i class="icon-cross2"></i></a></td></tr>';
+            bd += '<tr><td>' + esc(r.code) + ' - ' + esc(r.name) + '</td><td>' + esc(r.type) + '</td><td>' + esc(r.number || '-') + '</td><td>' + esc(r.expiry || '-') +
+                  '</td><td><a href="#" class="js-unsel text-danger" data-id="' + esc(id) + '" title="Remove"><i class="icon-cross2"></i></a></td></tr>';
+        });
+        var empty = '<tr><td colspan="5" class="text-center text-muted">Nothing selected. Tick records on <b>All Documents</b>.</td></tr>';
+        $('#buList tbody').html(bu || empty); $('#bdList tbody').html(bd || empty);
+        syncDeleteButton();
+    }
+
+    $(document).on('click', '.js-unsel', function (e) { e.preventDefault(); delete sel[$(this).data('id')]; updateSel(); syncRowChecks(); });
+    $('#btnClearSel').on('click', function () { sel = {}; updateSel(); syncRowChecks(); });
+
+    // ---------------------------------------------------------------- filters (kept between pages and visits)
+    var FKEY = 'edm.filters.v1';
+    var fields = { EmployeeId: '#fEmployee', DocumentType: '#fType', DocumentStatus: '#fStatus', Validity: '#fValidity', VerificationStatus: '#fVerification',
+                   DepartmentId: '#fDepartment', IssueFrom: '#fIssueFrom', IssueTo: '#fIssueTo', ExpiryFrom: '#fExpiryFrom', ExpiryTo: '#fExpiryTo' };
+
+    function readFilters() { var f = {}; Object.keys(fields).forEach(function (k) { var v = $(fields[k]).val(); if (v) f[k] = v; }); return f; }
+
+    function saveFilters() {
+        var f = readFilters();
+        var emp = $('#fEmployee option:selected'), dep = $('#fDepartment option:selected');
+        try { sessionStorage.setItem(FKEY, JSON.stringify({ f: f, empText: emp.text(), depText: dep.text() })); } catch (e) { }
+    }
+
+    function restoreFilters() {
+        var raw = null; try { raw = sessionStorage.getItem(FKEY); } catch (e) { }
+        var st = raw ? JSON.parse(raw) : null;
+        if (st && st.f) {
+            Object.keys(st.f).forEach(function (k) {
+                var $el = $(fields[k]);
+                if (k === 'EmployeeId') $el.empty().append(new Option(st.empText || st.f[k], st.f[k], true, true));
+                else if (k === 'DepartmentId') $el.empty().append(new Option(st.depText || st.f[k], st.f[k], true, true));
+                else $el.val(st.f[k]);
+            });
+            if (st.f.IssueFrom || st.f.IssueTo || st.f.ExpiryFrom || st.f.ExpiryTo || st.f.VerificationStatus || st.f.DepartmentId) $('#advFilters').show();
+        }
+        // a link such as ?validity=Expired wins over what was stored
+        if (EDM.init.validity) $('#fValidity').val(EDM.init.validity);
+        if (EDM.init.verification) $('#fVerification').val(EDM.init.verification);
+        if (EDM.init.docStatus) $('#fStatus').val(EDM.init.docStatus);
+        if (EDM.init.employeeId) $('#fEmployee').empty().append(new Option(EDM.init.employeeName || EDM.init.employeeId, EDM.init.employeeId, true, true));
+    }
+
+    function resetFilters() {
+        Object.keys(fields).forEach(function (k) {
+            var $el = $(fields[k]);
+            if (k === 'EmployeeId' || k === 'DepartmentId') { $el.empty().append('<option value=""></option>').val('').trigger('change'); }
+            else $el.val('');
+            if ($el.hasClass('select2-hidden-accessible')) $el.trigger('change.select2');
+        });
+        try { sessionStorage.removeItem(FKEY); } catch (e) { }
+    }
+
+    $('#toggleAdv').on('click', function (e) { e.preventDefault(); $('#advFilters').slideToggle(120); });
+    $('#btnApply').on('click', function () { saveFilters(); dt.draw(); loadSummary(); });
+    $('#btnReset').on('click', function () { resetFilters(); dt.draw(); });
+
+    // ---------------------------------------------------------------- summary cards
+    function loadSummary() {
+        fetch(EDM.urls.summary, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (s) {
+                if (!s) return;
+                $('#sumTotal').text(s.total); $('#sumActive').text(s.active); $('#sumExpiring').text(s.expiringSoon);
+                $('#sumExpired').text(s.expired); $('#sumPending').text(s.pendingVerification); $('#sumDays').text(s.expiringDays);
+            });
+    }
+
+    $('.edm-card').on('click', function (e) {
+        e.preventDefault();
+        var c = $(this).data('card');
+        resetFilters();
+        if (c === 'active') $('#fStatus').val('Active');
+        if (c === 'expiring') $('#fValidity').val('Expiring');
+        if (c === 'expired') $('#fValidity').val('Expired');
+        if (c === 'pending') { $('#fVerification').val('Pending'); $('#fStatus').val('Active'); }
+        saveFilters(); $('#edmTabs a[href="#tabAll"]').tab('show'); dt.draw();
+    });
+
+    $(document).on('click', '.js-filter-type', function (e) {
+        e.preventDefault(); resetFilters(); $('#fType').val($(this).data('type')); saveFilters();
+        $('#edmTabs a[href="#tabAll"]').tab('show'); dt.draw();
+    });
+
+    // ---------------------------------------------------------------- the grid (server-side paging, sorting and filtering)
+    var dt = $('#edmTable').DataTable({
+        serverSide: true, processing: true, searching: false, autoWidth: false, pageLength: 10,
+        lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]], order: [[13, 'desc']],
+        ajax: {
+            url: EDM.urls.data, type: 'GET',
+            data: function (d) {
+                var ord = d.order && d.order.length ? d.order[0] : null;
+                var col = ord ? d.columns[ord.column] : null;
+                return $.extend({ draw: d.draw, Skip: d.start, Take: d.length, SortBy: col && col.name ? col.name : '', SortDir: ord ? ord.dir : 'desc' }, readFilters());
+            },
+            error: function () { fail('The document list could not be loaded.'); }
+        },
+        columns: [
+            { data: null, orderable: false, render: function (d, t, r) { return '<input type="checkbox" class="row-chk" data-id="' + esc(r.id) + '" />'; } },
+            { data: null, orderable: false, render: function (d, t, r, m) { return m.row + m.settings._iDisplayStart + 1; } },
+            { data: 'code', name: 'employeecode', render: function (v) { return '<b>' + esc(v) + '</b>'; } },
+            { data: 'name', name: 'employeename', render: esc },
+            { data: 'department', name: 'department', render: function (v) { return esc(v || '-'); } },
+            { data: 'designation', orderable: false, render: function (v) { return esc(v || '-'); } },
+            { data: 'type', name: 'documenttype', render: esc },
+            { data: 'number', orderable: false, render: function (v, t, r) {
+                var h = '<span class="js-num" data-id="' + esc(r.id) + '" data-masked="' + esc(v || '') + '">' + esc(v || '-') + '</span>';
+                if (r.sensitive && v && EDM.can.edit) h += ' <a href="#" class="js-reveal text-muted" data-id="' + esc(r.id) + '" title="Show full number (audited)"><i class="icon-eye"></i></a>';
+                return h; } },
+            { data: 'issue', name: 'issuedate', render: function (v) { return esc(v || '-'); } },
+            { data: 'expiry', name: 'expirydate', render: function (v) { return esc(v || '-'); } },
+            { data: 'status', name: 'status', render: function (v) { return statusBadge(v); } },
+            { data: 'verification', name: 'verification', render: function (v) { return statusBadge(v); } },
+            { data: 'fileName', orderable: false, render: function (v, t, r) {
+                if (!r.hasFile) return '<span class="text-muted">-</span>';
+                return '<a class="edm-file" target="_blank" href="' + EDM.urls.preview + '?id=' + encodeURIComponent(r.id) + '" title="' + esc(v) + '"><i class="' + fileIcon(r.fileExt) + '"></i> ' + esc(v) + '</a><small class="text-muted"> ' + fmtSize(r.fileSize) + '</small>'; } },
+            { data: 'uploadedOn', name: 'uploadedon', render: esc },
+            { data: null, orderable: false, className: 'edm-act', render: function (d, t, r) {
+                var id = encodeURIComponent(r.id), h = '';
+                h += r.hasFile ? '<a target="_blank" class="btn btn-default btn-xs btn-icon" title="View" href="' + EDM.urls.preview + '?id=' + id + '"><i class="icon-eye"></i></a>' : '';
+                h += r.hasFile ? '<a class="btn btn-default btn-xs btn-icon" title="Download" href="' + EDM.urls.download + '?id=' + id + '"><i class="icon-download"></i></a>' : '';
+                if (EDM.can.edit) h += '<a class="btn btn-primary btn-xs btn-icon" title="Edit" href="' + EDM.urls.edit + '?id=' + id + '"><i class="icon-pencil7"></i></a>';
+                if (EDM.can.del) h += '<button type="button" class="btn btn-danger btn-xs btn-icon js-del" title="Delete" data-id="' + esc(r.id) + '"><i class="icon-trash"></i></button>';
+                return h; } }
+        ],
+        drawCallback: function () { syncRowChecks(); }
+    });
+
+    function syncRowChecks() {
+        var all = true, any = false;
+        $('#edmTable tbody tr').each(function () {
+            var $c = $(this).find('.row-chk'); if (!$c.length) return;
+            var on = !!sel[$c.data('id')];
+            $c.prop('checked', on); $(this).toggleClass('row-selected', on);
+            if (!on) all = false; any = true;
+        });
+        $('#chkAll').prop('checked', any && all);
+    }
+
+    $('#edmTable').on('change', '.row-chk', function () {
+        var r = dt.row($(this).closest('tr')).data(); if (!r) return;
+        if (this.checked) sel[r.id] = { id: r.id, code: r.code, name: r.name, type: r.type, number: r.number, expiry: r.expiry, status: r.status }; else delete sel[r.id];
+        updateSel(); syncRowChecks();
+    });
+    $('#chkAll').on('change', function () {
+        var on = this.checked;
+        dt.rows().every(function () {
+            var r = this.data(); if (!r) return;
+            if (on) sel[r.id] = { id: r.id, code: r.code, name: r.name, type: r.type, number: r.number, expiry: r.expiry, status: r.status }; else delete sel[r.id];
+        });
+        updateSel(); syncRowChecks();
+    });
+
+    // full number on demand (Edit permission, antiforgery, audited server-side); hides again after 20 s
+    $('#edmTable').on('click', '.js-reveal', function (e) {
+        e.preventDefault();
+        var id = $(this).data('id'), $n = $('.js-num[data-id="' + id + '"]');
+        postJson(EDM.urls.reveal + '?id=' + encodeURIComponent(id), {}).then(function (r) {
+            if (!r || !r.ok) { fail((r && r.message) || 'Could not reveal the number.'); return; }
+            $n.text(r.number);
+            setTimeout(function () { $n.text($n.data('masked')); }, 20000);
+        }).catch(function (err) { fail(err.message); });
+    });
+
+    $('#edmTable').on('click', '.js-del', function () {
+        var id = $(this).data('id');
+        swal({ title: 'Delete this document?', text: 'It is removed from the register (soft delete); the stored file is kept.', type: 'warning',
+               showCancelButton: true, confirmButtonText: 'Yes, delete', confirmButtonColor: '#d33' }, function (ok) {
+            if (!ok) return;
+            fetch(EDM.urls.del + '?id=' + encodeURIComponent(id), { method: 'POST', credentials: 'same-origin',
+                headers: { 'RequestVerificationToken': token(), 'X-Requested-With': 'XMLHttpRequest' } })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || j.success === false) throw new Error(j.message || 'Delete failed.'); }); })
+                .then(function () { delete sel[id]; updateSel(); dt.draw(false); loadSummary(); })
+                .catch(function (err) { fail(err.message); });
+        });
+    });
+
+    // ---------------------------------------------------------------- tab switching helpers
+    function gotoTab(sel_) { $('#edmTabs a[href="' + sel_ + '"]').tab('show'); }
+    $(document).on('click', '[data-goto]', function () {
+        var t = $(this).data('goto');
+        if ((t === '#tabUpdate' || t === '#tabDelete') && selIds().length === 0) { warn('Select at least one document first.'); return; }
+        gotoTab(t);
+    });
+    $('#btnImportExcel').on('click', function () { gotoTab('#tabUpload'); $('input[name=upMode][value=excel]').prop('checked', true).trigger('change').parent().addClass('active').siblings().removeClass('active'); });
+    $('#btnExport').on('click', function () {
+        var ids = selIds();
+        window.location = EDM.urls.exportXlsx + '?' + (ids.length ? 'ids=' + encodeURIComponent(ids.join(',')) : $.param(readFilters()));
+    });
+
+    // ---------------------------------------------------------------- bulk result rendering
+    function renderItems($tbody, items) {
+        var h = '';
+        (items || []).forEach(function (i) {
+            h += '<tr><td>' + esc(i.label) + '</td><td>' + (i.success ? '<span class="edm-badge b-active">OK</span>' : '<span class="edm-badge b-expired">Failed</span>') + '</td><td>' + esc(i.message) + '</td></tr>';
+        });
+        $tbody.html(h || '<tr><td colspan="3" class="text-center text-muted">Nothing to show.</td></tr>');
+    }
+    function summaryText(r, verb) {
+        return (r.preview ? 'Preview - nothing has been changed. ' : '') + r.total + ' record(s): ' + r.succeeded + ' ' + (r.preview ? 'ready' : verb) + ', ' + r.failed + ' failed.';
+    }
+    function showResultModal(title, r, verb) {
+        $('#resultTitle').text(title);
+        $('#resultSummary').attr('class', 'alert ' + (r.failed ? 'alert-warning' : 'alert-success')).text(summaryText(r, verb));
+        renderItems($('#resultTable tbody'), r.items);
+        $('#resultModal').modal('show');
+    }
+    function afterBulk() { dt.draw(false); loadSummary(); }
+
+    // ---------------------------------------------------------------- toolbar bulk actions
+    function bulk(url, body, title, verb) {
+        return postJson(url, body).then(function (r) { showResultModal(title, r, verb); afterBulk(); return r; }).catch(function (e) { fail(e.message); });
+    }
+
+    $(document).on('click', '.js-status', function (e) {
+        e.preventDefault();
+        var st = $(this).data('status'), n = selIds().length;
+        if (!n) return;
+        swal({ title: 'Change status?', text: n + ' document(s) will be marked ' + st + '. The old and new status are recorded in the audit history.', type: 'warning',
+               showCancelButton: true, confirmButtonText: 'Yes, change' }, function (ok) {
+            if (ok) bulk(EDM.urls.bulkUpdate, { ids: selIds(), fields: { documentStatus: st }, preview: false }, 'Status change', 'updated');
+        });
+    });
+
+    $('#btnAssignExpiry').on('click', function () { $('#expDate').val(''); $('#expClear').prop('checked', false); $('#expiryModal').modal('show'); });
+    $('#expApply').on('click', function () {
+        var d = $('#expDate').val(), clear = $('#expClear').prop('checked');
+        if (!d && !clear) { warn('Choose an expiry date or tick "Clear expiry date".'); return; }
+        $('#expiryModal').modal('hide');
+        bulk(EDM.urls.bulkUpdate, { ids: selIds(), fields: { expiryDate: clear ? null : d, clearExpiry: clear }, preview: false }, 'Expiry assignment', 'updated');
+    });
+
+    $('#btnReminder').on('click', function () {
+        var n = selIds().length; if (!n) return;
+        swal({ title: 'Send expiry reminders?', text: 'A reminder is sent to the employee of each of the ' + n + ' selected document(s) (in-app and email where available).', type: 'info',
+               showCancelButton: true, confirmButtonText: 'Send' }, function (ok) {
+            if (ok) bulk(EDM.urls.bulkReminder, { ids: selIds() }, 'Expiry reminders', 'sent');
+        });
+    });
+
+    $('#btnZip').on('click', function () {
+        var ids = selIds(); if (!ids.length) return;
+        var $b = $(this).prop('disabled', true).html('<i class="icon-spinner2 spinner position-left"></i> Preparing ZIP...');
+        fetch(EDM.urls.zip, { method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token(), 'X-Requested-With': 'XMLHttpRequest' },
+            body: JSON.stringify({ ids: ids, includeManifest: $('#zipManifest').prop('checked') }) })
+            .then(function (r) {
+                if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.message || ('Download failed (' + r.status + ').')); });
+                var skipped = parseInt(r.headers.get('X-Zip-Skipped') || '0', 10), included = r.headers.get('X-Zip-Included');
+                var cd = r.headers.get('Content-Disposition') || '', m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+                return r.blob().then(function (b) {
+                    var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = m ? decodeURIComponent(m[1]) : 'Employee-Documents.zip';
+                    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+                    if (skipped > 0) swal({ title: 'ZIP downloaded', text: included + ' file(s) included, ' + skipped + ' could not be found (listed inside the ZIP).', type: 'warning' });
+                });
+            })
+            .catch(function (e) { fail(e.message); })
+            .then(function () { $b.prop('disabled', selIds().length === 0).html('<i class="icon-download position-left"></i> Bulk Download'); });
+    });
+
+    // ---------------------------------------------------------------- Bulk Update tab
+    function updateFields() {
+        var f = { appendRemarks: $('#buAppend').prop('checked') };
+        if ($('#buType').val()) f.documentType = parseInt($('#buType').val(), 10);
+        if ($('#buIssue').val()) f.issueDate = $('#buIssue').val();
+        if ($('#buClearExpiry').prop('checked')) f.clearExpiry = true; else if ($('#buExpiry').val()) f.expiryDate = $('#buExpiry').val();
+        if ($('#buStatus').val()) f.documentStatus = $('#buStatus').val();
+        if ($('#buVerification').length && $('#buVerification').val()) f.verificationStatus = $('#buVerification').val();
+        if ($.trim($('#buRemarks').val())) f.remarks = $.trim($('#buRemarks').val());
+        return f;
+    }
+    function hasUpdate(f) { return f.documentType || f.issueDate || f.expiryDate || f.clearExpiry || f.documentStatus || f.verificationStatus || f.remarks; }
+
+    function runUpdate(preview) {
+        var ids = selIds(), f = updateFields();
+        if (!ids.length) { warn('Select at least one document on All Documents.'); return; }
+        if (!hasUpdate(f)) { warn('Fill at least one field to update.'); return; }
+        var go = function () {
+            postJson(EDM.urls.bulkUpdate, { ids: ids, fields: f, preview: preview }).then(function (r) {
+                $('#buResultWrap').show(); $('#buResultTitle').text(summaryText(r, 'updated'));
+                renderItems($('#buResult tbody'), r.items);
+                if (!preview) afterBulk();
+            }).catch(function (e) { fail(e.message); });
+        };
+        if (preview) go();
+        else swal({ title: 'Apply update?', text: ids.length + ' document(s) will be changed. This is recorded in the audit history.', type: 'warning', showCancelButton: true, confirmButtonText: 'Yes, update' },
+                  function (ok) { if (ok) go(); });
+    }
+    $('#buPreview').on('click', function () { runUpdate(true); });
+    $('#buApply').on('click', function () { runUpdate(false); });
+
+    // ---------------------------------------------------------------- Bulk Delete tab (never one click: type DELETE, then confirm)
+    function syncDeleteButton() { $('#bdRun').prop('disabled', !(selIds().length > 0 && $.trim($('#bdConfirm').val()) === 'DELETE')); }
+    $('#bdConfirm').on('input', syncDeleteButton);
+    $('#bdPreview').on('click', function () {
+        if (!selIds().length) { warn('Select at least one document on All Documents.'); return; }
+        postJson(EDM.urls.bulkDelete, { ids: selIds(), preview: true }).then(function (r) {
+            $('#bdResultWrap').show(); $('#bdResultTitle').text(summaryText(r, 'deleted')); renderItems($('#bdResult tbody'), r.items);
+        }).catch(function (e) { fail(e.message); });
+    });
+    $('#bdRun').on('click', function () {
+        var ids = selIds(); if (!ids.length) return;
+        swal({ title: 'Delete ' + ids.length + ' document(s)?', text: 'They leave the register. The records and stored files are retained (soft delete).', type: 'warning',
+               showCancelButton: true, confirmButtonText: 'Yes, delete them', confirmButtonColor: '#d33' }, function (ok) {
+            if (!ok) return;
+            postJson(EDM.urls.bulkDelete, { ids: ids, reason: $.trim($('#bdReason').val()), preview: false }).then(function (r) {
+                $('#bdResultWrap').show(); $('#bdResultTitle').text(summaryText(r, 'deleted')); renderItems($('#bdResult tbody'), r.items);
+                r.items.forEach(function (i) { if (i.success) delete sel[i.id]; });
+                $('#bdConfirm').val(''); updateSel(); afterBulk();
+            }).catch(function (e) { fail(e.message); });
+        });
+    });
+
+    // =============================================================== BULK UPLOAD
+    var up = { mode: 'employees', emps: [], rows: [], key: 1, mapped: false };
+
+    function upGo(n) {
+        $('.up-step').hide().filter('[data-step="' + n + '"]').show();
+        $('#upSteps li').each(function () { var s = +$(this).data('step'); $(this).toggleClass('active', s === n).toggleClass('done', s < n); });
+    }
+    function upReset() { up = { mode: up.mode, emps: [], rows: [], key: 1, mapped: false }; $('#upEmployees').val(null).trigger('change'); $('#upExcel').val(''); $('#upTable tbody').empty(); upGo(1); }
+
+    // Multi-select employee search (the shared SearchableDropdown skips multi-selects, so it is initialised here).
+    if ($('#upEmployees').length) {
+        $('#upEmployees').select2({
+            width: '100%', placeholder: 'Type employee code or name to search...', allowClear: true, closeOnSelect: false,
+            language: { noResults: function () { return 'No employees found'; }, searching: function () { return 'Searching...'; } },
+            ajax: { url: EDM.urls.empSearch, dataType: 'json', delay: 250, cache: false,
+                data: function (p) { return { type: 'employees', search: p.term || '', page: p.page || 1, pageSize: 20 }; },
+                processResults: function (r) {
+                    var items = (r && (r.items || r.Items)) || [];
+                    return { results: items.map(function (i) {
+                                var code = i.code || i.Code || '', name = i.text || i.Text || '';
+                                return { id: i.id || i.Id, text: (code ? code + ' - ' : '') + name, code: code, name: name };
+                            }),
+                            pagination: { more: !!(r && (r.hasMore || r.HasMore)) } };
+                } }
+        });
+    }
+
+    $('input[name=upMode]').on('change', function () {
+        up.mode = $('input[name=upMode]:checked').val();
+        $('#upModeEmployees').toggle(up.mode === 'employees'); $('#upModeExcel').toggle(up.mode === 'excel');
+    });
+
+    $('#upToStep2').on('click', function () {
+        if (up.mode === 'employees') {
+            var d = $('#upEmployees').select2('data') || [];
+            if (!d.length) { warn('Select at least one employee.'); return; }
+            up.emps = d.map(function (x) { return { id: x.id, code: x.code || '', name: x.name || x.text }; });
+            up.rows = []; renderUpRows(); upGo(2);
+        } else {
+            var f = $('#upExcel')[0].files[0];
+            if (!f) { warn('Choose the mapping workbook.'); return; }
+            var fd = new FormData(); fd.append('file', f);
+            var $b = $(this).prop('disabled', true);
+            fetch(EDM.urls.parse, { method: 'POST', credentials: 'same-origin', headers: { 'RequestVerificationToken': token(), 'X-Requested-With': 'XMLHttpRequest' }, body: fd })
+                .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.success) throw new Error(j.message || 'The mapping file could not be read.'); return j; }); })
+                .then(function (j) {
+                    up.rows = j.rows.map(function (m) {
+                        return { key: up.key++, file: null, name: m.fileName || '', size: null, fromMap: true, rowNo: m.row,
+                                 empCode: m.employeeCode, typeText: m.documentType, number: m.documentNumber || '', docName: m.documentName || '',
+                                 issue: m.issueDate || '', expiry: m.expiryDate || '', issuedBy: m.issuedBy || '', remarks: m.remarks || '',
+                                 errors: m.errors || [], replace: false };
+                    });
+                    renderUpRows(); upGo(2);
+                })
+                .catch(function (e) { fail(e.message); })
+                .then(function () { $b.prop('disabled', false); });
+        }
+    });
+
+    $('#upBrowse').on('click', function (e) { e.preventDefault(); $('#upFiles').click(); });
+    $('#upFiles').on('change', function () { addFiles(this.files); this.value = ''; });
+    $('#upDrop').on('dragover dragenter', function (e) { e.preventDefault(); $(this).addClass('drag'); })
+                .on('dragleave drop', function (e) { e.preventDefault(); $(this).removeClass('drag'); })
+                .on('drop', function (e) { addFiles(e.originalEvent.dataTransfer.files); });
+
+    function guessEmployee(name) {
+        var n = name.toLowerCase();
+        for (var i = 0; i < up.emps.length; i++) {
+            var c = (up.emps[i].code || '').toLowerCase();
+            if (c && n.indexOf(c) === 0 && !/[a-z0-9]/.test(n.charAt(c.length) || ' ')) return up.emps[i].id;
+        }
+        return up.emps.length === 1 ? up.emps[0].id : '';
+    }
+    function guessType(name) {
+        var n = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+        for (var i = 0; i < EDM.types.length; i++) {
+            var w = EDM.types[i].n.toLowerCase().split(/[ \/]/)[0].replace(/[^a-z0-9]/g, '');
+            if (w.length >= 3 && n.indexOf(w) >= 0) return String(EDM.types[i].v);
+        }
+        return $('#upType').val() || '';
+    }
+    function clientCheck(f) {
+        var e = ext(f.name);
+        if (EDM.exts.indexOf(e) < 0) return 'File type ' + (e || '(none)') + ' is not allowed.';
+        if (f.size === 0) return 'The file is empty.';
+        if (f.size > EDM.maxBytes) return 'Larger than ' + (EDM.maxBytes / 1048576) + ' MB.';
+        return '';
+    }
+
+    function addFiles(list) {
+        Array.prototype.forEach.call(list, function (f) {
+            if (up.rows.length >= EDM.maxFiles && !(up.mode === 'excel')) { warn('At most ' + EDM.maxFiles + ' files per upload.'); return; }
+            var err = clientCheck(f);
+            if (up.mode === 'excel') {
+                var row = up.rows.filter(function (r) { return r.fromMap && !r.file && r.name.toLowerCase() === f.name.toLowerCase(); })[0];
+                if (row) { row.file = f; row.size = f.size; if (err) row.errors = (row.errors || []).concat([err]); }
+                else up.rows.push({ key: up.key++, file: f, name: f.name, size: f.size, fromMap: false, errors: [err || 'This file is not in the mapping workbook.'] });
+            } else {
+                up.rows.push({ key: up.key++, file: f, name: f.name, size: f.size, fromMap: false, errors: err ? [err] : [],
+                               employeeId: guessEmployee(f.name), typeValue: guessType(f.name), number: '', issue: '', expiry: '', replace: false });
+            }
+        });
+        renderUpRows();
+    }
+
+    function optsEmp(sel_) { return '<option value="">Select employee</option>' + up.emps.map(function (e) { return '<option value="' + esc(e.id) + '"' + (e.id === sel_ ? ' selected' : '') + '>' + esc(e.code + ' - ' + e.name) + '</option>'; }).join(''); }
+    function optsType(sel_) { return '<option value="">Select type</option>' + EDM.types.map(function (t) { return '<option value="' + t.v + '"' + (String(t.v) === String(sel_) ? ' selected' : '') + '>' + esc(t.n) + '</option>'; }).join(''); }
+
+    function renderUpRows() {
+        var h = '';
+        up.rows.forEach(function (r) {
+            var state = r.errors && r.errors.length ? '<span class="edm-badge b-expired" title="' + esc(r.errors.join(' ')) + '">Error</span>'
+                      : (r.fromMap && !r.file) ? '<span class="edm-badge b-expiring">File missing</span>' : '<span class="edm-badge b-active">Ready</span>';
+            var name = r.name ? esc(r.name) : '<i class="text-muted">(no file name)</i>';
+            if (r.fromMap) {
+                h += '<tr data-key="' + r.key + '"><td>' + name + '</td><td>' + fmtSize(r.size) + '</td><td>' + esc(r.empCode) + '</td><td>' + esc(r.typeText) + '</td><td>' + esc(r.number) +
+                     '</td><td>' + esc(r.issue) + '</td><td>' + esc(r.expiry) + '</td><td><input type="checkbox" class="up-replace" ' + (r.replace ? 'checked' : '') + ' /></td><td>' + state +
+                     '</td><td><a href="#" class="up-del text-danger"><i class="icon-cross2"></i></a></td></tr>';
+            } else {
+                h += '<tr data-key="' + r.key + '"><td>' + name + '</td><td>' + fmtSize(r.size) + '</td>' +
+                     '<td><select class="form-control up-emp no-search">' + optsEmp(r.employeeId) + '</select></td>' +
+                     '<td><select class="form-control up-type no-search">' + optsType(r.typeValue) + '</select></td>' +
+                     '<td><input type="text" class="form-control up-number" maxlength="100" value="' + esc(r.number) + '" /></td>' +
+                     '<td><input type="date" class="form-control up-issue" value="' + esc(r.issue) + '" /></td>' +
+                     '<td><input type="date" class="form-control up-expiry" value="' + esc(r.expiry) + '" /></td>' +
+                     '<td><input type="checkbox" class="up-replace" ' + (r.replace ? 'checked' : '') + ' /></td><td>' + state +
+                     '</td><td><a href="#" class="up-del text-danger"><i class="icon-cross2"></i></a></td></tr>';
+            }
+        });
+        $('#upTable tbody').html(h || '<tr><td colspan="10" class="text-center text-muted">No files yet. Drop files above.</td></tr>');
+    }
+    function rowOf(el) { var k = +$(el).closest('tr').data('key'); return up.rows.filter(function (r) { return r.key === k; })[0]; }
+    $('#upTable').on('change', '.up-emp', function () { rowOf(this).employeeId = this.value; })
+                 .on('change', '.up-type', function () { rowOf(this).typeValue = this.value; })
+                 .on('input', '.up-number', function () { rowOf(this).number = this.value; })
+                 .on('change', '.up-issue', function () { rowOf(this).issue = this.value; })
+                 .on('change', '.up-expiry', function () { rowOf(this).expiry = this.value; })
+                 .on('change', '.up-replace', function () { rowOf(this).replace = this.checked; })
+                 .on('click', '.up-del', function (e) { e.preventDefault(); var r = rowOf(this); up.rows = up.rows.filter(function (x) { return x !== r; }); renderUpRows(); });
+    $('[data-upback]').on('click', function () { upGo(+$(this).data('upback')); });
+
+    // ---- step 3: preview (server validates employee, type, dates and duplicates - no file is stored yet)
+    $('#upToStep3').on('click', function () {
+        if (!up.rows.length) { warn('Add at least one file.'); return; }
+        var items = [];
+        up.rows.forEach(function (r) {
+            r.v = null; r.pre = [];
+            if (r.errors && r.errors.length) { r.pre = r.errors.slice(); return; }
+            if (!r.file) { r.pre = ['No file was added for this row.']; return; }
+            if (!r.fromMap) {
+                if (!r.employeeId) r.pre.push('Choose the employee.');
+                if (!r.typeValue) r.pre.push('Choose the document type.');
+                if (r.issue && r.expiry && r.expiry < r.issue) r.pre.push('Expiry Date cannot be earlier than Issue Date.');
+            } else if (r.issue && r.expiry && r.expiry < r.issue) r.pre.push('Expiry Date cannot be earlier than Issue Date.');
+            if (r.pre.length) return;
+            items.push(r.fromMap
+                ? { key: r.key, employeeCode: r.empCode, documentTypeText: r.typeText, documentNumber: r.number || null, issueDate: r.issue || null, expiryDate: r.expiry || null, replace: !!r.replace, fileName: r.name }
+                : { key: r.key, employeeId: r.employeeId, documentType: parseInt(r.typeValue, 10), documentNumber: r.number || null, issueDate: r.issue || null, expiryDate: r.expiry || null, replace: !!r.replace, fileName: r.name });
+        });
+
+        var show = function (results) {
+            (results || []).forEach(function (v) { var r = up.rows.filter(function (x) { return x.key === v.key; })[0]; if (r) r.v = v; });
+            var ready = 0, bad = 0, h = '', i = 0;
+            up.rows.forEach(function (r) {
+                var errs = (r.pre || []).concat(r.v ? r.v.errors : []), warns = r.v ? r.v.warnings : [];
+                var ok = errs.length === 0 && r.v; r.ready = !!ok; if (ok) ready++; else bad++;
+                var res = ok ? '<span class="edm-badge b-active">Ready</span>' + (r.v.willReplace ? ' <span class="edm-badge b-expiring">Replaces existing</span>' : '') +
+                               (warns.length ? '<div class="text-warning small">' + esc(warns.join(' ')) + '</div>' : '')
+                            : '<span class="edm-badge b-expired">Will be skipped</span><div class="text-danger small">' + esc(errs.join(' ')) + '</div>';
+                h += '<tr><td>' + (++i) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.v && r.v.employeeName ? (r.v.employeeCode + ' - ' + r.v.employeeName) : (r.empCode || '')) +
+                     '</td><td>' + esc(r.v && r.v.documentTypeText ? r.v.documentTypeText : (r.typeText || '')) + '</td><td>' + res + '</td></tr>';
+            });
+            $('#upPreview tbody').html(h);
+            $('#upPreviewSummary').attr('class', 'alert ' + (bad ? 'alert-warning' : 'alert-success'))
+                .text(ready + ' file(s) ready to upload' + (bad ? ', ' + bad + ' will be skipped (fix them on the previous step to include them).' : '.'));
+            $('#upExecute').prop('disabled', ready === 0);
+            upGo(3);
+        };
+
+        if (!items.length) { show([]); return; }
+        postJson(EDM.urls.validate, { items: items }).then(show).catch(function (e) { fail(e.message); });
+    });
+
+    // ---- step 4: upload in small batches (progress + a result per file; one failure never stops the rest)
+    $('#upExecute').on('click', function () {
+        var todo = up.rows.filter(function (r) { return r.ready; });
+        if (!todo.length) return;
+        var batches = [], cur = [], bytes = 0;
+        todo.forEach(function (r) {
+            if (cur.length >= 10 || (bytes + r.size > 20 * 1048576 && cur.length)) { batches.push(cur); cur = []; bytes = 0; }
+            cur.push(r); bytes += r.size;
+        });
+        if (cur.length) batches.push(cur);
+
+        upGo(4); $('#upProgressWrap').show(); setProgress(0);
+        $('#upResultSummary').attr('class', 'alert alert-info').text('Uploading...'); $('#upResult tbody').empty(); $('#upRetry').hide();
+        var done = 0, ok = 0, bad = 0, no = 0, rowsHtml = '';
+
+        function line(name, success, msg, action) {
+            no++; rowsHtml += '<tr><td>' + no + '</td><td>' + esc(name) + '</td><td>' + (success ? '<span class="edm-badge b-active">' + esc(action || 'OK') + '</span>' : '<span class="edm-badge b-expired">Failed</span>') + '</td><td>' + esc(msg) + '</td></tr>';
+        }
+        function setProgress(p) { $('#upProgress').css('width', p + '%').text(Math.round(p) + '%'); }
+
+        // rows that were not ready are reported too - nothing is silently dropped
+        up.rows.filter(function (r) { return !r.ready; }).forEach(function (r) { bad++; line(r.name, false, 'Skipped - ' + (((r.pre || []).concat(r.v ? r.v.errors : [])).join(' ') || 'not ready')); });
+
+        var chain = Promise.resolve();
+        batches.forEach(function (b) {
+            chain = chain.then(function () {
+                var fd = new FormData(), meta = [];
+                b.forEach(function (r) {
+                    var v = r.v || {};
+                    meta.push({ key: r.key, employeeId: r.fromMap ? v.employeeId : r.employeeId, documentType: r.fromMap ? v.documentType : parseInt(r.typeValue, 10),
+                                documentNumber: r.number || null, documentName: r.docName || null, issueDate: r.issue || null, expiryDate: r.expiry || null,
+                                issuedBy: r.issuedBy || $('#upIssuedBy').val() || null, remarks: r.remarks || null, replace: !!r.replace });
+                    fd.append('file_' + r.key, r.file, r.name);
+                });
+                fd.append('items', JSON.stringify(meta));
+                return fetch(EDM.urls.execute, { method: 'POST', credentials: 'same-origin', headers: { 'RequestVerificationToken': token(), 'X-Requested-With': 'XMLHttpRequest' }, body: fd })
+                    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.results) throw new Error(j.message || ('Upload failed (' + r.status + ').')); return j.results; }); })
+                    .then(function (res) {
+                        res.forEach(function (x) { var row = b.filter(function (r) { return r.key === x.key; })[0]; row.done = !!x.success; if (x.success) ok++; else bad++; line(x.fileName || (row && row.name), x.success, x.message, x.action); });
+                    })
+                    .catch(function (e) { b.forEach(function (r) { bad++; line(r.name, false, e.message); }); })
+                    .then(function () { done += b.length; setProgress(done * 100 / todo.length); $('#upResult tbody').html(rowsHtml); });
+            });
+        });
+        chain.then(function () {
+            $('#upProgressWrap').hide();
+            $('#upResultSummary').attr('class', 'alert ' + (bad ? 'alert-warning' : 'alert-success')).text(ok + ' file(s) uploaded, ' + bad + ' failed or skipped.');
+            if (bad) $('#upRetry').show();
+            afterBulk();
+        });
+    });
+
+    $('#upRetry').on('click', function () { up.rows = up.rows.filter(function (r) { return !r.done; }); up.rows.forEach(function (r) { r.errors = []; }); renderUpRows(); upGo(2); });
+    $('#upAgain').on('click', upReset);
+
+    // ---------------------------------------------------------------- start
+    restoreFilters();
+    updateSel();
+    loadSummary();
+    dt.draw();
+})();
+</script>

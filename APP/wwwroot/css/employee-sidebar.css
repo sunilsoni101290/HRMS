@@ -1,0 +1,118 @@
+/* Employee Self-Service sidebar. Scoped to .ed-side, which only _EmployeeSidebar.cshtml renders,
+   so the Admin / System Configurator sidebar is not affected. */
+:root { --ed-nav-h: 56px; --ed-side-w: 260px; }
+
+.sidebar-main.ed-side { background: linear-gradient(180deg, #0f2a5c 0%, #0a1d45 100%) !important; border: 0; box-shadow: 4px 0 18px rgba(8, 20, 50, .18); }
+.ed-side .sidebar-content { display: flex; flex-direction: column; background: transparent; position: sticky; top: var(--ed-nav-h); height: calc(100vh - var(--ed-nav-h)); font-family: 'Inter', 'Roboto', system-ui, sans-serif; }
+.ed-side ul { list-style: none; margin: 0; padding: 0; }
+.ed-side a { text-decoration: none; }
+
+/* ---------- menu ---------- */
+.ed-nav { flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; padding: 6px 12px 12px; scrollbar-width: thin; scrollbar-color: #2b4a85 transparent; }
+.ed-nav::-webkit-scrollbar { width: 6px; } .ed-nav::-webkit-scrollbar-thumb { background: #2b4a85; border-radius: 6px; }
+.ed-nav > ul > li + li { margin-top: 3px; }
+
+.ed-item > a { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; color: #dbe6f7 !important; font-size: 14.5px; font-weight: 500; line-height: 1.2; transition: background .16s, color .16s, transform .16s; position: relative; }
+.ed-item > a:hover { background: rgba(255, 255, 255, .09); color: #fff !important; }
+.ed-ic { width: 20px !important; height: 20px !important; stroke-width: 1.9; flex: none; opacity: .95; }
+.ed-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ed-chev { width: 16px !important; height: 16px !important; flex: none; opacity: .75; transition: transform .22s; }
+
+/* current page */
+.ed-item.is-current > a { background: #2563eb; color: #fff !important; box-shadow: 0 6px 16px rgba(37, 99, 235, .35); font-weight: 600; }
+
+/* groups */
+.ed-item.has-sub.has-current > a { color: #fff !important; background: rgba(255, 255, 255, .07); }
+.ed-item.has-sub.is-open > a .ed-chev { transform: rotate(180deg); }
+.ed-sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s ease; }
+.ed-item.is-open > .ed-sub { grid-template-rows: 1fr; }
+.ed-sub > ul { overflow: hidden; min-height: 0; margin-left: 21px; padding-left: 10px; border-left: 1px solid rgba(157, 180, 222, .25); }
+.ed-item.is-open > .ed-sub > ul { padding-top: 4px; padding-bottom: 4px; }
+.ed-sub li a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; color: #b9cbe9 !important; font-size: 13.5px; transition: background .16s, color .16s; }
+.ed-sub li a:hover { background: rgba(255, 255, 255, .08); color: #fff !important; }
+.ed-sub li.is-current > a { background: rgba(37, 99, 235, .85); color: #fff !important; font-weight: 600; }
+
+/* "coming soon" modules */
+.ed-item.is-soon > a { opacity: .6; cursor: default; }
+.ed-soon { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; background: rgba(255, 255, 255, .14); color: #cfe0fb; border-radius: 99px; padding: 2px 7px; }
+
+/* badges */
+.ed-badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 1; }
+.ed-badge[hidden] { display: none !important; }
+.ed-sub .ed-badge { height: 18px; min-width: 18px; font-size: 10.5px; }
+
+/* ---------- mobile app promo ---------- */
+.ed-app { flex: none; margin: 8px 12px 14px; padding: 14px; border-radius: 16px; background: linear-gradient(160deg, #17366f 0%, #112a5a 100%); border: 1px solid rgba(157, 180, 222, .22); color: #fff; display: grid; grid-template-columns: 62px 1fr; gap: 6px 12px; align-items: center; }
+.ed-phone { width: 62px; height: auto; grid-row: span 1; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .35)); }
+.ed-app-t b { display: block; font-size: 15px; line-height: 1.2; font-weight: 700; }
+.ed-app-t span { display: block; font-size: 12px; color: #b9cbe9; margin-top: 3px; line-height: 1.3; }
+.ed-app-btn { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 10px; background: #fff; color: #0f2a5c !important; font-weight: 700; font-size: 14px; transition: transform .15s, box-shadow .15s; }
+.ed-app-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(0, 0, 0, .25); }
+.ed-app-btn [data-lucide], .ed-app-btn .lucide { width: 17px; height: 17px; }
+
+/* short screens: tighten so the promo never pushes the menu out of view */
+@media (max-height: 760px) { .ed-app { grid-template-columns: 1fr; } .ed-phone { display: none; } .ed-brand { padding-top: 10px; } }
+
+/* ---------- tablet / phone ---------- */
+@media (max-width: 768px) {
+    .ed-side .sidebar-content { position: static; height: 100%; min-height: 100vh; }
+    .ed-nav { padding-bottom: 20px; }
+}
+
+/* =====================================================================================================
+   Employee Self-Service header (_EmployeeNavbar.cshtml) - navy brand block over the sidebar + white bar
+   ===================================================================================================== */
+body.navbar-top { padding-top: var(--ed-nav-h) !important; }
+body.ed-side-hidden .ed-side { display: none; }
+
+.navbar.ed-header { position: fixed; top: 0; left: 0; right: 0; z-index: 1030; height: 56px; min-height: 56px; margin: 0; padding: 0; display: flex; align-items: stretch;
+    background: #fff !important; border: 0; border-bottom: 1px solid #e3e8f0; box-shadow: 0 1px 3px rgba(15, 23, 42, .05); font-family: 'Inter', 'Roboto', system-ui, sans-serif; }
+.ed-header::before, .ed-header::after { display: none !important; }
+.ed-hl { width: var(--ed-side-w); flex: none; background: #0f2a5c; display: flex; align-items: center; padding: 0 14px; }
+.ed-hbrand { display: flex; align-items: center; gap: 10px; color: #fff !important; text-decoration: none; min-width: 0; }
+.ed-logo { width: 38px; height: 42px; background: #fff; border-radius: 9px; display: grid; place-items: center; flex: none; padding: 4px; }
+.ed-logo img { max-width: 100%; max-height: 100%; display: block; }
+.ed-ht b { display: block; font-size: 16.5px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+.ed-ht small { display: block; font-size: 11.5px; color: #9db4de; font-weight: 500; white-space: nowrap; }
+
+.ed-hbar { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 14px; }
+.ed-burger { width: 38px; height: 38px; border: 0; background: transparent; border-radius: 9px; display: grid; place-items: center; color: #334155; cursor: pointer; flex: none; }
+.ed-burger:hover { background: #f1f5f9; }
+.ed-burger [data-lucide], .ed-burger .lucide { width: 22px; height: 22px; }
+
+.ed-hsearch { position: relative; flex: 0 1 560px; min-width: 0; }
+.ed-hsearch input { width: 100%; height: 40px; border: 1px solid #e3e8f0; border-radius: 12px; padding: 0 78px 0 40px; background: #f6f8fb; font-size: 13.5px; color: #0f172a; outline: none; }
+.ed-hsearch input:focus { background: #fff; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+.ed-hsearch > [data-lucide], .ed-hsearch > .lucide { position: absolute; left: 13px; top: 12px; width: 17px; height: 17px; color: #64748b; }
+.ed-hsearch kbd { position: absolute; right: 10px; top: 9px; font-size: 11px; color: #64748b; border: 1px solid #e3e8f0; background: #fff; border-radius: 6px; padding: 2px 7px; font-family: inherit; }
+.ed-search-res { position: absolute; z-index: 1040; left: 0; right: 0; top: 46px; background: #fff; border: 1px solid #e3e8f0; border-radius: 12px; box-shadow: 0 14px 30px rgba(15, 23, 42, .14); padding: 6px; max-height: 360px; overflow-y: auto; }
+.ed-search-res[hidden] { display: none !important; }
+.ed-search-res a, .ed-search-res .none { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; color: #0f172a !important; font-size: 13px; text-decoration: none; }
+.ed-search-res a:hover { background: #eef4ff; } .ed-search-res .none { color: #64748b; }
+.ed-search-res [data-lucide], .ed-search-res .lucide { width: 15px; height: 15px; color: #64748b; }
+
+.ed-hnav { margin: 0 0 0 auto; float: none; display: flex; align-items: center; gap: 2px; flex: none; }
+.ed-hnav > li { float: none; position: relative; }
+.ed-hnav > li > a { display: flex !important; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 10px !important; border-radius: 10px; color: #334155 !important; background: transparent !important; }
+.ed-hnav > li > a:hover, .ed-hnav > li.open > a { background: #f1f5f9 !important; }
+.ed-hnav [data-lucide], .ed-hnav .lucide { width: 21px; height: 21px; }
+.ed-hnav .icon-bell2 { font-size: 20px; }
+.ed-hnav #notifBadge { position: absolute !important; top: 3px !important; right: 3px !important; left: auto !important; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; background: #ef4444 !important; color: #fff; font-size: 10px; line-height: 17px; font-weight: 700; }
+.ed-hnav .dropdown-menu { margin-top: 8px; border: 1px solid #e3e8f0; border-radius: 12px; box-shadow: 0 14px 30px rgba(15, 23, 42, .14); }
+
+.ed-user > a { gap: 9px; padding: 0 8px 0 6px !important; }
+.ed-user img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; border: 2px solid #e3e8f0 !important; margin: 0 !important; background: #fff; }
+.ed-uname { font-weight: 600; font-size: 14px; color: #0f172a; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ed-uchev { width: 16px !important; height: 16px !important; color: #64748b; }
+
+.ed-apps .dropdown-menu { padding: 8px; min-width: 250px; }
+.ed-apps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ed-apps-grid a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 10px; color: #334155 !important; font-size: 12px; text-align: center; text-decoration: none; }
+.ed-apps-grid a:hover { background: #eef4ff; color: #2563eb !important; }
+.ed-apps-grid [data-lucide], .ed-apps-grid .lucide { width: 22px; height: 22px; }
+
+@media (max-width: 991px) { .ed-uname, .ed-uchev { display: none; } .ed-hsearch kbd { display: none; } .ed-hsearch input { padding-right: 12px; } }
+@media (max-width: 768px) {
+    .ed-hl { width: auto; padding: 0 10px; } .ed-ht { display: none; }
+    .ed-hbar { gap: 6px; padding: 0 8px; } .ed-hsearch { display: none; }
+}

@@ -26,7 +26,7 @@ namespace APP.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(int? month, int? year, string? departmentId, string? employeeId)
+        public async Task<IActionResult> Index(int? month, int? year, string? departmentId, string? employeeId, string? branchIds = null, string? status = null)
         {
             var today = DateTime.Today;
             int m = month ?? today.Month;
@@ -38,21 +38,24 @@ namespace APP.Controllers
             ViewBag.SelectedDepartmentId = departmentId;
             ViewBag.SelectedEmployeeId = employeeId;
 
-            await BindDropdowns(departmentId, employeeId);
+            // Branch / Department / Employee / Status now come from the shared BranchEmployeeFilter component
+            // (loaded on demand, branch-authorized) - the old "load every employee into a dropdown" is gone.
+            ViewBag.SelectedBranchIds = branchIds;
+            ViewBag.SelectedStatus = status;
 
-            var data = await _apiService.GetAsync<List<AttendanceSummaryRowDto>>(BuildUrl(m, y, departmentId, employeeId));
+            var data = await _apiService.GetAsync<List<AttendanceSummaryRowDto>>(BuildUrl(m, y, departmentId, employeeId, branchIds, status));
 
             return View(data ?? new List<AttendanceSummaryRowDto>());
         }
 
         [HttpGet]
-        public async Task<IActionResult> Export(int? month, int? year, string? departmentId, string? employeeId)
+        public async Task<IActionResult> Export(int? month, int? year, string? departmentId, string? employeeId, string? branchIds = null, string? status = null)
         {
             var today = DateTime.Today;
             int m = month ?? today.Month;
             int y = year ?? today.Year;
 
-            var data = await _apiService.GetAsync<List<AttendanceSummaryRowDto>>(BuildUrl(m, y, departmentId, employeeId))
+            var data = await _apiService.GetAsync<List<AttendanceSummaryRowDto>>(BuildUrl(m, y, departmentId, employeeId, branchIds, status))
                 ?? new List<AttendanceSummaryRowDto>();
 
             var bytes = _excelEngine.Export(data, GetExportColumns(), "Attendance Summary");
@@ -65,7 +68,7 @@ namespace APP.Controllers
                 fileName);
         }
 
-        private static string BuildUrl(int month, int year, string? departmentId, string? employeeId)
+        private static string BuildUrl(int month, int year, string? departmentId, string? employeeId, string? branchIds = null, string? status = null)
         {
             var url = $"attendanceinsights/summary?month={month}&year={year}";
 
@@ -74,6 +77,12 @@ namespace APP.Controllers
 
             if (!string.IsNullOrWhiteSpace(employeeId))
                 url += $"&employeeId={Uri.EscapeDataString(employeeId)}";
+
+            if (!string.IsNullOrWhiteSpace(branchIds))
+                url += $"&branchIds={Uri.EscapeDataString(branchIds)}";
+
+            if (!string.IsNullOrWhiteSpace(status))
+                url += $"&employmentStatus={Uri.EscapeDataString(status)}";
 
             return url;
         }
@@ -96,15 +105,6 @@ namespace APP.Controllers
                 new ExcelColumn<AttendanceSummaryRowDto>("Overtime Hours", d => d.OvertimeHours, (d, v) => d.OvertimeHours = decimal.TryParse(v, out var dec) ? dec : 0),
                 new ExcelColumn<AttendanceSummaryRowDto>("Regularization Count", d => d.RegularizationCount, (d, v) => d.RegularizationCount = int.TryParse(v, out var i) ? i : 0),
             };
-        }
-
-        private async Task BindDropdowns(string? selectedDepartmentId, string? selectedEmployeeId)
-        {
-            var departments = await _apiService.GetAsync<List<DropdownDto>>("dropdown/department");
-            ViewBag.DepartmentList = new SelectList(departments, "Value", "Text", selectedDepartmentId);
-
-            var employees = await _apiService.GetAsync<List<DropdownDto>>("dropdown/employee");
-            ViewBag.EmployeeList = new SelectList(employees, "Value", "Text", selectedEmployeeId);
         }
     }
 }

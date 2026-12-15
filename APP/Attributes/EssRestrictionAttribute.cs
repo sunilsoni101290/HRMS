@@ -193,8 +193,10 @@ namespace APP.Attributes
                 },
                 ["EmployeeDocument"] = new(StringComparer.OrdinalIgnoreCase)
                 {
-                    "Index", "Create", "Edit", "Delete", "Verify", "UnVerify",
-                    "Expired", "Expiring"
+                    "Index", "Create", "Edit", "Delete", "Verify", "UnVerify", "Reject",
+                    "Expired", "Expiring", "Data", "Summary", "Reveal",
+                    "BulkUpdate", "BulkDelete", "BulkReminder", "BulkUploadValidate", "BulkUploadExecute",
+                    "BulkDownload", "DownloadMappingTemplate", "ParseMapping", "Export"
                 },
                 ["EmployeeTask"] = new(StringComparer.OrdinalIgnoreCase)
                 {

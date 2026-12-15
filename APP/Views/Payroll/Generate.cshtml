@@ -519,6 +519,14 @@
                             "Warnings",
                             "warnings",
                             []
+                        ) || [],
+
+                    breakdown:
+                        prop(
+                            emp,
+                            "Breakdown",
+                            "breakdown",
+                            []
                         ) || []
                 };
             }
@@ -2901,7 +2909,7 @@ debugger;
                         ? '<input type="checkbox" class="emp-check" value="' + escapeHtml(emp.employeeId) + '" ' + (checked ? "checked " : "") + '/>'
                         : '<input type="checkbox" disabled title="Cannot be selected" aria-label="' + escapeHtml(emp.employeeName || emp.employeeId) + ' cannot be selected" />';
 
-                    var hasDetails = !emp.canProcess || emp.alreadyProcessed || (emp.warnings && emp.warnings.length > 0);
+                    var hasDetails = !emp.canProcess || emp.alreadyProcessed || (emp.warnings && emp.warnings.length > 0) || (emp.breakdown && emp.breakdown.length > 0);
                     var detailsBtn = hasDetails
                         ? '<button type="button" class="pg-details-btn emp-details-btn" data-id="' + escapeHtml(emp.employeeId) + '" title="View details" aria-label="View details for ' + escapeHtml(emp.employeeName || emp.employeeId) + '"><i class="bi bi-info-lg"></i></button>'
                         : '<span class="text-muted">&mdash;</span>';
@@ -3104,6 +3112,17 @@ debugger;
                     rows.push(
                         '<div class="empdetail-field"><div><div class="empdetail-field-label">Warnings</div>' +
                         '<div class="empdetail-field-value"><ul style="margin:2px 0 0;padding-left:18px;">' + warningItems + '</ul></div></div></div>'
+                    );
+                }
+
+                if (emp.breakdown && emp.breakdown.length > 0) {
+                    var bdItems = $.map(emp.breakdown, function (w) {
+                        return '<li>' + escapeHtml(w) + '</li>';
+                    }).join("");
+
+                    rows.push(
+                        '<div class="empdetail-field"><div><div class="empdetail-field-label">Calculation breakdown (calendar days of the month)</div>' +
+                        '<div class="empdetail-field-value"><ul style="margin:2px 0 0;padding-left:18px;">' + bdItems + '</ul></div></div></div>'
                     );
                 }
 

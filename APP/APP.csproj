@@ -7,9 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="Data\**" />
     <Compile Remove="wwwroot\images\companylogo\**" />
+    <Content Remove="Data\**" />
     <Content Remove="wwwroot\images\companylogo\**" />
+    <EmbeddedResource Remove="Data\**" />
     <EmbeddedResource Remove="wwwroot\images\companylogo\**" />
+    <None Remove="Data\**" />
     <None Remove="wwwroot\images\companylogo\**" />
   </ItemGroup>
 
@@ -18,7 +22,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Data\" />
     <Folder Include="Models\Employee\" />
     <Folder Include="Utilities\" />
     <Folder Include="wwwroot\js\" />
@@ -46,6 +49,7 @@
          Application/API layer never references it. Run `dotnet restore`
          after pulling this change. -->
     <PackageReference Include="QRCoder" Version="1.4.3" />
+    <PackageReference Include="QuestPDF" Version="2024.12.3" />
   </ItemGroup>
 
   <ItemGroup>

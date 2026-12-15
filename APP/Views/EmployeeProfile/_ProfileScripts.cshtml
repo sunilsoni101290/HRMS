@@ -1,0 +1,66 @@
+<script>
+(function () {
+    var $root = $('.ep'); if (!$root.length) return;
+    var emp = $root.data('emp');
+    var tok = function () { return $('#epTokenForm input[name="__RequestVerificationToken"]').val(); };
+    function post(url, data) {
+        return $.ajax({ url: url, type: 'POST', contentType: 'application/json', data: JSON.stringify(data || {}), headers: { 'RequestVerificationToken': tok() } });
+    }
+    function msg(x) { return (x && x.responseJSON && (x.responseJSON.message || x.responseJSON.Message)) || 'Request failed. Please try again.'; }
+
+    // ---- lazy tabs (load once; Retry reloads)
+    function loadInto($pane, url) {
+        $pane.html('<div class="ep-loading"><i class="bi bi-hourglass-split"></i> Loading…</div>');
+        $.get(url).done(function (h) { $pane.html(h).data('loaded', true); })
+            .fail(function () { $pane.html('<div class="alert alert-warning">Could not load this section. <a href="#" class="ep-retry">Retry</a></div>'); });
+    }
+    $('#epTabs a[data-lazy]').on('shown.bs.tab', function () {
+        var $p = $($(this).attr('href')); if (!$p.data('loaded')) { $p.data('url', $(this).data('lazy')); loadInto($p, $(this).data('lazy')); }
+    });
+    $root.on('click', '.ep-retry', function (e) { e.preventDefault(); var $p = $(this).closest('.tab-pane'); loadInto($p, $p.data('url')); });
+    $root.on('click', '.ep-att-nav', function (e) {
+        e.preventDefault(); var $p = $(this).closest('.tab-pane');
+        loadInto($p, $('#epTabs a[href="#attendance"]').data('lazy') + '&year=' + $(this).data('year') + '&month=' + $(this).data('month'));
+    });
+    var $mini = $('#epDocMini'); if ($mini.length) $.get($mini.data('lazy')).done(function (h) { $mini.html(h); }).fail(function () { $mini.empty(); });
+
+    // ---- in-page navigation
+    $root.on('click', '.ep-goto', function (e) { e.preventDefault(); $('#epTabs a[href="' + $(this).attr('href') + '"]').tab('show'); window.scrollTo(0, 0); });
+    $root.on('click', '.ep-passport-link', function (e) { e.preventDefault(); $('#epPassportTab').tab('show'); });
+    $root.on('click', '.ep-open-modal', function () { $($(this).data('modal')).modal('show'); });
+    $('#epBtnPhoto').on('click', function () { $('#epPhotoModal').modal('show'); });
+    $('#epPhotoInput').on('change', function (e) { var f = e.target.files && e.target.files[0]; if (!f) return; var r = new FileReader(); r.onload = function (ev) { $('#epPhotoPreview').attr('src', ev.target.result); }; r.readAsDataURL(f); });
+    $('#epPrint').on('click', function (e) { e.preventDefault(); window.print(); });
+    var h = (location.hash || '').replace('#', ''); if (h && $('#epTabs a[href="#' + h + '"]').length) $('#epTabs a[href="#' + h + '"]').tab('show');
+
+    // ---- change status
+    $('#epBtnStatus').on('click', function () { $('#epStatusErr').hide(); $('#epStatusModal').modal('show'); });
+    $('#epStatusSave').on('click', function () {
+        var $b = $(this).prop('disabled', true);
+        post('@Url.Action("ChangeStatus", "EmployeeProfile", new { id = "__ID__" })'.replace('__ID__', emp), { status: $('#epNewStatus').val(), reason: $('#epStatusReason').val() })
+            .done(function () { location.reload(); })
+            .fail(function (x) { $('#epStatusErr').text(msg(x)).show(); $b.prop('disabled', false); });
+    });
+
+    // ---- personal / contact
+    $('#epPersonalSave').on('click', function () {
+        var $b = $(this).prop('disabled', true);
+        post('@Url.Action("SavePersonal", "EmployeeProfile", new { id = "__ID__" })'.replace('__ID__', emp), { fatherName: $('#pFather').val(), motherName: $('#pMother').val(), category: $('#pCategory').val(), bloodGroup: $('#pBlood').val(), religion: $('#pReligion').val(), languages: $('#pLang').val() })
+            .done(function () { location.reload(); }).fail(function (x) { $('#epPersonalErr').text(msg(x)).show(); $b.prop('disabled', false); });
+    });
+    $('#epContactSave').on('click', function () {
+        var $b = $(this).prop('disabled', true);
+        post('@Url.Action("SaveContact", "EmployeeProfile", new { id = "__ID__" })'.replace('__ID__', emp), { alternateMobile: $('#cMobile').val(), personalEmail: $('#cEmail').val(), currentAddress: $('#cCurrent').val(), permanentAddress: $('#cPermanent').val(), city: $('#cCity').val(), state: $('#cState').val() })
+            .done(function () { location.reload(); }).fail(function (x) { $('#epContactErr').text(msg(x)).show(); $b.prop('disabled', false); });
+    });
+
+    // ---- audited reveal (auto-hides after 20s)
+    $root.on('click', '.ep-reveal', function (e) {
+        e.preventDefault(); var $a = $(this), key = $a.data('key'), $v = $('.ep-kyc-val[data-key="' + key + '"]');
+        if ($a.data('busy')) return; $a.data('busy', true);
+        post('@Url.Action("RevealKyc", "EmployeeProfile", new { id = "__ID__", key = "__K__" })'.replace('__ID__', emp).replace('__K__', key))
+            .done(function (r) { $v.text(r.number); setTimeout(function () { $v.text($v.data('masked')); }, 20000); })
+            .fail(function (x) { alert(msg(x)); }).always(function () { $a.data('busy', false); });
+    });
+})();
+</script>

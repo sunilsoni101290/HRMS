@@ -1,0 +1,155 @@
+@using Application.DTOs.StatutoryReports
+@using Microsoft.AspNetCore.Mvc.Rendering
+@model APP.Controllers.StatutoryReportRunVm
+@{
+    var info = Model.Info; var f = Model.Filter; var t = Model.Table;
+    ViewData["Title"] = string.IsNullOrEmpty(info.Title) ? "Statutory Report" : info.Title;
+    var filters = (info.Filters ?? "period").Split(',');
+    bool period = filters.Contains("period"), asOn = filters.Contains("asOn"), reason = filters.Contains("reason"), retirement = filters.Contains("retirement"), emp = filters.Contains("employee");
+    string[] months = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
+    string Sel(SelectList? l, string name, string? current, string all)
+    {
+        var sb = new System.Text.StringBuilder($"<select name=\"{name}\" class=\"form-control\"><option value=\"\">{all}</option>");
+        if (l != null) foreach (var i in l) sb.Append($"<option value=\"{System.Net.WebUtility.HtmlEncode(i.Value)}\"{(i.Value == current ? " selected" : "")}>{System.Net.WebUtility.HtmlEncode(i.Text)}</option>");
+        return sb.Append("</select>").ToString();
+    }
+    int pages = t.PageSize > 0 ? (int)Math.Ceiling(t.TotalRows / (double)t.PageSize) : 1;
+    string Page(int p)
+    {
+        var q = new List<string> { "reportKey=" + Uri.EscapeDataString(info.Key) };
+        void A(string k, object? v) { if (v != null && !string.IsNullOrWhiteSpace(Convert.ToString(v))) q.Add(k + "=" + Uri.EscapeDataString(v is DateTime d ? d.ToString("yyyy-MM-dd") : Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture)!)); }
+        A("CompanyId", f.CompanyId); A("BranchId", f.BranchId); A("DepartmentId", f.DepartmentId); A("DesignationId", f.DesignationId); A("EmployeeId", f.EmployeeId);
+        A("EmploymentType", f.EmploymentType); A("EmploymentStatus", f.EmploymentStatus); A("Year", f.Year); A("Month", f.Month); A("FinancialYearId", f.FinancialYearId);
+        A("FromDate", f.FromDate); A("ToDate", f.ToDate); A("AsOnDate", f.AsOnDate); A("SeparationReason", f.SeparationReason); A("RetirementAge", f.RetirementAge); A("StatutoryCategory", f.StatutoryCategory); A("View", f.View);
+        A("PageSize", f.PageSize); q.Add("Page=" + p);
+        return Url.Action("Run", "StatutoryReport") + "?" + string.Join("&", q);
+    }
+    string Export(string action)
+    {
+        var u = Page(1); return u.Replace("/Run?", "/" + action + "?");
+    }
+}
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-file-earmark-bar-graph"></i> @ViewData["Title"]</h5>
+        <div class="heading-elements"><a asp-action="Index" class="btn btn-default btn-xs">&larr; Report Center</a></div>
+    </div>
+    <div class="panel-body">
+        @if (ViewBag.Error != null) { <div class="alert alert-danger">@ViewBag.Error</div> }
+        @if (TempData["GlobalError"] != null) { <div class="alert alert-danger">@TempData["GlobalError"]</div> }
+        @if (!string.IsNullOrEmpty(info.Description)) { <p class="text-muted">@info.Description</p> }
+
+        @if (info.Available)
+        {
+        <form method="get" asp-action="Run" class="row">
+            <input type="hidden" name="reportKey" value="@info.Key" />
+            <div class="col-md-3 form-group"><label>Company</label>@Html.Raw(Sel(ViewBag.CompanyList as SelectList, "CompanyId", f.CompanyId, "-- All --"))</div>
+            <div class="col-md-9 form-group">
+                @await Component.InvokeAsync("BranchEmployeeFilter", new { options = new APP.ViewComponents.BranchEmployeeFilterOptions
+                {
+                    Id = "stFilter",
+                    ShowStatus = false, ShowClearButton = false, PreselectFromQuery = false,
+                    BranchName = "BranchId", DepartmentName = "DepartmentId", EmployeeName = "EmployeeId",
+                    SelectedBranchIds = f.BranchId, SelectedDepartmentId = f.DepartmentId, SelectedEmployeeId = f.EmployeeId
+                } })
+            </div>
+            <div class="col-md-3 form-group"><label>Designation</label>@Html.Raw(Sel(ViewBag.DesignationList as SelectList, "DesignationId", f.DesignationId, "-- All --"))</div>
+            <div class="col-md-3 form-group"><label>Employee Category</label>@Html.Raw(Sel(ViewBag.EmploymentTypeList as SelectList, "EmploymentType", f.EmploymentType?.ToString(), "-- All --"))</div>
+            <div class="col-md-3 form-group">
+                <label>Employment Status</label>
+                <select name="EmploymentStatus" class="form-control">
+                    <option value="">All</option>
+                    <option value="Active" selected="@(f.EmploymentStatus == "Active")">Active</option>
+                    <option value="Left" selected="@(f.EmploymentStatus == "Left")">Left</option>
+                </select>
+            </div>
+            @if (period)
+            {
+                <div class="col-md-3 form-group"><label>Financial / Tax Year</label>@Html.Raw(Sel(ViewBag.FinancialYearList as SelectList, "FinancialYearId", f.FinancialYearId, "-- None --"))</div>
+                <div class="col-md-2 form-group"><label>Payroll Year</label><input type="number" name="Year" class="form-control" value="@f.Year" placeholder="e.g. 2026" /></div>
+                <div class="col-md-2 form-group">
+                    <label>Payroll Month</label>
+                    <select name="Month" class="form-control">
+                        <option value="">-- Whole year / latest --</option>
+                        @for (int m = 1; m <= 12; m++) { <option value="@m" selected="@(f.Month == m)">@months[m - 1]</option> }
+                    </select>
+                </div>
+                <div class="col-md-2 form-group"><label>From Date</label><input type="date" name="FromDate" class="form-control" value="@f.FromDate?.ToString("yyyy-MM-dd")" /></div>
+                <div class="col-md-2 form-group"><label>To Date</label><input type="date" name="ToDate" class="form-control" value="@f.ToDate?.ToString("yyyy-MM-dd")" /></div>
+            }
+            @if (asOn)
+            {
+                <div class="col-md-2 form-group"><label>As on Date</label><input type="date" name="AsOnDate" class="form-control" value="@((f.AsOnDate ?? DateTime.Today).ToString("yyyy-MM-dd"))" /></div>
+            }
+            @if (reason)
+            {
+                <div class="col-md-2 form-group">
+                    <label>Separation Reason</label>
+                    <select name="SeparationReason" class="form-control">
+                        @foreach (var r in new[] { "Resignation", "Retirement", "Death", "Disablement", "Termination" }) { <option value="@r" selected="@(f.SeparationReason == r)">@r</option> }
+                    </select>
+                </div>
+            }
+            @if (filters.Contains("category"))
+            {
+                <div class="col-md-2 form-group">
+                    <label>Statutory Category</label>
+                    <select name="StatutoryCategory" class="form-control">
+                        <option value="">All</option>
+                        @foreach (var c in new[] { "PF", "ESI", "PT", "LWF", "TDS" }) { <option value="@c" selected="@(f.StatutoryCategory == c)">@c</option> }
+                    </select>
+                </div>
+            }
+            @if (retirement)
+            {
+                <div class="col-md-2 form-group"><label>Retirement Age</label><input type="number" name="RetirementAge" class="form-control" value="@(f.RetirementAge ?? 60)" /></div>
+            }
+            <div class="col-md-2 form-group">
+                <label>View</label>
+                <select name="View" class="form-control">
+                    <option value="Detail" selected="@(f.View is null or "Detail")">Employee-wise detail</option>
+                    <option value="Department" selected="@(f.View == "Department")">Department-wise grouping</option>
+                    <option value="Summary" selected="@(f.View == "Summary")">Summary (by department)</option>
+                </select>
+            </div>
+            <div class="col-md-2 form-group">
+                <label>Rows per page</label>
+                <select name="PageSize" class="form-control">
+                    @foreach (var s in new[] { 50, 100, 250, 500 }) { <option value="@s" selected="@(f.PageSize == s || (f.PageSize == 0 && s == 100))">@s</option> }
+                </select>
+            </div>
+            <div class="col-md-12">
+                <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Show Report</button>
+                @if (Model.CanExport && t.Columns.Count > 0)
+                {
+                    <a class="btn btn-success" href="@Export("ExportExcel")"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+                    <a class="btn btn-danger" href="@Export("ExportPdf")"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+                    <a class="btn btn-default" href="@Export("Print")" target="_blank"><i class="bi bi-printer"></i> Print</a>
+                }
+            </div>
+        </form>
+        <hr />
+        }
+
+        @if (t.Columns.Count > 0)
+        {
+            <div class="clearfix" style="margin-bottom:6px">
+                <div class="pull-left"><b>@t.Title</b> <span class="text-muted">&middot; @t.PeriodText</span></div>
+                <div class="pull-right text-muted">@t.TotalRows record(s) &middot; generated @t.GeneratedOn.ToString("dd-MMM-yyyy HH:mm")</div>
+            </div>
+            @foreach (var n in t.Notes) { <div class="alert alert-info" style="padding:6px 10px;margin-bottom:6px">@n</div> }
+            { ViewData["Grouped"] = f.View == "Department"; }
+            <partial name="_ReportTable" model="t" view-data="ViewData" />
+            @if (pages > 1)
+            {
+                <ul class="pagination">
+                    @for (int p = Math.Max(1, t.Page - 4); p <= Math.Min(pages, t.Page + 4); p++)
+                    {
+                        <li class="@(p == t.Page ? "active" : "")"><a href="@Page(p)">@p</a></li>
+                    }
+                </ul>
+                <span class="text-muted">Page @t.Page of @pages. Grand totals cover all pages.</span>
+            }
+        }
+    </div>
+</div>

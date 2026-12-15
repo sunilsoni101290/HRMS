@@ -1,0 +1,241 @@
+/* PROSAEC Total HRMS - login page (single form). UI only; authentication is unchanged.
+   Structure: header / main / footer.
+   - Below 992px (or very short screens): natural, stacked, vertically scrollable layout.
+   - 992px+ : the page shell is exactly one viewport high (100dvh); header + main + footer share it,
+     and every size in the shell derives from viewport height, so nothing overflows or clips. */
+:root {
+  --lc-navy: #0B2A66; --lc-navy-dark: #06205E; --lc-blue: #1650B8; --lc-blue-hover: #0F3F96;
+  --lc-red: #E8113F; --lc-ink: #0D1B45; --lc-text: #33415C; --lc-muted: #5C6B82;
+  --lc-border: #CBD3E4; --lc-line: #DCE5F5; --lc-soft: #EEF4FD; --lc-danger: #B42318; --lc-ok: #067647;
+  --lc-font: "Inter", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body.lc-body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; font-family: var(--lc-font);
+  font-size: 15px; line-height: 1.5; color: var(--lc-text); overflow-x: hidden;
+  background: #EAF2FD url("../images/login-bg-waves.svg") no-repeat center bottom / cover; }
+a { color: var(--lc-blue); }
+:focus-visible { outline: 3px solid rgba(22, 80, 184, .45); outline-offset: 2px; }
+.lc-icon { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- header ---------- */
+.lc-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px clamp(16px, 4vw, 48px); background: #fff; border-bottom: 1px solid #E3E9F5; }
+.lc-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--lc-navy); }
+.lc-brand img { height: 40px; width: auto; display: block; }
+.lc-brand-name { font-size: 16px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; }
+.lc-brand-name span { color: var(--lc-red); }
+.lc-lang { display: flex; align-items: center; gap: 6px; padding: 2px 10px; border: 1px solid var(--lc-border); border-radius: 999px; background: #fff; color: var(--lc-navy); }
+.lc-lang select { border: 0; background: transparent; font: 500 14px var(--lc-font); color: inherit; padding: 4px 2px; min-height: 32px; cursor: pointer; }
+
+/* ---------- main ---------- */
+.lc-main { flex: 1; width: 100%; max-width: 1400px; margin: 0 auto; padding: 20px clamp(16px, 4vw, 48px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; min-width: 0; min-height: 0; }
+.lc-brand-col { min-width: 0; }
+.lc-eyebrow { margin: 0 0 8px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--lc-blue); }
+.lc-title { margin: 0; font-size: clamp(26px, 6.4vw, 40px); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; color: var(--lc-navy); }
+.lc-intro { margin: 12px 0 0; max-width: 560px; font-size: 15px; font-weight: 500; color: var(--lc-text); }
+.lc-features { list-style: none; margin: 20px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 800px; }
+.lc-feature { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 10px; padding: 10px 10px 10px 12px; background: #fff; border: 1px solid var(--lc-line); border-radius: 14px; box-shadow: 0 1px 3px rgba(11, 42, 102, .07), 0 6px 16px rgba(11, 42, 102, .04); color: var(--lc-ink); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.lc-feature:hover { transform: translateY(-2px); border-color: #A9C1F0; box-shadow: 0 8px 20px rgba(22, 80, 184, .14); }
+.lc-fi { width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; color: #fff; align-self: start; }
+.lc-fi .lc-icon { width: 20px; height: 20px; }
+.lc-fi-blue { background: linear-gradient(135deg, #4DA3FF, #1F6FE0); } .lc-fi-purple { background: linear-gradient(135deg, #A78BFA, #7048E0); }
+.lc-fi-orange { background: linear-gradient(135deg, #FFB454, #F07A12); } .lc-fi-green { background: linear-gradient(135deg, #5CD66B, #2A9D3C); }
+.lc-fi-pink { background: linear-gradient(135deg, #FF7AA8, #E6286E); } .lc-fi-teal { background: linear-gradient(135deg, #2FD3C0, #0E9F94); }
+.lc-ft { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.lc-ft strong { font-size: 14px; line-height: 1.2; font-weight: 700; color: var(--lc-navy); }
+.lc-ft small { font-size: 11.5px; line-height: 1.3; font-weight: 400; color: var(--lc-muted, #52607A); }
+.lc-chev { width: 16px; height: 16px; color: var(--lc-navy); align-self: start; margin-top: 2px; transition: transform .18s ease; }
+.lc-feature:hover .lc-chev { transform: translateX(3px); }
+
+/* ---------- login card ---------- */
+.lc-card { width: 100%; max-width: 440px; margin: 0 auto; background: #fff; border: 1px solid var(--lc-line); border-radius: 14px; box-shadow: 0 8px 28px rgba(11, 42, 102, .10); padding: 22px clamp(18px, 4vw, 30px); }
+.lc-card-logo { display: flex; justify-content: center; margin-bottom: 6px; }
+.lc-card-logo img { height: 56px; width: auto; }
+.lc-card-brand { margin: 0 0 10px; text-align: center; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; color: var(--lc-navy); }
+.lc-card-brand span { color: var(--lc-red); }
+.lc-card h2 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 700; color: var(--lc-ink); text-align: center; }
+.lc-card-sub { margin: 4px 0 16px; font-size: 14px; color: var(--lc-muted); text-align: center; }
+.lc-alert { margin: 0 0 12px; padding: 9px 12px; border-radius: 8px; font-size: 14px; border: 1px solid; }
+.lc-alert-error { color: var(--lc-danger); background: #FEF3F2; border-color: #FDA29B; }
+.lc-alert-success { color: var(--lc-ok); background: #ECFDF3; border-color: #ABEFC6; }
+.lc-field { margin-bottom: 14px; }
+.lc-label { display: block; margin-bottom: 5px; font-size: 14px; font-weight: 600; color: var(--lc-ink); }
+.lc-input-wrap { position: relative; display: flex; align-items: center; }
+.lc-input-wrap .lc-lead { position: absolute; left: 12px; color: var(--lc-muted); pointer-events: none; }
+.lc-input { width: 100%; height: 46px; padding: 0 44px 0 40px; font: 400 15px var(--lc-font); color: var(--lc-ink); background: #fff; border: 1px solid var(--lc-border); border-radius: 8px; transition: border-color .15s, box-shadow .15s; }
+.lc-input::placeholder { color: #8A96AD; }
+.lc-input:hover { border-color: #9FB0D3; }
+.lc-input:focus { outline: 0; border-color: var(--lc-blue); box-shadow: 0 0 0 3px rgba(22, 80, 184, .18); }
+.lc-input.input-validation-error { border-color: var(--lc-danger); }
+.lc-eye { position: absolute; right: 4px; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: transparent; color: var(--lc-muted); border-radius: 6px; cursor: pointer; }
+.lc-eye:hover { color: var(--lc-navy); }
+.lc-eye .lc-eye-on { display: none; }
+.lc-eye[aria-pressed="true"] .lc-eye-on { display: block; }
+.lc-eye[aria-pressed="true"] .lc-eye-off { display: none; }
+.lc-error { display: block; margin-top: 4px; font-size: 13px; color: var(--lc-danger); }
+.lc-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 2px 0 16px; font-size: 14px; }
+.lc-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--lc-text); min-height: 24px; }
+.lc-check input { width: 18px; height: 18px; accent-color: var(--lc-blue); }
+.lc-forgot { font-weight: 600; text-decoration: none; }
+.lc-forgot:hover { text-decoration: underline; }
+.lc-btn { width: 100%; height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 8px; background: var(--lc-blue); color: #fff; font: 600 16px var(--lc-font); cursor: pointer; transition: background .15s; }
+.lc-btn:hover { background: var(--lc-blue-hover); }
+.lc-btn:disabled { cursor: not-allowed; opacity: .85; }
+.lc-spinner { display: none; width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, .45); border-top-color: #fff; border-radius: 50%; animation: lc-spin .7s linear infinite; }
+.lc-btn.is-loading .lc-spinner { display: inline-block; }
+.lc-btn.is-loading .lc-arrow { display: none; }
+@keyframes lc-spin { to { transform: rotate(360deg); } }
+.lc-secure { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; padding: 10px 12px; background: var(--lc-soft); border-radius: 8px; font-size: 13px; line-height: 1.4; color: var(--lc-muted); }
+.lc-secure .lc-icon { width: 22px; height: 22px; color: var(--lc-blue); margin-top: 1px; }
+.lc-secure strong { display: block; font-size: 13px; font-weight: 600; color: var(--lc-ink); }
+
+/* ---------- benefits bar ---------- */
+.lc-benefits { grid-column: 1 / -1; list-style: none; margin: 0; padding: 12px 18px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; background: #fff; border: 1px solid var(--lc-line); border-radius: 12px; box-shadow: 0 2px 8px rgba(11, 42, 102, .06); font-size: 14px; font-weight: 600; color: var(--lc-ink); }
+.lc-benefits li { display: flex; align-items: center; gap: 10px; }
+.lc-benefits .lc-icon { color: var(--lc-blue); width: 22px; height: 22px; }
+
+/* ---------- footer ---------- */
+.lc-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 24px; padding: 12px clamp(16px, 4vw, 48px); background: var(--lc-navy-dark); color: #DCE5FA; font-size: 13px; }
+.lc-footer nav { display: flex; flex-wrap: wrap; gap: 4px 22px; }
+.lc-footer a { color: #fff; text-decoration: none; padding: 3px 0; }
+.lc-footer a:hover { text-decoration: underline; }
+
+/* ---------- small screens ---------- */
+@media (max-width: 575.98px) {
+  .lc-brand img { height: 36px; }
+  .lc-features { gap: 8px; }
+  .lc-input { font-size: 16px; height: 50px; }  /* 16px avoids iOS zoom on focus */
+  .lc-btn { height: 50px; }
+  .lc-footer { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 359.98px) {
+  .lc-brand-name { display: none; }
+  .lc-input { padding-left: 36px; padding-right: 40px; }
+  .lc-input::placeholder { font-size: 14px; }
+}
+
+/* ---------- desktop: the page is exactly one viewport high; sizes follow viewport height ---------- */
+@media (min-width: 992px) and (min-height: 460px) {
+  body.lc-body { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; }
+  .lc-header { padding-block: clamp(6px, 1.2vh, 12px); }
+  .lc-brand img { height: clamp(32px, 5.8vh, 50px); }
+  .lc-brand-name { font-size: clamp(14px, 2.4vh, 19px); }
+  .lc-main { grid-template-columns: minmax(0, 1.2fr) minmax(390px, .8fr); grid-template-rows: minmax(0, 1fr) auto; align-items: start;
+    gap: clamp(8px, 1.8vh, 22px) clamp(20px, 3vw, 48px); padding-top: clamp(16px, 3.2vh, 30px); padding-bottom: clamp(8px, 1.8vh, 24px); }
+  /* content starts right under the header; the column itself spans the row so the artwork can anchor to its bottom */
+  .lc-brand-col { position: relative; z-index: 0; align-self: stretch; }
+  /* building artwork: a pseudo-element layer behind the content, anchored to the layout (never in the flow) */
+  .lc-brand-col::after { content: ""; position: absolute; z-index: -1; right: -8vw; bottom: -3vh; height: min(48vh, 440px); aspect-ratio: 720 / 810;
+    background: url("../images/login-building.webp") no-repeat center / contain; pointer-events: none; }
+  .lc-card { position: relative; z-index: 2; margin: 0 0 0 auto; padding: clamp(12px, 2.4vh, 28px) clamp(20px, 2.2vw, 30px); }
+  .lc-eyebrow { margin-bottom: clamp(4px, 1vh, 8px); }
+  .lc-title { max-width: 560px; font-size: clamp(24px, 5vh, 40px); position: relative; z-index: 1; }
+  .lc-intro { max-width: 520px; margin-top: clamp(6px, 1.3vh, 12px); font-size: clamp(13.5px, 2vh, 16px); position: relative; z-index: 1; }
+  .lc-features { margin-top: clamp(10px, 2.2vh, 22px); gap: clamp(8px, 1.4vh, 12px); position: relative; z-index: 1; }
+  .lc-feature { padding: clamp(6px, 1.1vh, 10px) 10px clamp(6px, 1.1vh, 10px) 12px; }
+  .lc-fi { width: clamp(28px, 4.6vh, 36px); height: clamp(28px, 4.6vh, 36px); } .lc-fi .lc-icon { width: clamp(15px, 2.6vh, 20px); height: clamp(15px, 2.6vh, 20px); }
+  .lc-ft strong { font-size: clamp(12.5px, 1.9vh, 14px); } .lc-ft small { font-size: clamp(10.5px, 1.55vh, 11.5px); }
+  .lc-card-logo { margin-bottom: 2px; }
+  .lc-card-logo img { height: clamp(30px, 7vh, 58px); }
+  .lc-card-brand { margin-bottom: clamp(4px, 1vh, 10px); font-size: clamp(17px, 2.9vh, 23px); }
+  .lc-card h2 { font-size: clamp(15px, 2.2vh, 18px); }
+  .lc-card-sub { margin: 3px 0 clamp(8px, 1.8vh, 16px); font-size: clamp(12.5px, 1.8vh, 14px); }
+  .lc-field { margin-bottom: clamp(7px, 1.6vh, 14px); }
+  .lc-label { margin-bottom: 3px; }
+  .lc-input { height: clamp(36px, 5.4vh, 46px); }
+  .lc-row { margin: 2px 0 clamp(8px, 1.8vh, 16px); }
+  .lc-btn { height: clamp(38px, 5.6vh, 48px); }
+  .lc-secure { margin-top: clamp(8px, 1.6vh, 14px); padding: clamp(6px, 1.2vh, 10px) 12px; }
+  .lc-benefits { padding: clamp(6px, 1.4vh, 12px) 18px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lc-benefits li { justify-content: center; }
+  .lc-benefits li + li { border-left: 1px solid var(--lc-line); }
+  .lc-footer { padding-block: clamp(5px, 1.1vh, 12px); }
+}
+/* shorter desktop viewports (e.g. 125-150% browser zoom): drop the least important decoration, keep all form controls */
+@media (min-width: 992px) and (min-height: 460px) and (max-height: 700px) { .lc-card-logo { display: none; } }
+@media (min-width: 992px) and (min-height: 460px) and (max-height: 580px) { .lc-card-sub { display: none; } .lc-secure span, .lc-secure div { font-size: 12px; } .lc-intro { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .001ms !important; transition: none !important; } html { scroll-behavior: auto; } }
+
+/* feature cards: 1 column on phones, 2 on tablets, 3 on desktop */
+@media (min-width: 480px) { .lc-features { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 992px) { .lc-features { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .lc-feature:hover { transform: none; } .lc-feature:hover .lc-chev { transform: none; } }
+
+/* ---------- "HRMS at a Glance" + "More Than HR Management" panel ---------- */
+.lc-glance { display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 14px; max-width: 800px; background: #fff; border: 1px solid var(--lc-line); border-radius: 16px; box-shadow: 0 1px 3px rgba(11, 42, 102, .07), 0 8px 20px rgba(11, 42, 102, .06); position: relative; z-index: 1; }
+.lc-gl-metrics, .lc-gl-more { padding: 12px 14px; min-width: 0; }
+.lc-gl-more { background: linear-gradient(135deg, #F6FAFF, #EAF2FF); border-radius: 0 16px 16px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lc-gl-h { margin: 0 0 8px; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; line-height: 1.2; color: var(--lc-navy); }
+.lc-gl-h .lc-icon { width: 16px; height: 16px; color: var(--lc-blue); }
+.lc-metrics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.lc-metric { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 8px 4px; background: #fff; border: 1px solid var(--lc-line); border-radius: 10px; box-shadow: 0 1px 3px rgba(11, 42, 102, .06); }
+.lc-metric strong { font-size: 18px; line-height: 1.1; font-weight: 800; color: var(--lc-navy); letter-spacing: -.01em; }
+.lc-m-label { font-size: 10.5px; line-height: 1.2; color: var(--lc-muted); }
+.lc-m-ico { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 8px; }
+.lc-m-ico .lc-icon { width: 18px; height: 18px; }
+.lc-m-purple { color: #7048E0; background: #EFE9FD; } .lc-m-blue { color: #1F6FE0; background: #E3EEFD; }
+.lc-m-green { color: #2A9D3C; background: #E3F6E6; } .lc-m-pink { color: #E6286E; background: #FDE6EF; }
+.lc-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lc-checks li { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.3; color: var(--lc-ink); }
+.lc-checks .lc-icon { width: 16px; height: 16px; color: var(--lc-blue); margin-top: 1px; }
+.lc-gl-img { width: 110px; height: auto; flex: none; }
+.lc-gl-text { min-width: 0; }
+@media (min-width: 480px) { .lc-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .lc-gl-more { border-radius: 0 0 16px 16px; } .lc-gl-img { width: 84px; } }
+@media (min-width: 768px) {
+  .lc-glance { grid-template-columns: minmax(0, 55fr) minmax(0, 45fr); }
+  .lc-gl-metrics { border-right: 1px solid var(--lc-line); }
+}
+@media (max-width: 767.98px) { .lc-gl-more { border-radius: 0 0 16px 16px; } .lc-gl-metrics { border-bottom: 1px solid var(--lc-line); } }
+@media (min-width: 992px) and (min-height: 460px) {
+  .lc-glance { margin-top: clamp(6px, 1.5vh, 14px); }
+  .lc-gl-metrics, .lc-gl-more { padding: clamp(6px, 1.2vh, 12px) clamp(8px, .9vw, 14px); }
+  .lc-gl-h { margin-bottom: clamp(4px, .9vh, 8px); font-size: clamp(12px, 1.8vh, 14px); }
+  .lc-metrics { gap: clamp(5px, .5vw, 8px); }
+  .lc-metric { padding: clamp(4px, .9vh, 8px) 2px; gap: 1px; }
+  .lc-metric strong { font-size: clamp(14px, 2.5vh, 18px); }
+  .lc-m-label { font-size: clamp(9px, 1.4vh, 10.5px); }
+  .lc-m-ico { width: clamp(20px, 3.2vh, 26px); height: clamp(20px, 3.2vh, 26px); } .lc-m-ico .lc-icon { width: clamp(13px, 2.2vh, 18px); height: clamp(13px, 2.2vh, 18px); }
+  .lc-checks { gap: clamp(3px, .7vh, 6px); } .lc-checks li { font-size: clamp(10.5px, 1.65vh, 12.5px); }
+  .lc-gl-img { width: clamp(70px, 14vh, 112px); }
+}
+@media (prefers-reduced-motion: no-preference) { .lc-metric { transition: transform .18s ease, border-color .18s ease; } .lc-metric:hover { transform: translateY(-1px); border-color: #A9C1F0; } }
+
+/* ---------- desktop: full-width composition that matches the approved reference screenshot ---------- */
+@media (min-width: 992px) and (min-height: 460px) {
+  .lc-header, .lc-footer { padding-inline: 3.6vw; }
+  .lc-main { max-width: none; padding-inline: 3.6vw; grid-template-columns: minmax(0, 1fr) clamp(400px, 31vw, 540px); column-gap: clamp(24px, 2.6vw, 44px); }
+  .lc-card { max-width: none; width: 100%; }
+  .lc-title { max-width: 720px; }
+  .lc-intro { max-width: 680px; }
+  .lc-features { max-width: none; width: 95%; }
+  .lc-glance { max-width: none; width: 100%; }
+  .lc-ft strong { font-size: clamp(13px, 2.1vh, 15.5px); }
+  .lc-ft small { font-size: clamp(11px, 1.7vh, 12.5px); }
+  .lc-fi { width: clamp(30px, 5.2vh, 40px); height: clamp(30px, 5.2vh, 40px); border-radius: 11px; }
+  .lc-fi .lc-icon { width: clamp(16px, 2.9vh, 22px); height: clamp(16px, 2.9vh, 22px); }
+  .lc-metric strong { font-size: clamp(15px, 2.9vh, 21px); }
+  .lc-m-label { font-size: clamp(9.5px, 1.5vh, 11.5px); }
+  .lc-m-ico { width: clamp(22px, 3.8vh, 30px); height: clamp(22px, 3.8vh, 30px); } .lc-m-ico .lc-icon { width: clamp(14px, 2.6vh, 20px); height: clamp(14px, 2.6vh, 20px); }
+  .lc-checks li { font-size: clamp(11px, 1.8vh, 13.5px); }
+  .lc-gl-img { width: clamp(80px, 17vh, 140px); }
+}
+@media (min-width: 992px) and (min-height: 460px) {
+  .lc-brand-col::after { right: -4.5vw; bottom: clamp(4px, 1.2vh, 14px); height: min(60vh, 560px); }
+}
+/* medium desktops (about 1200-1600px wide): narrower left column, so slightly tighter cards keep the panel clear of the benefits strip */
+@media (min-width: 1200px) and (max-width: 1599.98px) and (min-height: 460px) {
+  .lc-ft strong { font-size: 13px; } .lc-ft small { font-size: 11px; line-height: 1.25; }
+  .lc-fi { width: 30px; height: 30px; } .lc-fi .lc-icon { width: 17px; height: 17px; }
+  .lc-feature { padding: 7px 8px 7px 10px; column-gap: 8px; } .lc-features { gap: 8px; margin-top: 14px; }
+  .lc-glance { margin-top: 8px; }
+  .lc-gl-metrics, .lc-gl-more { padding: 7px 10px; } .lc-gl-h { margin-bottom: 4px; font-size: 12.5px; }
+  .lc-metric { padding: 4px 2px; } .lc-metric strong { font-size: 15px; } .lc-m-label { font-size: 9.5px; }
+  .lc-m-ico { width: 22px; height: 22px; } .lc-m-ico .lc-icon { width: 14px; height: 14px; }
+  .lc-checks { gap: 3px; } .lc-checks li { font-size: 11px; }
+  .lc-gl-img { width: 84px; }
+}
+/* below 1200px wide the left column is too narrow for the panel */
+@media (min-width: 992px) and (max-width: 1199.98px) { .lc-glance { display: none; } }
+@media (min-width: 992px) and (max-height: 609.98px) { .lc-glance { display: none; } }

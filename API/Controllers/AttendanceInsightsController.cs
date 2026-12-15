@@ -1,3 +1,5 @@
+using Application.DTOs.Dropdown;
+using Application.Interfaces;
 using Application.Interfaces.Attendances;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -14,10 +16,12 @@ namespace API.Controllers
     public class AttendanceInsightsController : ControllerBase
     {
         private readonly IAttendanceService _attendanceService;
+        private readonly IBranchEmployeeService _branchService;
 
-        public AttendanceInsightsController(IAttendanceService attendanceService)
+        public AttendanceInsightsController(IAttendanceService attendanceService, IBranchEmployeeService branchService)
         {
             _attendanceService = attendanceService;
+            _branchService = branchService;
         }
 
         // TenantId/UserId are read from the JWT claims exactly like
@@ -55,13 +59,28 @@ namespace API.Controllers
             [FromQuery] int month,
             [FromQuery] int year,
             [FromQuery] string? departmentId,
-            [FromQuery] string? employeeId)
+            [FromQuery] string? employeeId,
+            [FromQuery] string? branchIds = null,
+            [FromQuery] string? employmentStatus = null)
         {
             if (month < 1 || month > 12)
                 return BadRequest(new { Message = "month must be between 1 and 12." });
 
             var result = await _attendanceService.GetSummaryAsync(TenantId, month, year, departmentId, employeeId);
-            return Ok(result);
+
+            // Branch authorization + the common Branch/Department/Employee/Status filter (one shared implementation).
+            try
+            {
+                var allowed = await _branchService.GetEmployeeIdsAsync(User, new BranchEmployeeFilterDto
+                {
+                    BranchIds = branchIds,
+                    DepartmentId = departmentId,
+                    EmployeeId = employeeId,
+                    EmploymentStatus = employmentStatus
+                });
+                return Ok(result.Where(r => allowed.Contains(r.EmployeeId)).ToList());
+            }
+            catch (UnauthorizedAccessException) { return Forbid(); }
         }
 
         // GET api/attendanceinsights/dashboard?companyId=

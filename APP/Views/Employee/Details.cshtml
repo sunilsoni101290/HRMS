@@ -1,221 +1,255 @@
 @model EmployeeListDto
 
 @{
-    // This same view doubles as the org-wide "Employee Details" screen for
-    // admin/HR (unchanged tabbed layout, Edit button) and as the
-    // read-only "My Profile" screen for a self-service employee (modern
-    // card layout below, no editing anywhere except the photo). The Back
-    // button must not send a self-service user to the admin employee list
-    // (Employee/Index) - they have no access to it.
+    // Admin / HR: the Employee Profile dashboard (header, ten tabs, quick actions). Self-service: the existing read-only
+    // "My Profile" below (unchanged except that it never shows a colleague's record). Core Employee fields are still edited on the
+    // existing Edit page; the new section Edit buttons only save the profile fields the Employee record never had.
     bool isAdmin = ViewBag.IsAdmin ?? true;
 }
 
 @if (isAdmin)
 {
-    @* Page-local styling removed - "empdetail-*" classes now live in the
-       shared wwwroot/css/design-system.css (loaded once in
-       _LayoutMain.cshtml), moved verbatim (identical selectors/rules) so
-       this is pure deduplication - no markup below changed. *@
+    var P = ViewBag.Profile as Application.DTOs.EmployeeProfile.ProfileSummaryDto;
+    var X = ViewBag.ProfileExtras as Application.DTOs.EmployeeProfile.ProfileExtrasDto ?? new Application.DTOs.EmployeeProfile.ProfileExtrasDto();
+    var Kyc = ViewBag.Kyc as List<Application.DTOs.EmployeeProfile.KycItemDto> ?? new List<Application.DTOs.EmployeeProfile.KycItemDto>();
+    var Stat = ViewBag.StatutoryInfo as Application.DTOs.Statutory.EmployeeStatutoryDto;
+    bool canEdit = ViewBag.CanEditProfile == true;
+    bool canDocView = ViewBag.CanDocView == true, canDocCreate = ViewBag.CanDocCreate == true;
+    bool canPayView = ViewBag.CanPayrollView == true, canPayAssign = ViewBag.CanPayrollAssign == true;
+    bool canAttView = ViewBag.CanAttendanceView == true, canTransfer = ViewBag.CanTransfer == true;
 
-    <div class="empdetail-toolbar">
+    string status = P?.Status ?? (Model.RelievingDate.HasValue ? "Resigned" : "Active");
+    string statusCls = status == "Active" ? "ep-st-active" : status == "On Hold" ? "ep-st-hold" : status == "Resigned" ? "ep-st-res" : "ep-st-inactive";
+    string V(string? s) => string.IsNullOrWhiteSpace(s) ? "-" : s;
+    string fullName = ((Model.FirstName ?? "") + " " + (Model.LastName ?? "")).Trim();
+    int? age = Model.DateOfBirth.HasValue ? (int?)((DateTime.Today - Model.DateOfBirth.Value).TotalDays / 365.25) : null;
+    string Vc(string s) => s == "Verified" ? "ep-b-green" : s == "Rejected" ? "ep-b-red" : s == "Pending" ? "ep-b-blue" : "ep-b-grey";
+    string StatVc(string? s) => s == "Verified" ? "ep-b-green" : s == "Rejected" ? "ep-b-red" : "ep-b-blue";
 
-        <a asp-action="Index" class="btn btn-default">
-            <i class="icon-arrow-left13"></i>
-            Back
-        </a>
+    <form id="epTokenForm">@Html.AntiForgeryToken()</form>
 
-        <a asp-action="Edit" asp-route-id="@Model.Id" class="btn bg-primary">
-            <i class="icon-pencil7"></i>
-            Edit
-        </a>
+    <div class="ep" data-emp="@Model.Id">
 
-    </div>
-
-    <div class="empdetail-hero">
-
-        <div class="row">
-
-            <div class="col-md-3 text-center">
-
-                @if (!string.IsNullOrEmpty(Model.FilePath))
-                {
-                    <img src="@Model.FilePath" class="empdetail-photo" alt="@Model.FirstName @Model.LastName" />
-                }
-                else
-                {
-                    <img src="~/images/no-image.png" class="empdetail-photo" alt="@Model.FirstName @Model.LastName" />
-                }
-
-            </div>
-
-            <div class="col-md-9">
-
-                <div class="empdetail-name">@Model.FirstName @Model.LastName</div>
-
-                <div class="empdetail-role">
-                    @(string.IsNullOrWhiteSpace(Model.DesignationName) ? "Employee" : Model.DesignationName)
-                    @(string.IsNullOrWhiteSpace(Model.DepartmentName) ? "" : " · " + Model.DepartmentName)
+        <!-- ===== Page title + actions ===== -->
+        <div class="ep-top">
+            <div class="ep-top-title">
+                <span class="ep-top-ico"><i class="bi bi-person-circle"></i></span>
+                <div>
+                    <h4>Employee Details</h4>
+                    <p>View and manage complete employee information, documents and lifecycle.</p>
                 </div>
-
-                <span class="empdetail-code">
-                    <i class="bi bi-person-badge"></i>
-                    @Model.EmployeeCode
-                </span>
-
-                @if (Model.RelievingDate.HasValue)
-                {
-                    <span class="empdetail-status relieved"><i class="bi bi-x-circle"></i> Relieved</span>
-                }
-                else
-                {
-                    <span class="empdetail-status active"><i class="bi bi-check-circle"></i> Active</span>
-                }
-
-                <div class="empdetail-quickinfo">
-
-                    <div class="qi-pill">
-                        <i class="bi bi-building"></i>
-                        @(string.IsNullOrWhiteSpace(Model.CompanyName) ? "-" : Model.CompanyName)
-                    </div>
-
-                    <div class="qi-pill">
-                        <i class="bi bi-signpost-split"></i>
-                        @(string.IsNullOrWhiteSpace(Model.BrnachName) ? "-" : Model.BrnachName)
-                    </div>
-
-                    <div class="qi-pill">
-                        <i class="bi bi-envelope"></i>
-                        @(string.IsNullOrWhiteSpace(Model.Email) ? "-" : Model.Email)
-                    </div>
-
-                    <div class="qi-pill">
-                        <i class="bi bi-telephone"></i>
-                        @(string.IsNullOrWhiteSpace(Model.Phone) ? "-" : Model.Phone)
-                    </div>
-
-                </div>
-
             </div>
-
+            <div class="ep-top-actions">
+                <a asp-action="Index" class="btn btn-default"><i class="bi bi-arrow-left"></i> Back</a>
+                <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-primary"><i class="bi bi-pencil-square"></i> Edit</a>
+                @if (canEdit && status != "Resigned")
+                {
+                    <button type="button" class="btn btn-default" id="epBtnStatus"><i class="bi bi-arrow-repeat"></i> Change Status <i class="bi bi-chevron-down"></i></button>
+                }
+                <div class="btn-group">
+                    <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown"><i class="bi bi-three-dots"></i> More Actions <i class="bi bi-chevron-down"></i></button>
+                    <ul class="dropdown-menu dropdown-menu-right">
+                        @if (canDocCreate) { <li><a asp-controller="EmployeeDocument" asp-action="Create" asp-route-employeeId="@Model.Id"><i class="bi bi-upload"></i> Upload Document</a></li> }
+                        @if (canPayAssign) { <li><a asp-controller="SalaryTemplate" asp-action="Assign" asp-route-employeeIds="@Model.Id"><i class="bi bi-cash-stack"></i> Assign Payroll</a></li> }
+                        @if (canTransfer) { <li><a asp-controller="EmployeeTransfer" asp-action="Create" asp-route-employeeId="@Model.Id"><i class="bi bi-arrow-left-right"></i> Raise Transfer Request</a></li> }
+                        <li><a href="#history" class="ep-goto"><i class="bi bi-clock-history"></i> View History</a></li>
+                        <li class="divider"></li>
+                        <li><a href="#" id="epPrint"><i class="bi bi-printer"></i> Print Profile</a></li>
+                    </ul>
+                </div>
+            </div>
         </div>
 
-    </div>
+        <!-- ===== Profile header ===== -->
+        <div class="ep-hero">
+            <div class="ep-photo-wrap">
+                <img src="@(string.IsNullOrEmpty(Model.FilePath) ? Url.Content("~/images/no-image.png") : Model.FilePath)" class="ep-photo" alt="@fullName" />
+                <button type="button" class="ep-photo-btn" id="epBtnPhoto" title="Update photo"><i class="bi bi-camera"></i></button>
+            </div>
+            <div class="ep-hero-main">
+                <span class="ep-status @statusCls" title="@(P?.StatusReason)">@status</span>
+                <h3>@fullName</h3>
+                <div class="ep-code">Emp. Code: <b>@Model.EmployeeCode</b></div>
+                <div class="ep-role">@V(P?.Designation ?? Model.DesignationName) <span class="ep-sep">|</span> @V(P?.Company ?? Model.CompanyName)</div>
+            </div>
+            <div class="ep-hero-facts">
+                <div class="ep-fact"><i class="bi bi-briefcase"></i><div><small>Department</small><b>@V(P?.Department ?? Model.DepartmentName)</b></div></div>
+                <div class="ep-fact"><i class="bi bi-diagram-3"></i><div><small>Reporting To</small><b>@V(P?.ReportingManager ?? Model.ReportingManagerName)</b></div></div>
+                <div class="ep-fact"><i class="bi bi-geo-alt"></i><div><small>Location</small><b>@V(P?.Location ?? Model.BrnachName)</b></div></div>
+                <div class="ep-fact"><i class="bi bi-calendar-event"></i><div><small>Date of Joining</small><b>@(Model.JoiningDate?.ToString("dd-MMM-yyyy") ?? "-")</b></div></div>
+                <div class="ep-fact"><i class="bi bi-hourglass-split"></i><div><small>Tenure</small><b>@V(P?.Tenure)</b></div></div>
+                <div class="ep-fact"><i class="bi bi-person-badge"></i><div><small>Employment Type</small><b>@V(P?.EmploymentType ?? Model.EmploymentType)</b></div></div>
+            </div>
+        </div>
 
-    <ul class="nav nav-tabs empdetail-tabs">
-        <li class="active">
-            <a href="#personal" data-toggle="tab">
-                <i class="bi bi-person-vcard"></i>
-                Personal
-            </a>
-        </li>
+        <!-- ===== Tabs ===== -->
+        <ul class="nav nav-tabs ep-tabs" id="epTabs">
+            <li class="active"><a href="#personal" data-toggle="tab"><i class="bi bi-person"></i> Personal</a></li>
+            <li><a href="#employment" data-toggle="tab"><i class="bi bi-briefcase"></i> Employment</a></li>
+            <li><a href="#organization" data-toggle="tab"><i class="bi bi-diagram-3"></i> Organization</a></li>
+            <li><a href="#contact" data-toggle="tab"><i class="bi bi-telephone"></i> Contact</a></li>
+            <li><a href="#kyc" data-toggle="tab"><i class="bi bi-shield-check"></i> KYC &amp; Statutory</a></li>
+            <li><a href="#documents" data-toggle="tab" data-lazy="@Url.Action("Documents", "EmployeeProfile", new { id = Model.Id })"><i class="bi bi-file-earmark-text"></i> Documents</a></li>
+            <li><a href="#payroll" data-toggle="tab" data-lazy="@Url.Action("Payroll", "EmployeeProfile", new { id = Model.Id })"><i class="bi bi-cash-stack"></i> Payroll &amp; Salary</a></li>
+            <li><a href="#attendance" data-toggle="tab" data-lazy="@Url.Action("Attendance", "EmployeeProfile", new { id = Model.Id })"><i class="bi bi-calendar-check"></i> Attendance</a></li>
+            <li><a href="#lifecycle" data-toggle="tab"><i class="bi bi-arrow-repeat"></i> Lifecycle</a></li>
+            <li><a href="#history" data-toggle="tab" data-lazy="@Url.Action("History", "EmployeeProfile", new { id = Model.Id })"><i class="bi bi-clock-history"></i> History</a></li>
+            <li class="hidden"><a href="#Passport" data-toggle="tab" id="epPassportTab">Passport</a></li>
+        </ul>
 
-        <li>
-            <a href="#organization" data-toggle="tab">
-                <i class="bi bi-diagram-3"></i>
-                Organization
-            </a>
-        </li>
+        <div class="tab-content ep-tabcontent">
 
-        <li>
-            <a href="#contact" data-toggle="tab">
-                <i class="bi bi-telephone-outbound"></i>
-                Contact
-            </a>
-        </li>
+            <!-- ================= PERSONAL ================= -->
+            <div class="tab-pane active" id="personal">
+                <div class="row">
+                    <div class="col-lg-8">
+                        <div class="ep-card">
+                            <div class="ep-card-head">
+                                <span><i class="bi bi-person-fill"></i> Personal Information</span>
+                                @if (canEdit) { <button type="button" class="btn btn-default btn-xs ep-open-modal" data-modal="#epPersonalModal"><i class="bi bi-pencil"></i> Edit</button> }
+                            </div>
+                            <div class="ep-card-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="ep-row"><i class="bi bi-person"></i><span>First Name</span><b>@V(Model.FirstName)</b></div>
+                                        <div class="ep-row"><i class="bi bi-gender-ambiguous"></i><span>Gender</span><b>@V(Model.Gender)</b></div>
+                                        <div class="ep-row"><i class="bi bi-calendar3"></i><span>Date of Birth</span><b>@(Model.DateOfBirth.HasValue ? Model.DateOfBirth.Value.ToString("dd-MMM-yyyy") + (age.HasValue ? $" (Age: {age} Y)" : "") : "-")</b></div>
+                                        <div class="ep-row"><i class="bi bi-heart"></i><span>Marital Status</span><b>@V(Model.MaritalStatus)</b></div>
+                                        <div class="ep-row"><i class="bi bi-droplet"></i><span>Blood Group</span><b>@V(X.Personal.BloodGroup)</b></div>
+                                        <div class="ep-row"><i class="bi bi-flag"></i><span>Nationality</span><b>@Model.Nationality</b></div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="ep-row"><i class="bi bi-person"></i><span>Last Name</span><b>@V(Model.LastName)</b></div>
+                                        <div class="ep-row"><i class="bi bi-person"></i><span>Father's Name</span><b>@V(X.Personal.FatherName)</b></div>
+                                        <div class="ep-row"><i class="bi bi-person"></i><span>Mother's Name</span><b>@V(X.Personal.MotherName)</b></div>
+                                        <div class="ep-row"><i class="bi bi-tag"></i><span>Category</span><b>@V(X.Personal.Category)</b></div>
+                                        <div class="ep-row"><i class="bi bi-brightness-high"></i><span>Religion</span><b>@V(X.Personal.Religion)</b></div>
+                                        <div class="ep-row"><i class="bi bi-translate"></i><span>Languages</span><b>@V(X.Personal.Languages)</b></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
 
-        <li>
-            <a href="#kyc" data-toggle="tab">
-                <i class="bi bi-shield-check"></i>
-                KYC
-            </a>
-        </li>
-        <li>
-            <a href="#Passport" data-toggle="tab">
-                <i class="bi bi-passport"></i>
-                Passport
-            </a>
-        </li>
-
-        <li>
-            <a href="#employment" data-toggle="tab">
-                <i class="bi bi-briefcase"></i>
-                Employment
-            </a>
-        </li>
-
-        @* ===== ADDITIVE: "Probation & Confirmation" (Employee Lifecycle)
-           Phases 3-5 - Employee Transfer / Employee Feedback / Rejoining.
-           A single grouped tab rather than three scattered panels, so this
-           already-busy tab strip doesn't get any more cluttered than it
-           needs to be. See APP/Controllers/EmployeeTransferController.cs,
-           EmployeeFeedbackController.cs, RejoiningController.cs. ===== *@
-        <li>
-            <a href="#lifecycle" data-toggle="tab">
-                <i class="bi bi-arrow-repeat"></i>
-                Lifecycle
-            </a>
-        </li>
-    </ul>
-
-    <div class="tab-content">
-
-        <div class="tab-pane active empdetail-section-body" id="personal">
-
-            <div class="row">
-
-                <div class="col-md-3">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-person"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">First Name</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.FirstName) ? "-" : Model.FirstName)</div>
+                        <div class="ep-card">
+                            <div class="ep-card-head">
+                                <span><i class="bi bi-shield-check"></i> Key Identifiers (KYC &amp; Statutory)</span>
+                                <a href="#kyc" class="ep-goto ep-link">View / Edit</a>
+                            </div>
+                            <div class="ep-card-body">
+                                <div class="ep-ids">
+                                    @foreach (var k in Kyc)
+                                    {
+                                        <div class="ep-id">
+                                            <small>@k.Label</small>
+                                            <b>@(k.Present ? k.Masked : "Not on file")</b>
+                                            <span class="ep-badge @Vc(k.Verification)">@k.Verification</span>
+                                        </div>
+                                    }
+                                    @if (ViewBag.StatutoryCanView == true && Stat != null)
+                                    {
+                                        <div class="ep-id"><small>UAN</small><b>@(Stat.UANMasked ?? "Pending")</b><span class="ep-badge @StatVc(Stat.UANVerificationStatus)">@Stat.UANVerificationStatus</span></div>
+                                        <div class="ep-id"><small>ESIC IP No.</small><b>@(Stat.ESICIPMasked ?? "Pending")</b><span class="ep-badge @StatVc(Stat.ESICVerificationStatus)">@Stat.ESICVerificationStatus</span></div>
+                                        <div class="ep-id"><small>PF Member ID</small><b>@(Stat.PFMemberIdMasked ?? "Pending")</b></div>
+                                    }
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div class="col-md-3">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-person"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Last Name</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.LastName) ? "-" : Model.LastName)</div>
+                    <div class="col-lg-4">
+                        <div class="ep-card">
+                            <div class="ep-card-head">
+                                <span><i class="bi bi-telephone-fill"></i> Contact Information</span>
+                                @if (canEdit) { <button type="button" class="btn btn-default btn-xs ep-open-modal" data-modal="#epContactModal"><i class="bi bi-pencil"></i> Edit</button> }
+                            </div>
+                            <div class="ep-card-body ep-compact">
+                                <div class="ep-line"><i class="bi bi-telephone"></i> @V(Model.Phone)</div>
+                                <div class="ep-line"><i class="bi bi-envelope"></i> @V(Model.Email)</div>
+                                <div class="ep-line"><i class="bi bi-geo-alt"></i> @V(Model.Address)</div>
+                            </div>
                         </div>
+
+                        <div class="ep-card">
+                            <div class="ep-card-head"><span><i class="bi bi-lightning-charge-fill"></i> Quick Actions</span></div>
+                            <div class="ep-card-body">
+                                <div class="ep-quick">
+                                    @if (canDocCreate) { <a asp-controller="EmployeeDocument" asp-action="Create" asp-route-employeeId="@Model.Id" class="ep-q ep-q-blue"><i class="bi bi-upload"></i> Upload Document</a> }
+                                    @if (canPayAssign) { <a asp-controller="SalaryTemplate" asp-action="Assign" asp-route-employeeIds="@Model.Id" class="ep-q ep-q-purple"><i class="bi bi-cash-stack"></i> Assign Payroll</a> }
+                                    @if (canTransfer) { <a asp-controller="EmployeeTransfer" asp-action="Create" asp-route-employeeId="@Model.Id" class="ep-q ep-q-green"><i class="bi bi-arrow-left-right"></i> Raise Request</a> }
+                                    <a href="#history" class="ep-goto ep-q ep-q-orange"><i class="bi bi-clock-history"></i> View History</a>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (canDocView)
+                        {
+                            <div id="epDocMini" data-lazy="@Url.Action("Documents", "EmployeeProfile", new { id = Model.Id, compact = true })"><div class="ep-loading"><i class="bi bi-hourglass-split"></i> Loading documents…</div></div>
+                        }
                     </div>
                 </div>
-
-                <div class="col-md-3">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-gender-ambiguous"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Gender</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.Gender) ? "-" : Model.Gender)</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-3">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-cake2"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Date Of Birth</div>
-                            <div class="empdetail-field-value">@(Model.DateOfBirth?.ToString("dd-MMM-yyyy") ?? "-")</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-3">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-heart"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Marital Status</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.MaritalStatus) ? "-" : Model.MaritalStatus)</div>
-                        </div>
-                    </div>
-                </div>
-
             </div>
 
-        </div>
+            <!-- ================= CONTACT ================= -->
+            <div class="tab-pane" id="contact">
+                <div class="ep-card">
+                    <div class="ep-card-head">
+                        <span><i class="bi bi-telephone-fill"></i> Contact Information</span>
+                        @if (canEdit) { <button type="button" class="btn btn-default btn-xs ep-open-modal" data-modal="#epContactModal"><i class="bi bi-pencil"></i> Edit</button> }
+                    </div>
+                    <div class="ep-card-body">
+                        @if (X.Contact.Masked) { <p class="text-muted small"><i class="bi bi-lock"></i> Alternate mobile and personal e-mail are masked for your access level.</p> }
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="ep-row"><i class="bi bi-telephone"></i><span>Mobile Number</span><b>@V(Model.Phone)</b></div>
+                                <div class="ep-row"><i class="bi bi-telephone-plus"></i><span>Alternate Mobile</span><b>@V(X.Contact.AlternateMobile)</b></div>
+                                <div class="ep-row"><i class="bi bi-envelope"></i><span>Email</span><b>@V(Model.Email)</b></div>
+                                <div class="ep-row"><i class="bi bi-envelope-heart"></i><span>Personal Email</span><b>@V(X.Contact.PersonalEmail)</b></div>
+                                <div class="ep-row"><i class="bi bi-person-lines-fill"></i><span>Emergency Contact</span><b>@V(Model.EmergencyContact)</b></div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="ep-row"><i class="bi bi-geo-alt"></i><span>Current Address</span><b>@V(X.Contact.CurrentAddress ?? Model.Address)</b></div>
+                                <div class="ep-row"><i class="bi bi-house"></i><span>Permanent Address</span><b>@V(X.Contact.PermanentAddress)</b></div>
+                                <div class="ep-row"><i class="bi bi-buildings"></i><span>City</span><b>@V(X.Contact.City)</b></div>
+                                <div class="ep-row"><i class="bi bi-map"></i><span>State</span><b>@V(X.Contact.State)</b></div>
+                                <div class="ep-row"><i class="bi bi-mailbox"></i><span>PIN Code</span><b>@V(Model.Pincode)</b></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ================= KYC & STATUTORY ================= -->
+            <div class="tab-pane" id="kyc">
+                <div class="ep-card">
+                    <div class="ep-card-head"><span><i class="bi bi-shield-check"></i> KYC Identifiers</span>
+                        <a href="#Passport" class="ep-link ep-passport-link"><i class="bi bi-passport"></i> Passport details</a></div>
+                    <div class="ep-card-body">
+                        <div class="ep-ids">
+                            @foreach (var k in Kyc)
+                            {
+                                <div class="ep-id">
+                                    <small>@k.Label</small>
+                                    <b><span class="ep-kyc-val" data-key="@k.Key" data-masked="@k.Masked">@(k.Present ? k.Masked : "Not on file")</span>
+                                        @if (k.Present && canEdit) { <a href="#" class="ep-reveal" data-key="@k.Key" title="Show full number (audited)"><i class="bi bi-eye"></i></a> }</b>
+                                    <span class="ep-badge @Vc(k.Verification)">@k.Verification</span>
+                                </div>
+                            }
+                        </div>
+                        <p class="text-muted small" style="margin:12px 0 0;">Verification follows the matching uploaded document (Documents tab). Full numbers are shown only to users who may edit employees, for 20 seconds, and each view is logged.</p>
+                    </div>
+                </div>
+                @if (ViewBag.StatutoryCanView == true)
+                {
+                    <div class="ep-card"><div class="ep-card-head"><span><i class="bi bi-shield-lock"></i> Statutory Information (UAN / PF / ESIC)</span></div>
+                        <div class="ep-card-body">@await Html.PartialAsync("_StatutoryDetails", Model)</div></div>
+                }
+            </div>
+
+            <!-- ================= LAZY TABS ================= -->
+            <div class="tab-pane" id="documents"><div class="ep-loading"><i class="bi bi-hourglass-split"></i> Loading…</div></div>
+            <div class="tab-pane" id="payroll"><div class="ep-loading"><i class="bi bi-hourglass-split"></i> Loading…</div></div>
+            <div class="tab-pane" id="attendance"><div class="ep-loading"><i class="bi bi-hourglass-split"></i> Loading…</div></div>
+            <div class="tab-pane" id="history"><div class="ep-loading"><i class="bi bi-hourglass-split"></i> Loading…</div></div>
 
         <div class="tab-pane empdetail-section-body" id="organization">
 
@@ -277,92 +311,6 @@
                         <div>
                             <div class="empdetail-field-label">Shift</div>
                             <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.ShiftName) ? "-" : Model.ShiftName)</div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="tab-pane empdetail-section-body" id="contact">
-
-            <div class="row">
-
-                <div class="col-md-4">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-telephone"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Phone</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.Phone) ? "-" : Model.Phone)</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-4">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-envelope"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Email</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.Email) ? "-" : Model.Email)</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-4">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-person-lines-fill"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Emergency Contact</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.EmergencyContact) ? "-" : Model.EmergencyContact)</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-8">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-geo-alt"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Address</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.Address) ? "-" : Model.Address)</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-4">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-mailbox"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Pincode</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.Pincode) ? "-" : Model.Pincode)</div>
-                        </div>
-                    </div>
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="tab-pane empdetail-section-body" id="kyc">
-
-            <div class="row">
-
-                <div class="col-md-4">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-credit-card-2-front"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">PAN Number</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.PANNumber) ? "-" : Model.PANNumber)</div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="col-md-4">
-                    <div class="empdetail-field">
-                        <div class="empdetail-field-icon"><i class="bi bi-card-text"></i></div>
-                        <div>
-                            <div class="empdetail-field-label">Aadhar Number</div>
-                            <div class="empdetail-field-value">@(string.IsNullOrWhiteSpace(Model.AadharNumber) ? "-" : Model.AadharNumber)</div>
                         </div>
                     </div>
                 </div>
@@ -662,7 +610,146 @@
         </div>
 
     </div>
+
+    </div>
+
+    <!-- ===== Change status ===== -->
+    <div class="modal fade" id="epStatusModal" tabindex="-1">
+        <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Change Status</h5></div>
+            <div class="modal-body">
+                <p class="text-muted">Current status: <b>@status</b>. Resignation / exit is handled by the exit and rejoining workflow, not here.</p>
+                <div class="form-group"><label>New status</label>
+                    <select id="epNewStatus" class="form-control no-search">
+                        <option value="Active">Active</option><option value="Inactive">Inactive</option><option value="On Hold">On Hold</option>
+                    </select></div>
+                <div class="form-group"><label>Reason <span class="text-muted">(required for Inactive / On Hold)</span></label>
+                    <textarea id="epStatusReason" class="form-control" rows="3" maxlength="300"></textarea></div>
+                <p class="text-muted small">Inactive employees no longer appear in employee pickers. The change is recorded in History.</p>
+                <div class="text-danger" id="epStatusErr" style="display:none;"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" id="epStatusSave">Save</button></div>
+        </div></div>
+    </div>
+
+    <!-- ===== Personal edit ===== -->
+    <div class="modal fade" id="epPersonalModal" tabindex="-1">
+        <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Edit Personal Information</h5></div>
+            <div class="modal-body">
+                <p class="text-muted small">Name, gender, date of birth, marital status and nationality are edited on the full <a asp-action="Edit" asp-route-id="@Model.Id">Edit</a> page.</p>
+                <div class="row">
+                    <div class="col-sm-6 form-group"><label>Father's Name</label><input id="pFather" class="form-control" maxlength="100" value="@X.Personal.FatherName" /></div>
+                    <div class="col-sm-6 form-group"><label>Mother's Name</label><input id="pMother" class="form-control" maxlength="100" value="@X.Personal.MotherName" /></div>
+                    <div class="col-sm-4 form-group"><label>Category</label>
+                        <select id="pCategory" class="form-control no-search"><option value=""></option>
+                            @foreach (var c in new[] { "General", "OBC", "SC", "ST", "EWS", "Other" }) { <option value="@c" selected="@(X.Personal.Category == c)">@c</option> }
+                        </select></div>
+                    <div class="col-sm-4 form-group"><label>Blood Group</label>
+                        <select id="pBlood" class="form-control no-search"><option value=""></option>
+                            @foreach (var c in new[] { "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-" }) { <option value="@c" selected="@(X.Personal.BloodGroup == c)">@c</option> }
+                        </select></div>
+                    <div class="col-sm-4 form-group"><label>Religion</label><input id="pReligion" class="form-control" maxlength="50" value="@X.Personal.Religion" /></div>
+                    <div class="col-sm-12 form-group"><label>Languages</label><input id="pLang" class="form-control" maxlength="200" placeholder="e.g. Hindi, English" value="@X.Personal.Languages" /></div>
+                </div>
+                <div class="text-danger" id="epPersonalErr" style="display:none;"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" id="epPersonalSave">Save</button></div>
+        </div></div>
+    </div>
+
+    <!-- ===== Contact edit ===== -->
+    <div class="modal fade" id="epContactModal" tabindex="-1">
+        <div class="modal-dialog modal-lg"><div class="modal-content">
+            <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Edit Contact Information</h5></div>
+            <div class="modal-body">
+                <p class="text-muted small">Primary mobile, e-mail, emergency contact and PIN code are edited on the full <a asp-action="Edit" asp-route-id="@Model.Id">Edit</a> page.</p>
+                <div class="row">
+                    <div class="col-sm-6 form-group"><label>Alternate Mobile</label><input id="cMobile" class="form-control" maxlength="20" value="@(X.Contact.Masked ? "" : X.Contact.AlternateMobile)" /></div>
+                    <div class="col-sm-6 form-group"><label>Personal Email</label><input id="cEmail" type="email" class="form-control" maxlength="150" value="@(X.Contact.Masked ? "" : X.Contact.PersonalEmail)" /></div>
+                    <div class="col-sm-6 form-group"><label>Current Address</label><textarea id="cCurrent" class="form-control" rows="2" maxlength="500">@X.Contact.CurrentAddress</textarea></div>
+                    <div class="col-sm-6 form-group"><label>Permanent Address</label><textarea id="cPermanent" class="form-control" rows="2" maxlength="500">@X.Contact.PermanentAddress</textarea></div>
+                    <div class="col-sm-6 form-group"><label>City</label><input id="cCity" class="form-control" maxlength="100" value="@X.Contact.City" /></div>
+                    <div class="col-sm-6 form-group"><label>State</label><input id="cState" class="form-control" maxlength="100" value="@X.Contact.State" /></div>
+                </div>
+                <div class="text-danger" id="epContactErr" style="display:none;"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" id="epContactSave">Save</button></div>
+        </div></div>
+    </div>
+
+    <!-- ===== Photo ===== -->
+    <div class="modal fade" id="epPhotoModal" tabindex="-1">
+        <div class="modal-dialog"><div class="modal-content">
+            <form asp-action="UploadProfilePhoto" asp-controller="Employee" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="employeeId" value="@Model.Id" />
+                <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Update Photo</h5></div>
+                <div class="modal-body text-center">
+                    <img id="epPhotoPreview" src="@(string.IsNullOrEmpty(Model.FilePath) ? Url.Content("~/images/no-image.png") : Model.FilePath)" class="ep-photo" alt="" style="margin-bottom:12px;" />
+                    <input type="file" name="profilePhoto" id="epPhotoInput" class="form-control" accept=".jpg,.jpeg,.png" required />
+                    <p class="text-muted small" style="margin-top:8px;">JPG or PNG, up to 2 MB.</p>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Upload</button></div>
+            </form>
+        </div></div>
+    </div>
+
+    <style>
+        .ep { --navy:#12306b; --blue:#1f66d1; --line:#dde6f3; --bg:#f3f7fd; }
+        .ep-top { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
+        .ep-top-title { display:flex; gap:12px; align-items:center; }
+        .ep-top-title h4 { margin:0; color:var(--navy); font-weight:600; } .ep-top-title p { margin:2px 0 0; color:#6b7a90; }
+        .ep-top-ico { width:44px; height:44px; border-radius:10px; background:#e6efff; color:var(--blue); display:flex; align-items:center; justify-content:center; font-size:22px; }
+        .ep-top-actions .btn, .ep-top-actions .btn-group { margin-left:6px; margin-bottom:4px; }
+        .ep-hero { display:flex; flex-wrap:wrap; gap:18px; align-items:center; background:linear-gradient(100deg,#e8f0ff,#f6f9ff); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:12px; }
+        .ep-photo-wrap { position:relative; width:128px; height:128px; flex:0 0 128px; }
+        .ep-photo { width:128px; height:128px; border-radius:50%; object-fit:cover; border:4px solid #fff; box-shadow:0 1px 6px rgba(18,48,107,.2); background:#fff; }
+        .ep-photo-btn { position:absolute; right:2px; bottom:4px; width:34px; height:34px; border-radius:50%; border:3px solid #fff; background:var(--navy); color:#fff; cursor:pointer; }
+        .ep-hero-main { flex:1 1 220px; min-width:200px; }
+        .ep-hero-main h3 { margin:6px 0 4px; color:var(--navy); font-weight:700; }
+        .ep-code { color:#33476b; } .ep-code b { background:#dfe9fb; padding:2px 10px; border-radius:6px; color:var(--navy); }
+        .ep-role { margin-top:6px; color:#33476b; } .ep-sep { color:#9db0cf; margin:0 4px; }
+        .ep-status { display:inline-block; padding:2px 12px; border-radius:6px; font-size:12px; font-weight:600; }
+        .ep-st-active{background:#d9f3e2;color:#157a3b}.ep-st-inactive{background:#e6e9ef;color:#4a5568}.ep-st-hold{background:#fff0d6;color:#a35c00}.ep-st-res{background:#fde0e0;color:#a52a2a}
+        .ep-hero-facts { flex:2 1 420px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 20px; border-left:1px solid #cfdcf3; padding-left:20px; }
+        .ep-fact { display:flex; gap:10px; align-items:flex-start; } .ep-fact > i { font-size:20px; color:var(--blue); margin-top:2px; }
+        .ep-fact small { display:block; color:#6b7a90; } .ep-fact b { color:var(--navy); }
+        .ep-tabs { display:flex; flex-wrap:nowrap; overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:10px; padding:6px; margin-bottom:12px; }
+        .ep-tabs > li { float:none; flex:0 0 auto; margin:0 2px 0 0; } .ep-tabs > li > a { border:0; border-radius:8px; color:#33476b; font-weight:500; white-space:nowrap; margin:0; }
+        .ep-tabs > li.active > a, .ep-tabs > li.active > a:hover, .ep-tabs > li.active > a:focus { background:var(--blue); color:#fff; border:0; }
+        .ep-tabs > li > a:hover { background:#e9f1ff; }
+        .ep-card { background:#fff; border:1px solid var(--line); border-radius:10px; margin-bottom:14px; box-shadow:0 1px 3px rgba(18,48,107,.05); }
+        .ep-card-head { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:11px 16px; border-bottom:1px solid var(--line); font-weight:600; color:var(--navy); }
+        .ep-card-head i { color:var(--blue); margin-right:4px; } .ep-card-body { padding:14px 16px; } .ep-card-foot { padding:8px 16px; border-top:1px solid var(--line); color:#6b7a90; }
+        .ep-link { color:var(--blue); font-weight:500; }
+        .ep-row { display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid #eef2f9; }
+        .ep-row > i { color:var(--blue); width:20px; text-align:center; } .ep-row span { width:130px; color:#6b7a90; flex:0 0 130px; } .ep-row b { color:var(--navy); font-weight:600; word-break:break-word; }
+        .ep-line { padding:6px 0; color:#33476b; } .ep-line i { color:var(--blue); width:22px; display:inline-block; }
+        .ep-ids { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+        .ep-id { border:1px solid var(--line); border-radius:10px; padding:10px 12px; text-align:center; background:#fafcff; }
+        .ep-id small { display:block; color:#6b7a90; } .ep-id b { display:block; color:var(--navy); margin:4px 0; word-break:break-all; }
+        .ep-reveal { color:#6b7a90; margin-left:6px; }
+        .ep-badge { display:inline-block; padding:2px 10px; border-radius:12px; font-size:11px; font-weight:600; white-space:nowrap; }
+        .ep-b-green{background:#e3f6ea;color:#177a3b}.ep-b-blue{background:#e3edff;color:#1f55b8}.ep-b-red{background:#fde8e8;color:#b52a2a}.ep-b-orange{background:#fff0dd;color:#b86100}.ep-b-grey{background:#eceff4;color:#5b6678}
+        .ep-quick { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+        .ep-q { display:flex; align-items:center; justify-content:center; gap:6px; padding:10px; border-radius:8px; font-weight:600; text-decoration:none !important; }
+        .ep-q-blue{background:#e3edff;color:#1f55b8}.ep-q-purple{background:#eee8fb;color:#5e37b0}.ep-q-green{background:#e3f6ea;color:#177a3b}.ep-q-orange{background:#fff0dd;color:#b86100}
+        .ep-table > thead > tr > th { background:#f1f5fb; color:#33476b; font-weight:600; white-space:nowrap; } .ep-table > tbody > tr > td { vertical-align:middle; }
+        .ep-icon { color:#33476b; margin-left:8px; font-size:16px; }
+        .ep-kpis small { display:block; color:#6b7a90; } .ep-kpis b { font-size:18px; color:var(--navy); }
+        .ep-loading { padding:30px; text-align:center; color:#6b7a90; }
+        .ep-mini-row { display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid #eef2f9; } .ep-mini-row .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        @@media (max-width: 991px) { .ep-hero-facts { border-left:0; padding-left:0; grid-template-columns:repeat(2,minmax(0,1fr)); } }
+        @@media (max-width: 575px) { .ep-hero-facts { grid-template-columns:1fr; } .ep-row span { width:105px; flex-basis:105px; } .ep-quick { grid-template-columns:1fr; } .ep-top-actions .btn, .ep-top-actions .btn-group { margin-left:0; margin-right:6px; } }
+        @@media print { .ep-top-actions, .ep-photo-btn, .ep-tabs { display:none !important; } .tab-pane { display:block !important; opacity:1 !important; } }
+    </style>
+
+    @section Scripts {
+        <partial name="~/Views/EmployeeProfile/_ProfileScripts.cshtml" />
+    }
 }
+
 else
 {
     @* =====================================================
@@ -1369,3 +1456,4 @@ else
         </script>
     }
 }
+

@@ -469,6 +469,9 @@
                 </div>
             </div>
 
+            @* Statutory Information (UAN / PF Member ID / ESIC IP) - shown only with EMPLOYEE_STATUTORY View *@
+            @await Html.PartialAsync("_StatutoryForm")
+
             <div class="empform-section empform-collapsible">
                 <div class="empform-section-header" data-toggle-target="#passportBody">
                     <i class="icon-airplane3"></i>

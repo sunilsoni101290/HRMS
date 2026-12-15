@@ -27,8 +27,13 @@ namespace Application.Services.Dashboard
             _context = context;
         }
 
-        public async Task<EmployeeDashboardDto?> GetAsync(string userId)
+        public Task<EmployeeDashboardDto?> GetAsync(string userId) => GetAsync(userId, "all");
+
+        public async Task<EmployeeDashboardDto?> GetAsync(string userId, string part)
         {
+            // "core" = what the dashboard needs for first paint; "extra" = charts, events, activity etc.
+            var wantCore = !string.Equals(part, "extra", StringComparison.OrdinalIgnoreCase);
+            var wantExtra = !string.Equals(part, "core", StringComparison.OrdinalIgnoreCase);
             try
             {
             var dto = new EmployeeDashboardDto();
@@ -47,7 +52,7 @@ namespace Application.Services.Dashboard
             if (string.IsNullOrEmpty(employeeId))
             {
                 dto.FullName = user?.Username ?? "";
-                await FillCompanyWideAsync(dto, tenantId);
+                if (wantExtra) await FillCompanyWideAsync(dto, tenantId);
                 return dto;
             }
 
@@ -57,7 +62,7 @@ namespace Application.Services.Dashboard
             if (employee == null)
             {
                 dto.FullName = user?.Username ?? "";
-                await FillCompanyWideAsync(dto, tenantId);
+                if (wantExtra) await FillCompanyWideAsync(dto, tenantId);
                 return dto;
             }
 
@@ -77,17 +82,20 @@ namespace Application.Services.Dashboard
             dto.ProfileCompletionPercent = ProfileCompletion(employee);
 
             // ---------- Attendance Today ----------
-            var todayAtt = await _context.Attendances.AsNoTracking()
+            var todayAtt = wantCore ? await _context.Attendances.AsNoTracking()
                 .FirstOrDefaultAsync(a => a.EmployeeId == employeeId
-                                       && a.Date.Date == today && !a.IsDeleted);
+                                       && a.Date.Date == today && !a.IsDeleted) : null;
             if (todayAtt != null)
             {
                 dto.CheckIn = todayAtt.FirstIn;
                 dto.CheckOut = todayAtt.LastOut;
                 dto.WorkingHours = todayAtt.TotalWorkingHours;
+                dto.BreakHours = todayAtt.BreakHours;
                 dto.AttendanceStatus = todayAtt.Status.ToString();
             }
 
+            if (wantExtra)
+            {
             // ---------- Week Attendance (Mon..Sun) ----------
             int diff = (7 + (int)today.DayOfWeek - (int)DayOfWeek.Monday) % 7;
             var weekStart = today.AddDays(-diff);
@@ -117,6 +125,10 @@ namespace Application.Services.Dashboard
                 });
             }
 
+            }
+
+            if (wantCore)
+            {
             // ---------- This-month KPIs ----------
             var monthStatuses = await _context.Attendances.AsNoTracking()
                 .Where(a => a.EmployeeId == employeeId
@@ -129,6 +141,7 @@ namespace Application.Services.Dashboard
             dto.WorkingDaysThisMonth = monthStatuses.Count(s => s != AttendanceStatus.Holiday
                                                              && s != AttendanceStatus.WeekOff
                                                              && s != AttendanceStatus.None);
+            dto.AbsentDaysThisMonth = monthStatuses.Count(s => s == AttendanceStatus.Absent);
             dto.AttendancePercent = dto.WorkingDaysThisMonth > 0
                 ? (int)Math.Round(dto.PresentDaysThisMonth * 100.0 / dto.WorkingDaysThisMonth)
                 : 0;
@@ -139,11 +152,17 @@ namespace Application.Services.Dashboard
                 .Select(b => new LeaveBalanceItemDto
                 {
                     LeaveTypeName = b.LeaveType != null ? b.LeaveType.Name : "",
-                    Balance = b.Balance
+                    Balance = b.Balance,
+                    Used = b.Used
                 })
                 .ToListAsync();
             dto.TotalLeaveBalance = dto.LeaveBalances.Sum(x => x.Balance);
+            dto.TotalLeaveUsed = dto.LeaveBalances.Sum(x => x.Used);
 
+            }
+
+            if (wantExtra)
+            {
             // ---------- Pending Leave Requests ----------
             dto.PendingLeaveRequests = await _context.LeaveApplications.AsNoTracking()
                 .Where(l => l.EmployeeId == employeeId
@@ -163,23 +182,67 @@ namespace Application.Services.Dashboard
                 .CountAsync(l => l.EmployeeId == employeeId
                               && l.Status == ApprovalStatus.Pending && !l.IsDeleted);
 
+            }
+
             // ---------- Recent Payslip ----------
             var payroll = await _context.Payrolls.AsNoTracking()
                 .Where(p => p.EmployeeId == employeeId && !p.IsDeleted)
                 .OrderByDescending(p => p.SalaryYear).ThenByDescending(p => p.SalaryMonth)
                 .FirstOrDefaultAsync();
-            if (payroll != null)
+            // Salary figures are shown only for a payroll whose payslip request is Completed (approved).
+            // Until then the dashboard gets PayrollLocked so the card offers "Request Payslip" instead.
+            Payroll? shownPayroll = null;
+            if (wantCore)
+            {
+                var reqs = await _context.PayslipRequests.AsNoTracking()
+                    .Where(r => r.EmployeeId == employeeId && !r.IsDeleted)
+                    .OrderByDescending(r => r.CreatedOn)
+                    .Select(r => new { r.PayrollId, r.Status, r.PayrollYear, r.PayrollMonth })
+                    .ToListAsync();
+                var okReq = reqs.Where(r => r.Status == PayslipRequestStatus.Completed)
+                                .OrderByDescending(r => r.PayrollYear).ThenByDescending(r => r.PayrollMonth).FirstOrDefault();
+                if (okReq != null)
+                    shownPayroll = await _context.Payrolls.AsNoTracking()
+                        .FirstOrDefaultAsync(x => x.Id == okReq.PayrollId && !x.IsDeleted);
+                if (shownPayroll == null)
+                {
+                    dto.PayrollLocked = true;
+                    dto.PayrollRequestStatus = reqs.Count > 0 ? reqs[0].Status.ToString() : null;
+                }
+            }
+            if (shownPayroll != null)
             {
                 dto.RecentPayslip = new RecentPayslipDto
                 {
-                    MonthName = MonthName(payroll.SalaryMonth),
-                    Year = payroll.SalaryYear,
-                    NetSalary = payroll.NetSalary,
-                    PayDate = payroll.SalaryDate,
-                    Status = payroll.Status
+                    MonthName = MonthName(shownPayroll.SalaryMonth),
+                    Year = shownPayroll.SalaryYear,
+                    NetSalary = shownPayroll.NetSalary,
+                    PayDate = shownPayroll.SalaryDate,
+                    Status = shownPayroll.Status,
+                    PayrollId = shownPayroll.Id,
+                    GrossSalary = shownPayroll.GrossSalary,
+                    TotalDeductions = shownPayroll.TotalDeductions
                 };
+
+                // One narrow query: this payroll's deduction lines with their component code.
+                var deductions = await _context.PayrollDetails.AsNoTracking()
+                    .Where(d => d.PayrollId == shownPayroll.Id && !d.IsDeleted && !d.IsEarning)
+                    .Select(d => new { d.Amount, Code = d.SalaryComponent.Code })
+                    .ToListAsync();
+
+                decimal? SumOf(params string[] codes)
+                {
+                    var rows = deductions.Where(d => d.Code != null && codes.Contains(d.Code.ToUpper())).ToList();
+                    return rows.Count == 0 ? null : rows.Sum(r => r.Amount);
+                }
+                dto.RecentPayslip.PfAmount = SumOf("EPF", "PF", "EPF_EE");
+                dto.RecentPayslip.EsiAmount = SumOf("ESI", "ESIC", "ESI_EE");
+                dto.RecentPayslip.ProfessionalTax = SumOf("PT");
+                dto.RecentPayslip.Tds = SumOf("TDS");
             }
 
+            if (wantExtra)
+            {
             // ---------- My Payslip Request (latest, request/approval workflow) ----------
             var latestRequest = await _context.PayslipRequests.AsNoTracking()
                 .Where(r => r.EmployeeId == employeeId && !r.IsDeleted)
@@ -259,8 +322,33 @@ namespace Application.Services.Dashboard
                     Icon = "icon-calendar2"
                 });
 
+            // Leave application updates + payslip availability
+            var recentLeaves = await _context.LeaveApplications.AsNoTracking()
+                .Where(l => l.EmployeeId == employeeId && !l.IsDeleted)
+                .OrderByDescending(l => l.FromDate).Take(3)
+                .Select(l => new { Type = l.LeaveType != null ? l.LeaveType.Name : "Leave", l.FromDate, l.ToDate, l.Status })
+                .ToListAsync();
+            foreach (var l in recentLeaves)
+                dto.RecentActivity.Add(new ActivityItemDto
+                {
+                    Text = $"{l.Type} leave ({l.FromDate:dd MMM} - {l.ToDate:dd MMM}) is {l.Status}",
+                    Date = l.FromDate,
+                    Icon = "calendar-days"
+                });
+            if (payroll != null && (payroll.Status == "Processed" || payroll.Status == "Paid")
+                && await _context.PayslipRequests.AnyAsync(r => r.EmployeeId == employeeId && r.PayrollId == payroll.Id
+                                                             && !r.IsDeleted && r.Status == PayslipRequestStatus.Completed))
+                dto.RecentActivity.Add(new ActivityItemDto
+                {
+                    Text = $"Payslip for {MonthName(payroll.SalaryMonth)} {payroll.SalaryYear} is available",
+                    Date = payroll.SalaryDate,
+                    Icon = "receipt"
+                });
+            dto.RecentActivity = dto.RecentActivity.OrderByDescending(a => a.Date).Take(8).ToList();
+
             // Company-wide widgets
             await FillCompanyWideAsync(dto, tenantId ?? employee.TenantId, employee.DepartmentId);
+            }
 
             return dto;
             }

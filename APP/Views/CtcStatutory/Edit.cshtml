@@ -1,0 +1,144 @@
+@model Application.DTOs.Payroll.CtcStatutoryConfigDto
+@{
+    bool isNew = string.IsNullOrEmpty(Model.Id);
+    bool locked = !isNew && Model.ConfigStatus != 1;
+    bool canEdit = (bool)(ViewBag.CanEdit ?? false) || (isNew && (bool)(ViewBag.CanAdd ?? false));
+    bool ro = locked || !canEdit;
+    ViewData["Title"] = isNew ? "Add Statutory Configuration" : "Statutory Configuration";
+    var stateNames = ((IEnumerable<string>?)ViewBag.StateNames ?? new List<string>()).ToList();
+    if (!string.IsNullOrEmpty(Model.StateName) && !stateNames.Contains(Model.StateName, StringComparer.OrdinalIgnoreCase)) { stateNames.Add(Model.StateName); }
+    string N(decimal d) => d.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture);
+    var groups = new (string Title, (string Name, string Label, decimal Val)[] Fields)[]
+    {
+        ("Minimum wage (per month)", new[] { ("MinWageUnskilled", "Unskilled", Model.MinWageUnskilled), ("MinWageSemiSkilled", "Semi-skilled", Model.MinWageSemiSkilled), ("MinWageSkilled", "Skilled", Model.MinWageSkilled), ("MinWageHighlySkilled", "Highly skilled", Model.MinWageHighlySkilled) }),
+        ("Salary structure", new[] { ("BasicPctOfCtc", "Basic % of CTC (min 50)", Model.BasicPctOfCtc), ("HraPctOfBasic", "HRA % of Basic", Model.HraPctOfBasic), ("ConveyancePctOfBasic", "Conveyance % of Basic", Model.ConveyancePctOfBasic), ("MedicalBelowThreshold", "Medical (CTC below threshold)", Model.MedicalBelowThreshold), ("MedicalOtherwise", "Medical (otherwise)", Model.MedicalOtherwise), ("MedicalCtcThreshold", "Medical CTC threshold", Model.MedicalCtcThreshold), ("FixedDivisor", "Fixed salary divisor (LOP)", Model.FixedDivisor) }),
+        ("Provident Fund (percent)", new[] { ("PfWageCeiling", "PF wage ceiling", Model.PfWageCeiling), ("EmployeePfRate", "Employee PF %", Model.EmployeePfRate), ("EmployerPfRate", "Employer PF % (EPF+EPS)", Model.EmployerPfRate), ("EpsRate", "EPS % (of wages up to ceiling)", Model.EpsRate), ("EdliRate", "EDLI %", Model.EdliRate), ("PfAdminRate", "EPF admin %", Model.PfAdminRate) }),
+        ("ESI (percent)", new[] { ("EsiWageCeiling", "ESI wage ceiling", Model.EsiWageCeiling), ("EsiWageCeilingDisabled", "ESI ceiling - disability", Model.EsiWageCeilingDisabled), ("EmployeeEsiRate", "Employee ESI %", Model.EmployeeEsiRate), ("EmployerEsiRate", "Employer ESI %", Model.EmployerEsiRate) }),
+        ("LWF / Professional Tax", new[] { ("LwfEmployeeRate", "LWF employee % of gross", Model.LwfEmployeeRate), ("LwfEmployeeCap", "LWF employee monthly cap", Model.LwfEmployeeCap), ("LwfEmployerMultiple", "LWF employer multiple", Model.LwfEmployerMultiple), ("ProfessionalTaxMonthly", "Professional Tax / month (0 = none)", Model.ProfessionalTaxMonthly) }),
+        ("Gratuity, bonus, overtime", new[] { ("GratuityDays", "Gratuity days per year", Model.GratuityDays), ("GratuityDivisor", "Gratuity divisor", Model.GratuityDivisor), ("BonusEligibilityLimit", "Bonus eligibility wage limit", Model.BonusEligibilityLimit), ("BonusCalcFloor", "Bonus calculation floor", Model.BonusCalcFloor), ("BonusRate", "Minimum bonus %", Model.BonusRate), ("OvertimeMultiplier", "OT multiplier", Model.OvertimeMultiplier), ("OvertimeHoursPerMonth", "Normal hours / month (OT rate)", Model.OvertimeHoursPerMonth) })
+    };
+    var flags = new (string Name, string Label, bool Val)[]
+    {
+        ("IncludeEdliAdminInCtc", "Include EDLI + EPF admin in CTC", Model.IncludeEdliAdminInCtc), ("LwfApplicable", "LWF applicable", Model.LwfApplicable),
+        ("IncludeGratuityInCtc", "Include gratuity accrual in CTC", Model.IncludeGratuityInCtc), ("IncludeBonusInCtc", "Include statutory bonus accrual in CTC", Model.IncludeBonusInCtc)
+    };
+}
+<form id="cfgForm" method="post" onsubmit="return false;">@Html.AntiForgeryToken()
+<input type="hidden" id="Id" value="@Model.Id" />
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-bank"></i> @ViewData["Title"] @if (!isNew) { <span class="label label-default">@Model.StatusText</span> }</h5>
+        <div class="heading-elements">
+            <a class="btn btn-default" href="@Url.Action("Index")">Back</a>
+            <button type="button" class="btn btn-default" id="btnPreview"><i class="bi bi-eye"></i> Calculation Preview</button>
+            @if (!ro) { <button type="button" class="btn btn-primary" id="btnSave"><i class="bi bi-save"></i> Save as Draft</button> }
+        </div>
+    </div>
+    <div class="panel-body">
+        @if (locked) { <div class="alert alert-info">This configuration is @Model.StatusText.ToLower() and read-only. Use <b>Duplicate</b> on the list to create a new revision.</div> }
+        <div class="alert alert-warning" style="font-size:12.5px">Values are statutory data, not code. Initial values come from the Prosaec salary workbook and must be confirmed by a labour-law consultant before approval. Rates are entered as percent (12 = 12%).</div>
+        <div id="cfgErr" class="alert alert-danger" style="display:none"></div>
+        <div class="row">
+            <div class="col-md-4"><div class="form-group"><label>Name *</label><input class="form-control" id="Name" autocomplete="off" value="@Model.Name" @(ro ? "disabled" : "") /></div></div>
+            <div class="col-md-3"><div class="form-group"><label>Work state (blank = default for all states)</label><select class="form-control" id="StateName" autocomplete="off" @(ro ? "disabled" : "")>
+                    <option value="">All states (default)</option>
+                    @foreach (var st in stateNames) { <option value="@st" selected="@(string.Equals(st, Model.StateName, StringComparison.OrdinalIgnoreCase))">@st</option> }
+                </select></div></div>
+            <div class="col-md-2"><div class="form-group"><label>Effective From *</label><input type="date" class="form-control" id="EffectiveFrom" value="@Model.EffectiveFrom.ToString("yyyy-MM-dd")" @(ro ? "disabled" : "") /></div></div>
+            <div class="col-md-3"><div class="form-group"><label>Wage base for PF / ESI / gratuity</label>
+                <select class="form-control" id="WageBase" @(ro ? "disabled" : "")><option value="CodeWages" selected="@(Model.WageBase != "BasicOnly")">Code wages (Basic + Medical + Special)</option><option value="BasicOnly" selected="@(Model.WageBase == "BasicOnly")">Basic only (higher legal risk)</option></select></div></div>
+        </div>
+        <div class="row"><div class="col-md-12"><div class="form-group"><label>Source / notification note</label><input class="form-control" id="SourceNote" maxlength="200" value="@Model.SourceNote" @(ro ? "disabled" : "") /></div></div></div>
+        @foreach (var g in groups)
+        {
+            <h6 class="text-semibold" style="margin-top:14px;border-bottom:1px solid #ddd;padding-bottom:4px">@g.Title</h6>
+            <div class="row">
+            @foreach (var f in g.Fields)
+            {
+                <div class="col-md-3"><div class="form-group"><label>@f.Label</label><input type="number" step="any" class="form-control cfg-num" id="@f.Name" value="@N(f.Val)" @(ro ? "disabled" : "") /></div></div>
+            }
+            </div>
+        }
+        <div class="row" style="margin-top:8px">
+            @foreach (var f in flags)
+            {
+                <div class="col-md-3"><label class="checkbox-inline"><input type="checkbox" class="cfg-flag" id="@f.Name" @(f.Val ? "checked" : "") @(ro ? "disabled" : "") /> @f.Label</label></div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="panel panel-flat" id="pvPanel">
+    <div class="panel-heading"><h5 class="panel-title"><i class="bi bi-calculator"></i> Calculation Preview (server engine)</h5></div>
+    <div class="panel-body">
+        <div class="row">
+            <div class="col-md-2"><label>Monthly CTC</label><input type="number" class="form-control" id="pvCtc" value="70000" /></div>
+            <div class="col-md-2"><label>Skill</label><select class="form-control" id="pvSkill"><option value="0">Unskilled</option><option value="1">Semi-skilled</option><option value="2">Skilled</option><option value="3">Highly skilled</option></select></div>
+            <div class="col-md-2"><label>PF above ceiling</label><select class="form-control" id="pvPf"><option value="0">Ceiling</option><option value="1">Actual wages</option><option value="2">Not applicable</option></select></div>
+            <div class="col-md-1"><label>LOP days</label><input type="number" class="form-control" id="pvLop" value="0" /></div>
+            <div class="col-md-1"><label>OT hrs</label><input type="number" class="form-control" id="pvOt" value="0" /></div>
+            <div class="col-md-4"><label>&nbsp;</label><div>
+                <label class="checkbox-inline"><input type="checkbox" id="pvEps" checked /> EPS member</label>
+                <label class="checkbox-inline"><input type="checkbox" id="pvEsiCov" /> ESI covered</label>
+                <label class="checkbox-inline"><input type="checkbox" id="pvDis" /> Disability</label></div></div>
+        </div>
+        <div id="pvOut" style="margin-top:12px"></div>
+    </div>
+</div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    var NUM = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(groups.SelectMany(g => g.Fields.Select(f => f.Name))));
+    var FLAGS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(flags.Select(f => f.Name)));
+    var token = function () { return $('#cfgForm input[name=__RequestVerificationToken]').val(); };
+    function val(id) { return $('#' + id).val(); }
+    function cfg() {
+        var o = { Id: val('Id') || null, Name: val('Name'), StateName: val('StateName') || null, EffectiveFrom: val('EffectiveFrom'),
+                  WageBase: val('WageBase'), SourceNote: val('SourceNote') || null, ConfigStatus: @Model.ConfigStatus };
+        NUM.forEach(function (n) { var v = parseFloat(val(n)); o[n] = isNaN(v) ? 0 : v; });
+        o.FixedDivisor = parseInt(o.FixedDivisor || 31, 10);
+        FLAGS.forEach(function (n) { o[n] = $('#' + n).is(':checked'); });
+        return o;
+    }
+    function post(url, body) {
+        return $.ajax({ url: url, type: 'POST', contentType: 'application/json', data: JSON.stringify(body), headers: { 'RequestVerificationToken': token() } });
+    }
+    function err(xhr) { var m = (xhr.responseJSON && (xhr.responseJSON.Message || xhr.responseJSON.message)) || xhr.statusText || 'Failed'; $('#cfgErr').text(m).show(); }
+    var inr = function (v) { return Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+
+    $('#btnSave').on('click', function () {
+        $('#cfgErr').hide();
+        post('@Url.Action("Save")', cfg()).done(function (r) { window.location = '@Url.Action("Edit")?id=' + (r.Id || r.id); }).fail(err);
+    });
+    $('#btnPreview').on('click', function () {
+        $('#cfgErr').hide();
+        var input = { MonthlyCtc: parseFloat(val('pvCtc')) || 0, Skill: parseInt(val('pvSkill'), 10), PfPolicy: parseInt(val('pvPf'), 10),
+            EpsMember: $('#pvEps').is(':checked'), AlreadyEsiCovered: $('#pvEsiCov').is(':checked'), Disabled: $('#pvDis').is(':checked'),
+            LopDays: parseFloat(val('pvLop')) || 0, OvertimeHours: parseFloat(val('pvOt')) || 0 };
+        post('@Url.Action("Preview")', { Config: cfg(), Input: input }).done(function (r) {
+            r = r || {}; var L = r.Lines || r.lines || [], E = r.Errors || r.errors || [], W = r.Warnings || r.warnings || [];
+            var h = '';
+            E.forEach(function (e) { h += '<div class="alert alert-danger">' + $('<i>').text(e).html() + '</div>'; });
+            W.forEach(function (e) { h += '<div class="alert alert-warning">' + $('<i>').text(e).html() + '</div>'; });
+            if (L.length) {
+                var grp = { Earning: 'Earnings', EmployeeDeduction: 'Employee deductions', EmployerContribution: 'Employer cost (inside CTC)' };
+                h += '<table class="table table-condensed table-bordered"><thead><tr><th>Component</th><th>Rule</th><th class="text-right">Monthly</th><th class="text-right">Earned</th></tr></thead><tbody>';
+                Object.keys(grp).forEach(function (g) {
+                    h += '<tr class="active"><td colspan="4"><b>' + grp[g] + '</b></td></tr>';
+                    L.filter(function (l) { return (l.Group || l.group) === g; }).forEach(function (l) {
+                        h += '<tr><td>' + (l.Name || l.name) + '</td><td class="text-muted">' + (l.Formula || l.formula) + '</td><td class="text-right">' + inr(l.Monthly ?? l.monthly) + '</td><td class="text-right">' + inr(l.Earned ?? l.earned) + '</td></tr>';
+                    });
+                });
+                var g = function (a, b) { return r[a] !== undefined ? r[a] : r[b]; };
+                h += '</tbody></table><p><b>CTC used</b> ' + inr(g('CtcUsed', 'ctcUsed')) + ' &nbsp; <b>Gross</b> ' + inr(g('Gross', 'gross')) + ' &nbsp; <b>Employer cost</b> ' + inr(g('EmployerCost', 'employerCost')) +
+                     ' &nbsp; <b>Rounding</b> ' + inr(g('RoundingAdjustment', 'roundingAdjustment')) + ' &nbsp; <b>Net (monthly)</b> ' + inr(g('NetMonthly', 'netMonthly')) +
+                     ' &nbsp; <b>LOP deduction</b> ' + inr(g('LopDeduction', 'lopDeduction')) + ' &nbsp; <b>OT</b> ' + inr(g('OvertimeAmount', 'overtimeAmount')) + ' &nbsp; <b>Net this month</b> ' + inr(g('NetThisMonth', 'netThisMonth')) + '</p>';
+            }
+            $('#pvOut').html(h);
+        }).fail(err);
+    });
+})();
+</script>
+}

@@ -17,10 +17,6 @@
 
     // Display-only sums of values already on the DTO (no new calculation / persistence).
     bool showLeave = Model.LeaveBalances != null && Model.LeaveBalances.Any();
-    decimal? leavesTakenThisPeriod =
-        (Model.AttendanceSummary.PaidLeaveDays ?? Model.AttendanceSummary.UnpaidLeaveDays) != null
-            ? (Model.AttendanceSummary.PaidLeaveDays ?? 0) + (Model.AttendanceSummary.UnpaidLeaveDays ?? 0)
-            : (decimal?)null;
     decimal? totalLeavesTaken = showLeave ? Model.LeaveBalances.Sum(x => x.Used) : (decimal?)null;
     decimal? balanceLeaves = showLeave ? Model.LeaveBalances.Sum(x => x.Balance) : (decimal?)null;
 
@@ -38,6 +34,12 @@
             "This is a computer generated payslip and does not require a signature.",
             "Salary has been processed as per company policies.",
             "For any discrepancies, please contact the HR department." };
+
+    // Standard note on every payslip (added once, even if the payslip already carries its own remarks).
+    var remarkList = remarks.ToList();
+    const string tdsNote = "TDS (Income Tax) will be deducted as per applicable slab of Income Tax and same will be part of the CTC.";
+    if (!remarkList.Any(x => x != null && x.Contains("TDS", StringComparison.OrdinalIgnoreCase) && x.Contains("CTC", StringComparison.OrdinalIgnoreCase)))
+        remarkList.Add(tdsNote);
 
     // Inline SVG icons (self-contained so they render identically in preview, print and PDF).
     string Ico(string n, int s = 16, string c = "currentColor")
@@ -145,12 +147,14 @@
                 <div class="pv3-kv"><span class="k">UAN No.</span><span>:</span><span class="v">@Val(Model.Employment.UAN)</span></div>
                 <div class="pv3-kv"><span class="k">ESIC IP No.</span><span>:</span><span class="v">@Val(Model.Employment.ESICNumber)</span></div>
                 <div class="pv3-kv"><span class="k">Aadhar No.</span><span>:</span><span class="v">@Val(Model.Employment.AadhaarNumber)</span></div>
-                <div class="pv3-kv"><span class="k">Total Working Days</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.TotalDays)</span></div>
+                <div class="pv3-kv"><span class="k">Calendar Days</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.CalendarDays)</span></div>
                 <div class="pv3-kv"><span class="k">Days Attended</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.PresentDays)</span></div>
-                <div class="pv3-kv"><span class="k">Leave Taken</span><span>:</span><span class="v">@Days(leavesTakenThisPeriod)</span></div>
+                <div class="pv3-kv"><span class="k">Paid Leave</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.PaidLeaveDays)</span></div>
+                <div class="pv3-kv"><span class="k">Weekly Offs</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.PaidWeeklyOffDays)</span></div>
+                <div class="pv3-kv"><span class="k">LOP Days</span><span>:</span><span class="v">@Days(Model.TaxInfo.LopDays)</span></div>
+                <div class="pv3-kv"><span class="k">Total Paid Days</span><span>:</span><span class="v">@Days(Model.AttendanceSummary.TotalPaidDays)</span></div>
                 <div class="pv3-kv"><span class="k">Total Leaves Taken</span><span>:</span><span class="v">@Days(totalLeavesTaken)</span></div>
                 <div class="pv3-kv"><span class="k">Balance Leaves</span><span>:</span><span class="v">@Days(balanceLeaves)</span></div>
-                <div class="pv3-kv"><span class="k">LOP Days</span><span>:</span><span class="v">@Days(Model.TaxInfo.LopDays)</span></div>
         </div>
     </div>
 
@@ -220,7 +224,7 @@
     <div class="pv3-rem">
         <div class="l">
             <h4>Remarks:</h4>
-            <ul>@foreach (var rm in remarks) { <li>@rm</li> }</ul>
+            <ul>@foreach (var rm in remarkList) { <li>@rm</li> }</ul>
         </div>
         <div class="pv3-sign">
             <div class="co">For @signCompany</div>

@@ -229,6 +229,7 @@ builder.Services.AddScoped<IFinancialYearService, FinancialYearService>();
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<IEmployeeImportExportService, EmployeeImportExportService>();
 builder.Services.AddScoped<IEmployeeDocumentService, EmployeeDocumentService>();
+builder.Services.AddScoped<Application.Interfaces.EmployeeInterface.IEmployeeProfileService, Application.Services.EmployeeServices.EmployeeProfileService>();
 builder.Services.AddScoped<IEmployeeBankDetailService, EmployeeBankDetailService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddScoped<Application.Interfaces.Dashboard.IDashboardInsightsService, Application.Services.Dashboard.DashboardInsightsService>();
@@ -309,6 +310,7 @@ builder.Services.AddScoped<IStateService, StateService>();
 builder.Services.AddScoped<ICityService, CityService>();
 builder.Services.AddScoped<IDropdownService,DropdownService>();
 builder.Services.AddScoped<IDropdownSearchService, DropdownSearchService>();
+builder.Services.AddScoped<Application.Interfaces.IBranchEmployeeService, Application.Services.BranchEmployeeService>();
 builder.Services.AddScoped<IShiftService, ShiftService>();
 builder.Services.AddScoped<IEmployeeShiftMappingService, EmployeeShiftMappingService>();
 builder.Services.AddScoped<IHolidayGroupService, HolidayGroupService>();
@@ -323,13 +325,19 @@ builder.Services.AddScoped<Application.Interfaces.Assets.IAssetAllocationService
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryComponentService, Application.Services.PayrollService.SalaryComponentService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryStructureService, Application.Services.PayrollService.SalaryStructureService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ICtcSalaryService, Application.Services.PayrollService.CtcSalaryService>();
-builder.Services.AddScoped<Application.Interfaces.Payroll.IProfessionalTaxCalculationService, Application.Services.PayrollService.ProfessionalTaxCalculationService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.ICtcStatutoryConfigService, Application.Services.PayrollService.CtcStatutoryConfigService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.IComponentMasterService, Application.Services.PayrollService.ComponentMasterService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.ICtcBuilderService, Application.Services.PayrollService.CtcBuilderService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryConfigResetService, Application.Services.PayrollService.SalaryConfigResetService>();
+builder.Services.AddScoped<Application.Interfaces.StatutoryReports.IStatutoryReportService, Application.Services.StatutoryReports.StatutoryReportService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendStructureService, Application.Services.PayrollService.StipendStructureService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendAssignmentService, Application.Services.PayrollService.StipendAssignmentService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendProcessingService, Application.Services.PayrollService.StipendProcessingService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IStipendPayslipService, Application.Services.PayrollService.StipendPayslipService>();
 builder.Services.AddScoped<Application.Interfaces.SoftDelete.ISoftDeleteService, Application.Services.SoftDelete.SoftDeleteService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryTemplateService, Application.Services.PayrollService.SalaryTemplateService>();
+builder.Services.AddScoped<Application.Interfaces.Statutory.IStatutoryDataProtector, Application.Services.Statutory.StatutoryDataProtector>();
+builder.Services.AddScoped<Application.Interfaces.Statutory.IEmployeeStatutoryService, Application.Services.Statutory.EmployeeStatutoryService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IPayrollBusinessService, Application.Services.PayrollService.PayrollBusinessService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.ISalaryCalculationService, Application.Services.PayrollService.SalaryCalculationService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IPayslipRequestService, Application.Services.PayrollService.PayslipRequestService>();
@@ -372,6 +380,7 @@ builder.Services.AddScoped<Application.Interfaces.Users.IUserService, Applicatio
 // ===================== Help & Support =====================
 builder.Services.AddScoped<Application.Interfaces.Support.ISupportTicketService, Application.Services.Support.SupportTicketService>();
 builder.Services.AddScoped<Application.Interfaces.Support.IFaqService, Application.Services.Support.FaqService>();
+builder.Services.AddScoped<Application.Interfaces.Help.IHelpService, Application.Services.Help.HelpService>();
 
 // ===================== Security (Role / Permission) =====================
 builder.Services.AddScoped<Application.Interfaces.Roles.IRoleService, Application.Services.Roles.RoleService>();

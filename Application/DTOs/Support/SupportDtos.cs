@@ -156,6 +156,13 @@ namespace Application.DTOs.Support
 
         public bool IsActive { get; set; } = true;
 
+        // Help Center: module the question belongs to (HelpModules key) and search keywords.
+        [MaxLength(60)]
+        public string? ModuleKey { get; set; }
+
+        [MaxLength(500)]
+        public string? Keywords { get; set; }
+
         public string? TenantId { get; set; }
         public string? CreatedBy { get; set; }
         public DateTime? ModifiedOn { get; set; }

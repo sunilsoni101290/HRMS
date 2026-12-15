@@ -1,0 +1,65 @@
+@using Application.DTOs.StatutoryReports
+@model StatutoryDashboardDto
+@{
+    ViewData["Title"] = "Statutory Dashboard";
+    var f = ViewBag.Filter as StatutoryReportFilter ?? new StatutoryReportFilter();
+    string R(decimal v) => "₹ " + v.ToString("#,##,##0.00", new System.Globalization.CultureInfo("en-IN"));
+    string[] months = { "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
+    void Tile(string label, string value, string css = "primary")
+    {
+        <div class="col-md-3 col-sm-6">
+            <div class="panel panel-body border-left-lg border-left-@css" style="min-height:92px">
+                <div class="text-muted" style="font-size:12px">@label</div>
+                <h4 style="margin:4px 0 0 0"><b>@value</b></h4>
+            </div>
+        </div>
+    }
+}
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-speedometer2"></i> Statutory Summary Dashboard <small class="text-muted">&middot; @Model.PeriodText</small></h5>
+        <div class="heading-elements"><a asp-action="Index" class="btn btn-default btn-xs">Report Center</a></div>
+    </div>
+    <div class="panel-body">
+        @if (ViewBag.Error != null) { <div class="alert alert-danger">@ViewBag.Error</div> }
+        @foreach (var w in Model.Warnings) { <div class="alert alert-warning" style="padding:6px 10px">@w</div> }
+
+        <form method="get" class="row" style="margin-bottom:10px">
+            <div class="col-md-3"><label>Financial Year</label>
+                <select name="FinancialYearId" class="form-control"><option value="">-- Current --</option>
+                    @if (ViewBag.FinancialYearList is Microsoft.AspNetCore.Mvc.Rendering.SelectList fy) { foreach (var i in fy) { <option value="@i.Value" selected="@(i.Value == f.FinancialYearId)">@i.Text</option> } }
+                </select></div>
+            <div class="col-md-2"><label>Payroll Year</label><input type="number" name="Year" class="form-control" value="@f.Year" placeholder="latest" /></div>
+            <div class="col-md-2"><label>Payroll Month</label>
+                <select name="Month" class="form-control"><option value="">Latest</option>
+                    @for (int m = 1; m <= 12; m++) { <option value="@m" selected="@(f.Month == m)">@months[m - 1]</option> }
+                </select></div>
+            <div class="col-md-3"><label>Department</label>
+                <select name="DepartmentId" class="form-control"><option value="">-- All --</option>
+                    @if (ViewBag.DepartmentList is Microsoft.AspNetCore.Mvc.Rendering.SelectList dl) { foreach (var i in dl) { <option value="@i.Value" selected="@(i.Value == f.DepartmentId)">@i.Text</option> } }
+                </select></div>
+            <div class="col-md-2"><label>&nbsp;</label><br /><button class="btn btn-primary" type="submit">Refresh</button></div>
+        </form>
+
+        <div class="row">
+            @{ Tile("Total Employees (active)", Model.TotalEmployees.ToString()); }
+            @{ Tile("PF Eligible Employees", Model.PfEligibleEmployees.ToString(), "info"); }
+            @{ Tile("ESI Eligible Employees", Model.EsiEligibleEmployees.ToString(), "info"); }
+            @{ Tile("Total Employer Statutory Liability", R(Model.TotalEmployerLiability), "danger"); }
+        </div>
+        <div class="row">
+            @{ Tile("Total Employee PF Contribution", R(Model.EmployeePf)); }
+            @{ Tile("Total Employer PF Contribution", R(Model.EmployerPf), "warning"); }
+            @{ Tile("Total ESI Contribution (Employee + Employer)", R(Model.TotalEsi)); }
+            @{ Tile("Estimated Gratuity Liability", R(Model.EstimatedGratuityLiability), "warning"); }
+        </div>
+        <div class="row">
+            @{ Tile("Total Monthly TDS", R(Model.MonthlyTds), "success"); }
+            @{ Tile("Total Annual Tax Liability", R(Model.AnnualTaxLiability), "success"); }
+        </div>
+        <p class="text-muted" style="font-size:12px">
+            Figures come from processed payroll and employee records for the period shown. Employer PF = EPF + EPS + EDLI + admin; total employer liability = employer PF + employer ESI + employer LWF.
+            Gratuity is an <b>estimated provision</b> (not an actual settlement). Annual tax liability is read from the Tax Computation records of the selected financial year.
+        </p>
+    </div>
+</div>

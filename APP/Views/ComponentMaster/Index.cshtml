@@ -1,0 +1,63 @@
+@model List<Application.DTOs.Payroll.ComponentMasterDto>
+@{
+    ViewData["Title"] = "Salary Component Master";
+    bool canAdd = (bool)(ViewBag.CanAdd ?? false), canEdit = (bool)(ViewBag.CanEdit ?? false), canDel = (bool)(ViewBag.CanDelete ?? false);
+}
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-diagram-3"></i> Salary Component Master</h5>
+        <div class="heading-elements">
+            <a class="btn btn-default" href="@Url.Action("Index", "SalaryComponent")">Basic component list</a>
+            @if (canAdd) { <a class="btn btn-primary" href="@Url.Action("Create")"><i class="icon-plus22"></i> Add Component</a> }
+        </div>
+    </div>
+    <div class="panel-body">
+        <p class="text-muted">Earnings, employee deductions, employer contributions and CTC provisions with calculation method, limits, wage flags and rounding. Employer contributions and CTC provisions are never payroll lines and do not appear in salary-line pickers.</p>
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+        @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+        <select id="catFilter" class="form-control" style="max-width:260px">
+            <option value="">All types</option><option>Earning</option><option>Employee Deduction</option><option>Employer Contribution</option><option>CTC Provision</option>
+        </select>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover" id="tblComp">
+            <thead><tr><th>#</th><th>Name</th><th>Code</th><th>Type</th><th>Method</th><th class="text-right">Value</th><th>Min / Max</th><th>Flags</th><th>Status</th><th class="text-center">Actions</th></tr></thead>
+            <tbody>
+            @foreach (var c in Model)
+            {
+                var flags = new List<string>();
+                if (c.IncludeInGross) { flags.Add("Gross"); } if (c.IncludeInCtc) { flags.Add("CTC"); }
+                if (c.IsPfWage) { flags.Add("PF"); } if (c.IsEsiWage) { flags.Add("ESI"); } if (c.IsGratuityWage) { flags.Add("Grat"); } if (c.IsBonusWage) { flags.Add("Bonus"); }
+                if (c.IsProratable) { flags.Add("Prorata"); } if (c.IsTaxable) { flags.Add("Tax"); }
+                <tr data-cat="@c.CategoryText">
+                    <td>@c.SortOrder</td><td>@c.Name</td><td><code>@c.Code</code></td><td>@c.CategoryText</td><td>@c.MethodText</td>
+                    <td class="text-right">@(c.CalculationMethod == 7 ? "formula" : (c.DefaultValue?.ToString("0.##") ?? "-"))</td>
+                    <td>@(c.MinAmount?.ToString("0.##") ?? "-") / @(c.MaxAmount?.ToString("0.##") ?? "-")</td>
+                    <td style="font-size:11.5px">@string.Join(", ", flags)</td>
+                    <td><span class="label label-@(c.IsActive ? "success" : "default")">@(c.IsActive ? "Active" : "Inactive")</span></td>
+                    <td class="text-center" style="white-space:nowrap">
+                        <a class="btn btn-xs btn-default" href="@Url.Action("Edit", new { id = c.Id })">@(canEdit ? "Edit" : "View")</a>
+                        @if (canEdit)
+                        {
+                            <form method="post" asp-action="SetActive" style="display:inline"><input type="hidden" name="id" value="@c.Id" /><input type="hidden" name="active" value="@((!c.IsActive).ToString().ToLower())" /><button class="btn btn-xs btn-default">@(c.IsActive ? "Deactivate" : "Activate")</button></form>
+                        }
+                        @if (canDel)
+                        {
+                            <form method="post" asp-action="Delete" style="display:inline" onsubmit="return confirm('Delete this component?');"><input type="hidden" name="id" value="@c.Id" /><button class="btn btn-xs btn-danger">Delete</button></form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (Model.Count == 0) { <tr><td colspan="10" class="text-center text-muted">No components yet.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+@section Scripts {
+<script>
+    $('#catFilter').on('change', function () {
+        var v = $(this).val();
+        $('#tblComp tbody tr').each(function () { var c = $(this).data('cat'); $(this).toggle(!v || c === v); });
+    });
+</script>
+}

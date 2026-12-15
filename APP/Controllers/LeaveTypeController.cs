@@ -198,17 +198,16 @@ namespace APP.Controllers
 
         #region Delete
 
+        // POST + anti-forgery form (the Index view posts it); always redirects back to the list with an alert,
+        // so the user never lands on a raw JSON page.
         [HttpPost]
-        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(string id)
         {
             if (string.IsNullOrEmpty(id))
             {
-                return Json(new
-                {
-                    success = false,
-                    message = "Invalid Id."
-                });
+                AlertHelper.Error(TempData, "Invalid Leave Type.");
+                return RedirectToAction(nameof(Index));
             }
 
             try
@@ -218,32 +217,35 @@ namespace APP.Controllers
                     $"?tenantId={Uri.EscapeDataString(_tenantId ?? string.Empty)}" +
                     $"&actingUserId={Uri.EscapeDataString(_userId ?? string.Empty)}";
 
-                var result = await _apiService.DeleteAsync(url);
-
-                return Json(new
-                {
-                    success = result,
-                    message = result
-                        ? "Leave Type deleted successfully."
-                        : "Unable to delete Leave Type."
-                });
+                await _apiService.DeleteAsync(url);
+                AlertHelper.Success(TempData, "Leave Type deleted successfully.");
+            }
+            catch (ApiException ex)
+            {
+                AlertHelper.Error(TempData, ApiDeleteMessage(ex.ResponseContent));
             }
             catch (UnauthorizedAccessException ex) when (ex.Message.StartsWith("Access Denied"))
             {
-                return Json(new
-                {
-                    success = false,
-                    message = GetErrorMessage(ex.Message)
-                });
+                AlertHelper.Error(TempData, ex.Message);
             }
             catch (Exception ex)
             {
-                return Json(new
-                {
-                    success = false,
-                    message = GetErrorMessage(ex.Message)
-                });
+                AlertHelper.Error(TempData, ex.Message);
             }
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        private static string ApiDeleteMessage(string? json)
+        {
+            try
+            {
+                var obj = Newtonsoft.Json.Linq.JObject.Parse(json ?? "{}");
+                var m = obj["Message"] ?? obj["message"];
+                if (m != null && !string.IsNullOrWhiteSpace(m.ToString())) return m.ToString();
+            }
+            catch { }
+            return "Unable to delete Leave Type.";
         }
 
         #endregion

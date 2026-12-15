@@ -1,505 +1,163 @@
-﻿@using APP.Helpers
-
+@using APP.Helpers
+@using Microsoft.AspNetCore.Mvc.Controllers
+@using Microsoft.AspNetCore.Mvc.Infrastructure
+@inject IActionDescriptorCollectionProvider ActionProvider
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
+@*
+    Employee Self-Service sidebar (used only by _EmployeeLayout; the Admin / System Configurator sidebar is untouched).
+    Menu order, icons, badges follow the ESS reference design.
+    - Every link points at an existing controller action. An entry whose action does not exist in this application
+      (Training, Benefits today) is shown as a disabled "Soon" item, and a sub-item whose action does not exist is skipped.
+    - Active item / open group come from the current URL.
+    - Badges (Tasks, Approvals and each approval queue) are filled by employee-sidebar.js from EmployeeDashboard/NavBadges.
+    - Styling: wwwroot/css/employee-sidebar.css, behaviour: wwwroot/js/employee-sidebar.js.
+*@
 @{
-    var employeeName = SessionHelper.GetActiveFullName;
-    var designation = SessionHelper.GetActiveDesignation;
     var employeeId = SessionHelper.GetActiveEmployeeId;
+    var path = (Context.Request.Path.Value ?? "").ToLowerInvariant().TrimEnd('/');
 
-    employeeName = string.IsNullOrWhiteSpace(employeeName) ? "Employee" : employeeName;
-    designation = string.IsNullOrWhiteSpace(designation) ? "" : designation;
+    var known = ActionProvider.ActionDescriptors.Items.OfType<ControllerActionDescriptor>()
+        .Select(a => (a.ControllerName + "/" + a.ActionName).ToLowerInvariant()).ToHashSet();
+    bool Has(string c, string a) => known.Contains((c + "/" + a).ToLowerInvariant());
 
-    // Dynamic profile photo - fetched once in _EmployeeLayout.cshtml from the
-    // employee's real record. Falls back to the theme's generic placeholder
-    // (never a missing/broken image) when no photo has been uploaded.
-    var photoUrl = ViewData["EmployeePhotoUrl"] as string;
-    var photoSrc = string.IsNullOrWhiteSpace(photoUrl)
-        ? Url.Content("~/global_assets/images/placeholders/placeholder.jpg")
-        : Url.Content(photoUrl);
+    bool Is(string c, string a)
+    {
+        var p = Url.Content($"~/{c}/{a}").ToLowerInvariant();
+        return path == p || path.StartsWith(p + "/");
+    }
 
-    string currentPath = Context.Request.Path.Value?.ToLower() ?? "";
-    bool IsActive(string controller, string action) =>
-        currentPath.StartsWith(Url.Content($"~/{controller}/{action}").ToLower());
-    bool attendanceActive = IsActive("Attendance", "Create") || IsActive("Attendance", "MyAttendance") ||
-                             IsActive("Attendance", "Calendar") || IsActive("TeamAttendance", "Index") ||
-                             IsActive("AttendanceRegularization", "Create") || IsActive("AttendanceRegularization", "MyRequests") ||
-                             IsActive("AttendanceRegularization", "MyApprovals") || IsActive("AttendanceRegularization", "Details") ||
-                             IsActive("WfhRequest", "MyRequests") || IsActive("WfhRequest", "Create") ||
-                             IsActive("WfhRequest", "PendingApprovals") ||
-                             IsActive("OnDutyRequest", "MyRequests") || IsActive("OnDutyRequest", "Create") ||
-                             IsActive("OnDutyRequest", "PendingApprovals") ||
-                             IsActive("ShortLeaveRequest", "MyRequests") || IsActive("ShortLeaveRequest", "Create") ||
-                             IsActive("ShortLeaveRequest", "PendingApprovals") ||
-                             IsActive("CompOff", "MyHistory") ||
-                             IsActive("OvertimeRequest", "Index") || IsActive("OvertimeRequest", "Create") ||
-                             IsActive("OvertimeRequest", "PendingApprovals") || IsActive("WeeklyWorkingHours", "Index");
-    bool leaveActive = IsActive("LeaveApplication", "Create") ||
-                        IsActive("LeaveApplication", "EmployeeLeaves") ||
-                        IsActive("LeaveApplication", "MyApprovals");
-    bool payslipRequestActive = IsActive("PayslipRequest", "MyRequests") ||
-                                 IsActive("PayslipRequest", "MyPayslips") ||
-                                 IsActive("PayslipRequest", "Create") ||
-                                 IsActive("PayslipRequest", "Details") ||
-                                 IsActive("PayslipRequest", "PendingApprovals") ||
-                                 IsActive("PayslipRequest", "FinanceQueue") ||
-                                 IsActive("PayslipRequest", "FinanceUpload");
-    bool helpSupportActive = IsActive("SupportTicket", "MyTickets") ||
-                              IsActive("SupportTicket", "Create") ||
-                              IsActive("SupportTicket", "Details") ||
-                              IsActive("Faq", "Browse");
+    // Label, controller, action, route values, badge key, extra actions of the same controller that belong to this entry.
+    (string Label, string C, string A, object? Route, string? Badge, string[] Alt) L(string label, string c, string a, object? route = null, string? badge = null, params string[] alt)
+        => (label, c, a, route, badge, alt);
+
+    bool Cur((string Label, string C, string A, object? Route, string? Badge, string[] Alt) i)
+        => Is(i.C, i.A) || i.Alt.Any(x => Is(i.C, x));
+
+    var attendance = new[]
+    {
+        L("Punch In / Out", "Attendance", "Create"),
+        L("My Attendance History", "Attendance", "MyAttendance"),
+        L("My Attendance Calendar", "Attendance", "Calendar"),
+        L("Apply Regularization", "AttendanceRegularization", "Create", null, null, "Resubmit"),
+        L("Team Attendance", "TeamAttendance", "Index"),
+        L("Weekly Working Hours", "WeeklyWorkingHours", "Index"),
+        L("Comp Off", "CompOff", "MyHistory", null, null, "Details"),
+    };
+    var leave = new[]
+    {
+        L("Apply Leave", "LeaveApplication", "Create", null, null, "Resubmit"),
+        L("My Leave History", "LeaveApplication", "EmployeeLeaves", new { employeeId }, null, "Details"),
+    };
+    var payroll = new[]
+    {
+        L("My Payslips", "PayslipRequest", "MyPayslips"),
+        L("Request Payslip", "PayslipRequest", "Create"),
+        L("Tax Declaration", "TaxDeclaration", "MyDeclaration", null, null, "CreateOrEdit", "Details"),
+    };
+    var approvals = new[]
+    {
+        L("Leave Approvals", "LeaveApplication", "MyApprovals", null, "leave"),
+        L("Regularization Approvals", "AttendanceRegularization", "MyApprovals", null, "reg"),
+        L("Work From Home", "WfhRequest", "PendingApprovals", null, "wfh"),
+        L("On Duty", "OnDutyRequest", "PendingApprovals", null, "onduty"),
+        L("Short Leave", "ShortLeaveRequest", "PendingApprovals", null, "shortleave"),
+        L("Overtime (OT)", "OvertimeRequest", "PendingApprovals"),
+        L("Payslip Approvals", "PayslipRequest", "PendingApprovals", null, "payslip"),
+        L("Finance Payslip Queue", "PayslipRequest", "FinanceQueue", null, null, "FinanceUpload"),
+    };
+    var requests = new[]
+    {
+        L("Regularization Requests", "AttendanceRegularization", "MyRequests", null, null, "Details"),
+        L("Work From Home", "WfhRequest", "MyRequests", null, null, "Create", "Details"),
+        L("On Duty", "OnDutyRequest", "MyRequests", null, null, "Create", "Details"),
+        L("Short Leave", "ShortLeaveRequest", "MyRequests", null, null, "Create", "Details"),
+        L("Overtime (OT)", "OvertimeRequest", "Index", null, null, "Create", "Details"),
+        L("Payslip Requests", "PayslipRequest", "MyRequests", null, null, "Details"),
+    };
+    var help = new[]
+    {
+        L("My Tickets", "SupportTicket", "MyTickets", null, null, "Details"),
+        L("Raise Ticket", "SupportTicket", "Create"),
+        L("FAQ", "Faq", "Browse"),
+    };
+
+
+    // ---- markup helpers -------------------------------------------------------------------------------------------
+    void Badge(string? key)
+    {
+        if (!string.IsNullOrEmpty(key)) { <span class="ed-badge" data-badge="@key" hidden></span> }
+    }
+
+    void Leaf(string label, string icon, string c, string a, object? route, string? badge, bool current)
+    {
+        if (Has(c, a))
+        {
+            <li class="ed-item @(current ? "is-current" : "")">
+                <a href="@Url.Action(a, c, route)" aria-current="@(current ? "page" : null)">
+                    <i data-lucide="@icon" class="ed-ic"></i><span class="ed-label">@label</span>
+                    @{ Badge(badge); }
+                </a>
+            </li>
+        }
+        else
+        {
+            <li class="ed-item is-soon">
+                <a href="#" data-soon="@label" title="@label is not available yet">
+                    <i data-lucide="@icon" class="ed-ic"></i><span class="ed-label">@label</span><span class="ed-soon">Soon</span>
+                </a>
+            </li>
+        }
+    }
+
+    void Group(string label, string icon, string? badge, (string Label, string C, string A, object? Route, string? Badge, string[] Alt)[] items)
+    {
+        var shown = items.Where(i => Has(i.C, i.A)).ToArray();
+        if (shown.Length == 0) { return; }
+        var open = shown.Any(Cur);
+        <li class="ed-item has-sub @(open ? "is-open has-current" : "")">
+            <a href="#" class="ed-toggle" aria-expanded="@(open ? "true" : "false")">
+                <i data-lucide="@icon" class="ed-ic"></i><span class="ed-label">@label</span>
+                @{ Badge(badge); }
+                <i data-lucide="chevron-down" class="ed-chev"></i>
+            </a>
+            <div class="ed-sub"><ul>
+                @foreach (var i in shown)
+                {
+                    <li class="@(Cur(i) ? "is-current" : "")">
+                        <a href="@Url.Action(i.A, i.C, i.Route)" aria-current="@(Cur(i) ? "page" : null)">
+                            <span class="ed-label">@i.Label</span>
+                            @{ Badge(i.Badge); }
+                        </a>
+                    </li>
+                }
+            </ul></div>
+        </li>
+    }
 }
 
-<div class="sidebar sidebar-main">
-
+<div class="sidebar sidebar-main ed-side">
     <div class="sidebar-content">
 
-        <!-- Employee Card -->
-
-        <div class="employee-sidebar-card">
-
-            <img src="@photoSrc" class="img-circle" alt="@employeeName" />
-
-            <h5>@employeeName</h5>
-
-            @if (!string.IsNullOrEmpty(designation))
-            {
-                <span>@designation</span>
-            }
-
-        </div>
-
-        <!-- Navigation -->
-
-        <div class="sidebar-category sidebar-category-visible">
-
-            <div class="category-content no-padding">
-
-                <ul class="navigation navigation-main navigation-accordion">
-
-                    <li class="navigation-header">
-                        <span>MAIN MENU</span>
-                        <i class="icon-menu"></i>
-                    </li>
-
-                    <li class="@(IsActive("EmployeeDashboard", "Index") ? "active" : "")">
-                        <a asp-controller="EmployeeDashboard"
-                           asp-action="Index">
-                            <i class="icon-home4"></i>
-                            <span>Dashboard</span>
-                        </a>
-                    </li>
-
-                    <li class="@(IsActive("Employee", "Details") ? "active" : "")">
-                        <a asp-controller="Employee"
-                           asp-action="Details"
-                           asp-route-id="@employeeId">
-                            <i class="icon-user"></i>
-                            <span>My Profile</span>
-                        </a>
-                    </li>
-
-                    <!-- Attendance -->
-
-                    <li class="has-children @(attendanceActive ? "active" : "")">
-
-                        <a href="#">
-
-                            <i class="icon-alarm"></i>
-
-                            <span>Attendance</span>
-
-                        </a>
-
-                        <ul style="@(attendanceActive ? "display:block;" : "")">
-
-                            <li class="@(IsActive("Attendance", "Create") ? "active" : "")">
-
-                                <a asp-controller="Attendance"
-                                   asp-action="Create">
-
-                                    Punch In / Out
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("Attendance", "MyAttendance") ? "active" : "")">
-
-                                <a asp-controller="Attendance"
-                                   asp-action="MyAttendance">
-
-                                    My Attendance History
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("Attendance", "Calendar") ? "active" : "")">
-
-                                <a asp-controller="Attendance"
-                                   asp-action="Calendar">
-
-                                    My Attendance Calendar
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("AttendanceRegularization", "Create") ? "active" : "")">
-
-                                <a asp-controller="AttendanceRegularization"
-                                   asp-action="Create">
-
-                                    Apply Regularization
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("AttendanceRegularization", "MyRequests") ? "active" : "")">
-
-                                <a asp-controller="AttendanceRegularization"
-                                   asp-action="MyRequests">
-
-                                    My Regularization Requests
-
-                                </a>
-
-                            </li>
-
-                            <!-- Reporting Manager / Department Head / HR:
-                                 the API scopes the list to what the caller
-                                 may approve, so a plain employee just sees
-                                 an empty list. -->
-                            <li class="@(IsActive("AttendanceRegularization", "MyApprovals") ? "active" : "")">
-
-                                <a asp-controller="AttendanceRegularization"
-                                   asp-action="MyApprovals">
-
-                                    Regularization Approvals
-
-                                </a>
-
-                            </li>
-
-                            <!-- Only meaningful for a Reporting Manager or
-                                 HR/Admin user - the API scopes the result to
-                                 the caller's own direct reports (or org-wide
-                                 for HR/Admin), so it's always safe to show
-                                 here; a plain employee just sees an empty
-                                 team list. -->
-                            <li class="@(IsActive("TeamAttendance", "Index") ? "active" : "")">
-
-                                <a asp-controller="TeamAttendance"
-                                   asp-action="Index">
-
-                                    Team Attendance
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("WfhRequest", "MyRequests") ? "active" : "")">
-
-                                <a asp-controller="WfhRequest"
-                                   asp-action="MyRequests">
-
-                                    Work From Home
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("OnDutyRequest", "MyRequests") ? "active" : "")">
-
-                                <a asp-controller="OnDutyRequest"
-                                   asp-action="MyRequests">
-
-                                    On Duty
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("ShortLeaveRequest", "MyRequests") ? "active" : "")">
-
-                                <a asp-controller="ShortLeaveRequest"
-                                   asp-action="MyRequests">
-
-                                    Short Leave
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("OvertimeRequest", "Index") || IsActive("OvertimeRequest", "Create") ? "active" : "")">
-                                <a asp-controller="OvertimeRequest" asp-action="Index">Overtime (OT)</a>
-                            </li>
-
-                            <li class="@(IsActive("OvertimeRequest", "PendingApprovals") ? "active" : "")">
-                                <a asp-controller="OvertimeRequest" asp-action="PendingApprovals">OT Approval</a>
-                            </li>
-
-                            <li class="@(IsActive("WeeklyWorkingHours", "Index") ? "active" : "")">
-                                <a asp-controller="WeeklyWorkingHours" asp-action="Index">Weekly Working Hours</a>
-                            </li>
-
-                            <!-- Comp Off candidates are system-detected (a
-                                 background job creates them, not the
-                                 employee) - this link is purely a
-                                 read-only "check my own status" view; the
-                                 HR review queue (PendingReview) is
-                                 admin-gated and never shown here. -->
-                            <li class="@(IsActive("CompOff", "MyHistory") ? "active" : "")">
-
-                                <a asp-controller="CompOff"
-                                   asp-action="MyHistory">
-
-                                    Comp Off
-
-                                </a>
-
-                            </li>
-
-                        </ul>
-
-                    </li>
-
-                    <!-- Leave -->
-
-                    <li class="has-children @(leaveActive ? "active" : "")">
-
-                        <a href="#">
-
-                            <i class="icon-calendar3"></i>
-
-                            <span>Leave</span>
-
-                        </a>
-
-                        <ul style="@(leaveActive ? "display:block;" : "")">
-
-                            <li class="@(IsActive("LeaveApplication", "Create") ? "active" : "")">
-
-                                <a asp-controller="LeaveApplication"
-                                   asp-action="Create">
-
-                                    Apply Leave
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("LeaveApplication", "EmployeeLeaves") ? "active" : "")">
-
-                                <a asp-controller="LeaveApplication"
-                                   asp-action="EmployeeLeaves"
-                                   asp-route-employeeId="@employeeId">
-
-                                    My Leave History
-
-                                </a>
-
-                            </li>
-
-                            <!-- Only meaningful for a Reporting Manager, Department
-                                 Head, or HR user - shows an empty queue for everyone
-                                 else, so it's always safe to show here. -->
-                            <li class="@(IsActive("LeaveApplication", "MyApprovals") ? "active" : "")">
-
-                                <a asp-controller="LeaveApplication"
-                                   asp-action="MyApprovals">
-
-                                    Pending My Approval
-
-                                </a>
-
-                            </li>
-
-                        </ul>
-
-                    </li>
-
-                    <!-- Payslip Request - direct payslip access is disabled;
-                         an employee must submit a request and it must clear
-                         Reporting Manager approval + Finance generation/
-                         completion. See PayslipRequestController. -->
-
-                    <li class="has-children @(payslipRequestActive ? "active" : "")">
-
-                        <a href="#">
-
-                            <i class="icon-cash3"></i>
-
-                            <span>Payslip</span>
-
-                        </a>
-
-                        <ul style="@(payslipRequestActive ? "display:block;" : "")">
-
-                            <li class="@(IsActive("PayslipRequest", "MyRequests") ? "active" : "")">
-
-                                <a asp-controller="PayslipRequest"
-                                   asp-action="MyRequests">
-
-                                    My Payslip Requests
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("PayslipRequest", "MyPayslips") ? "active" : "")">
-
-                                <a asp-controller="PayslipRequest"
-                                   asp-action="MyPayslips">
-
-                                    My Payslips
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("PayslipRequest", "Create") ? "active" : "")">
-
-                                <a asp-controller="PayslipRequest"
-                                   asp-action="Create">
-
-                                    Request Payslip
-
-                                </a>
-
-                            </li>
-
-                            <!-- Only meaningful for a Reporting Manager or
-                                 HR/Admin override - shows an empty queue for
-                                 everyone else, so it's always safe to show
-                                 here (same as Leave's "Pending My Approval"
-                                 above). -->
-                            <li class="@(IsActive("PayslipRequest", "PendingApprovals") ? "active" : "")">
-
-                                <a asp-controller="PayslipRequest"
-                                   asp-action="PendingApprovals">
-
-                                    Payslip Approvals
-
-                                </a>
-
-                            </li>
-
-                            <!-- Only meaningful for a Finance-permissioned
-                                 user or HR/Admin override - shows an empty
-                                 queue for everyone else. -->
-                            <li class="@(IsActive("PayslipRequest", "FinanceQueue") ? "active" : "")">
-
-                                <a asp-controller="PayslipRequest"
-                                   asp-action="FinanceQueue">
-
-                                    Finance Payslip Queue
-
-                                </a>
-
-                            </li>
-
-                        </ul>
-
-                    </li>
-
-                    <li class="@(IsActive("EmployeeDocument", "MyDocuments") ? "active" : "")">
-                        <a asp-controller="EmployeeDocument"
-                           asp-action="MyDocuments">
-                            <i class="icon-folder-open"></i>
-                            <span>My Documents</span>
-                        </a>
-                    </li>
-
-                    <li class="@(IsActive("EmployeeTask", "MyTasks") ? "active" : "")">
-                        <a asp-controller="EmployeeTask"
-                           asp-action="MyTasks">
-                            <i class="icon-checkmark-circle"></i>
-                            <span>My Tasks</span>
-                        </a>
-                    </li>
-
-                    <li class="@(IsActive("Announcement", "Index") ? "active" : "")">
-                        <a asp-controller="Announcement"
-                           asp-action="Index">
-                            <i class="icon-megaphone"></i>
-                            <span>Announcements</span>
-                        </a>
-                    </li>
-
-                    <li class="@(IsActive("Event", "Index") ? "active" : "")">
-                        <a asp-controller="Event"
-                           asp-action="Index">
-                            <i class="icon-gift"></i>
-                            <span>Events</span>
-                        </a>
-                    </li>
-
-                    <li class="@(IsActive("Notification", "Index") ? "active" : "")">
-                        <a asp-controller="Notification"
-                           asp-action="Index">
-                            <i class="icon-bell2"></i>
-                            <span>Notifications</span>
-                        </a>
-                    </li>
-
-                    <!-- Help & Support -->
-
-                    <li class="has-children @(helpSupportActive ? "active" : "")">
-
-                        <a href="#">
-
-                            <i class="bi bi-ticket-detailed-fill"></i>
-
-                            <span> Help &amp; Support</span>
-
-                        </a>
-
-                        <ul style="@(helpSupportActive ? "display:block;" : "")">
-
-                            <li class="@(IsActive("SupportTicket", "MyTickets") ? "active" : "")">
-
-                                <a asp-controller="SupportTicket"
-                                   asp-action="MyTickets">
-
-                                    My Tickets
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("SupportTicket", "Create") ? "active" : "")">
-
-                                <a asp-controller="SupportTicket"
-                                   asp-action="Create">
-
-                                    Raise Ticket
-
-                                </a>
-
-                            </li>
-
-                            <li class="@(IsActive("Faq", "Browse") ? "active" : "")">
-
-                                <a asp-controller="Faq"
-                                   asp-action="Browse">
-
-                                    FAQ
-
-                                </a>
-
-                            </li>
-
-                        </ul>
-
-                    </li>
-
-                </ul>
-
-            </div>
-
-        </div>
-
+        <!-- Menu (scrolls on its own) -->
+        <nav class="ed-nav" aria-label="Employee menu">
+            <ul>
+                @{ var dashCur = Is("EmployeeDashboard", "Index") || path == "/employeedashboard"; }
+                @{ Leaf("Dashboard", "layout-dashboard", "EmployeeDashboard", "Index", null, null, dashCur); }
+                @{ Leaf("My Profile", "user-round", "Employee", "Details", new { id = employeeId }, null, Is("Employee", "Details")); }
+                @{ Group("Attendance", "calendar-check", null, attendance); }
+                @{ Group("Leave", "calendar-days", null, leave); }
+                @{ Group("Payroll", "wallet-cards", null, payroll); }
+                @{ Leaf("Documents", "file-text", "EmployeeDocument", "MyDocuments", null, null, Is("EmployeeDocument", "MyDocuments") || Is("EmployeeDocument", "Details") || Is("EmployeeDocument", "Create")); }
+                @{ Leaf("Tasks", "list-checks", "EmployeeTask", "MyTasks", null, "tasks", Is("EmployeeTask", "MyTasks") || Is("EmployeeTask", "Details") || Is("EmployeeTask", "Create")); }
+                @{ Group("Approvals", "square-check-big", "approvals", approvals); }
+                @{ Group("Requests", "file-input", null, requests); }
+                @{ Leaf("Training", "graduation-cap", "Training", "Index", null, null, Is("Training", "Index")); }
+                @{ Leaf("Benefits", "shield-check", "Benefits", "Index", null, null, Is("Benefits", "Index")); }
+                @{ Group("Help & Support", "circle-help", null, help); }
+            </ul>
+        </nav>
     </div>
-
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="~/js/employee-sidebar.js" data-badges="@Url.Action("NavBadges", "EmployeeDashboard")" asp-append-version="true"></script>

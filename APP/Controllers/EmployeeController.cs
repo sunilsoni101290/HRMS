@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
+using Application.DTOs.Statutory;
 using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace APP.Controllers
@@ -27,14 +28,134 @@ namespace APP.Controllers
         // to their own record, never one picked from the URL.
         private readonly string? _employeeId;
 
-        public EmployeeController(IApiService apiService)
+        private readonly IPermissionContext _perm;
+
+        public EmployeeController(IApiService apiService, IPermissionContext perm)
         {
             _apiService = apiService;
+            _perm = perm;
             _tenantId = SessionHelper.GetActiveTenantId;
             _userId = SessionHelper.GetActiveUserId;
             _isAdmin = SessionHelper.IsAdminRole();
             _employeeId = SessionHelper.GetActiveEmployeeId;
         }
+
+        #region Statutory section (UAN / PF Member ID / ESIC IP) helpers
+
+        private const string StatFeature = Domain.Helper.AppFeatureConstants.EMPLOYEE_STATUTORY;
+
+        // Loads everything the form / details partials need. Plain identifiers are fetched ONLY for users who may edit them
+        // (the API enforces and audits this); everyone else with View sees masked values.
+        private async Task LoadStatutoryAsync(string? employeeId, EmployeeStatutoryInputDto? posted = null, bool forForm = true)
+        {
+            var canView = await _perm.CanAsync(StatFeature, Domain.Helper.Actions.View);
+            var canEdit = await _perm.CanAsync(StatFeature, Domain.Helper.Actions.Edit);
+            var canCreate = await _perm.CanAsync(StatFeature, Domain.Helper.Actions.Create);
+            var canVerify = await _perm.CanAsync(StatFeature, Domain.Helper.Actions.Approve);
+
+            ViewBag.StatutoryCanView = canView;
+            ViewBag.StatutoryCanVerify = canVerify;
+            ViewBag.StatutoryCanReveal = canEdit;
+
+            EmployeeStatutoryDto? info = null;
+            List<PFMembershipDto> history = new();
+
+            if (canView && !string.IsNullOrWhiteSpace(employeeId))
+            {
+                try
+                {
+                    var reveal = forForm && canEdit;
+                    info = await _apiService.GetAsync<EmployeeStatutoryDto>($"employee-statutory/{Uri.EscapeDataString(employeeId)}?reveal={(reveal ? "true" : "false")}");
+                    history = await _apiService.GetAsync<List<PFMembershipDto>>($"employee-statutory/{Uri.EscapeDataString(employeeId)}/pf-history") ?? new();
+                }
+                catch (Exception)
+                {
+                    info = null;   // the section degrades to "not available" - never blocks the employee form
+                }
+            }
+
+            ViewBag.StatutoryInfo = info;
+            ViewBag.StatutoryHistory = history;
+
+            // existing record -> needs Edit; first entry -> needs Create
+            ViewBag.StatutoryCanWrite = (info?.Exists == true) ? canEdit : canCreate;
+
+            if (posted != null)
+            {
+                ViewBag.StatutoryForm = posted;
+            }
+            else if (info != null)
+            {
+                ViewBag.StatutoryForm = new EmployeeStatutoryInputDto
+                {
+                    Submitted = true,
+                    UANNumber = info.UANNumber,
+                    PFMemberId = info.PFMemberId,
+                    ESICIPNumber = info.ESICIPNumber,
+                    PFEstablishmentCode = info.PFEstablishmentCode,
+                    PFEstablishmentName = info.PFEstablishmentName,
+                    IsPFApplicable = info.IsPFApplicable,
+                    PFEffectiveFrom = info.PFEffectiveFrom,
+                    PFEffectiveTo = info.PFEffectiveTo,
+                    IsESICApplicable = info.IsESICApplicable,
+                    ESICEffectiveFrom = info.ESICEffectiveFrom,
+                    ESICEffectiveTo = info.ESICEffectiveTo,
+                    UANVerificationStatus = info.UANVerificationStatus,
+                    ESICVerificationStatus = info.ESICVerificationStatus,
+                    Remarks = info.Remarks
+                };
+            }
+            else
+            {
+                ViewBag.StatutoryForm = new EmployeeStatutoryInputDto { Submitted = true };
+            }
+        }
+
+        private async Task<bool> CanWriteStatutoryAsync() =>
+            await _perm.CanAsync(StatFeature, Domain.Helper.Actions.Edit) || await _perm.CanAsync(StatFeature, Domain.Helper.Actions.Create);
+
+        // Runs every statutory rule (format, uniqueness, dates) BEFORE the employee is saved, so a bad UAN never leaves a half-saved employee.
+        private async Task<List<string>> ValidateStatutoryAsync(string? employeeId, EmployeeStatutoryInputDto? s)
+        {
+            if (s == null || !s.Submitted || !await CanWriteStatutoryAsync()) return new List<string>();
+            try
+            {
+                return await _apiService.PostAsync<List<string>>("employee-statutory/validate", new { EmployeeId = employeeId, Input = s }) ?? new List<string>();
+            }
+            catch (ApiException ex)
+            {
+                return new List<string> { GetFriendlyErrorMessage(ex.ResponseContent, "Unable to validate the statutory information.") };
+            }
+        }
+
+        // Returns null on success / nothing to do, otherwise the reason it could not be saved (shown as a warning).
+        private async Task<string?> SaveStatutoryAsync(string employeeId, EmployeeStatutoryInputDto? s)
+        {
+            if (s == null || !s.Submitted || !await CanWriteStatutoryAsync()) return null;
+
+            try
+            {
+                if (!s.HasAnyValue)
+                {
+                    // blank form: don't create an empty record for a brand-new employee
+                    var existing = await _apiService.GetAsync<EmployeeStatutoryDto>($"employee-statutory/{Uri.EscapeDataString(employeeId)}?reveal=false");
+                    if (existing == null || !existing.Exists) return null;
+                }
+
+                await _apiService.PutAsync<EmployeeStatutoryInputDto, EmployeeStatutoryDto>($"employee-statutory/{Uri.EscapeDataString(employeeId)}", s);
+                return null;
+            }
+            catch (ApiException ex)
+            {
+                return GetFriendlyErrorMessage(ex.ResponseContent, "Unable to save the statutory information.");
+            }
+            catch (Exception ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        #endregion
 
         #region Index
 
@@ -94,6 +215,8 @@ namespace APP.Controllers
 
             ViewBag.FromCandidate = !string.IsNullOrWhiteSpace(candidateId);
 
+            await LoadStatutoryAsync(null);
+
             return View(model);
         }
 
@@ -102,7 +225,7 @@ namespace APP.Controllers
         #region Create POST
 
         [HttpPost]
-        public async Task<IActionResult> Create(EmployeeDto dto)
+        public async Task<IActionResult> Create(EmployeeDto dto, [Bind(Prefix = "Statutory")] EmployeeStatutoryInputDto statutory)
         {
             try
             {
@@ -110,6 +233,17 @@ namespace APP.Controllers
 
                 dto.TenantId = _tenantId;
                 dto.CreatedBy = _userId;
+
+                var statErrors = await ValidateStatutoryAsync(null, statutory);
+                if (statErrors.Count > 0)
+                {
+                    var msg = "Statutory information: " + string.Join(" ", statErrors);
+                    TempData["Error"] = msg;
+                    ModelState.AddModelError("", msg);
+                    ViewBag.FromCandidate = !string.IsNullOrWhiteSpace(dto.CandidateId);
+                    await LoadStatutoryAsync(null, statutory);
+                    return View(dto);
+                }
 
                 #region Upload Image
                 // Upload Folder
@@ -197,6 +331,14 @@ namespace APP.Controllers
                 {
                     TempData["Success"] = response.Message;
 
+                    if (response.Data != null && !string.IsNullOrWhiteSpace(response.Data.Id))
+                    {
+                        var statWarn = await SaveStatutoryAsync(response.Data.Id, statutory);
+                        if (statWarn != null)
+                            TempData["Warning"] = "Employee created, but the statutory information was not saved: " + statWarn +
+                                                  " Open the employee and add it from the Statutory section.";
+                    }
+
                     // If this Employee was created from a Candidate,
                     // EmployeeService.CreateAsync (Application layer) will
                     // have already auto-started an OnboardingCase for them -
@@ -267,6 +409,8 @@ namespace APP.Controllers
             }
 
             ViewBag.FromCandidate = !string.IsNullOrWhiteSpace(dto.CandidateId);
+
+            await LoadStatutoryAsync(null, statutory);
 
             return View(dto);
 
@@ -356,6 +500,8 @@ namespace APP.Controllers
             // just by disabling inputs here.
             ViewBag.IsAdmin = _isAdmin;
 
+            await LoadStatutoryAsync(id);
+
             return View("Create", data);
         }
 
@@ -377,7 +523,7 @@ namespace APP.Controllers
         }
 
         [HttpPost]
-        public async Task<IActionResult> Edit(EmployeeDto dto)
+        public async Task<IActionResult> Edit(EmployeeDto dto, [Bind(Prefix = "Statutory")] EmployeeStatutoryInputDto statutory)
         {
             if (dto!=null)
             {
@@ -417,6 +563,15 @@ namespace APP.Controllers
                 dto.ModifiedOn = DateTime.UtcNow;
 
                 await LoadDropdowns(dto.CompanyId, dto.DepartmentId);
+
+                var statErrors = await ValidateStatutoryAsync(dto.Id, statutory);
+                if (statErrors.Count > 0)
+                {
+                    TempData["Error"] = "Statutory information: " + string.Join(" ", statErrors);
+                    ViewBag.IsAdmin = _isAdmin;
+                    await LoadStatutoryAsync(dto.Id, statutory);
+                    return View("Create", dto);
+                }
 
                 #region upload file image 
 
@@ -547,6 +702,12 @@ namespace APP.Controllers
                     {
                         TempData["Success"] = "Employee updated successfully.";
 
+                        var statWarn = await SaveStatutoryAsync(dto.Id, statutory);
+                        if (statWarn != null)
+                            TempData["Warning"] = "Employee updated, but the statutory information was not saved: " + statWarn;
+
+                        await LoadStatutoryAsync(dto.Id);
+
                         return View("Create", dto);
                     }
 
@@ -593,8 +754,33 @@ namespace APP.Controllers
 
             ViewBag.IsAdmin = _isAdmin;
 
+            await LoadStatutoryAsync(id, null, forForm: false);
+
+            if (_isAdmin) await LoadProfileDashboardAsync(id);
+
             return View(data);
         }
+
+
+        // Employee Profile dashboard data (header, extras, KYC) + which tabs / quick actions this user may use.
+        // Each call is isolated: if one fails the page still renders with what is available.
+        private async Task LoadProfileDashboardAsync(string id)
+        {
+            var eid = Uri.EscapeDataString(id);
+            ViewBag.CanEditProfile = await _perm.CanAsync(Domain.Helper.AppFeatureConstants.EMPLOYEE, Domain.Helper.Actions.Edit);
+            ViewBag.CanDocView = await _perm.CanAsync(Domain.Helper.AppFeatureConstants.EMPLOYEE_DOCUMENT, Domain.Helper.Actions.View);
+            ViewBag.CanDocCreate = await _perm.CanAsync(Domain.Helper.AppFeatureConstants.EMPLOYEE_DOCUMENT, Domain.Helper.Actions.Create);
+            ViewBag.CanPayrollView = await _perm.CanAsync(Domain.Helper.AppFeatureConstants.SALARY_STRUCTURE, Domain.Helper.Actions.View);
+            ViewBag.CanPayrollAssign = await _perm.CanAsync(Domain.Helper.AppFeatureConstants.SALARY_TEMPLATE, Domain.Helper.Actions.Create);
+            ViewBag.CanAttendanceView = await _perm.CanAsync(Domain.Helper.AppFeatureConstants.ATTENDANCE, Domain.Helper.Actions.View);
+            ViewBag.CanTransfer = await _perm.CanAsync(Domain.Helper.AppFeatureConstants.EMPLOYEE_TRANSFER, Domain.Helper.Actions.Create);
+
+            try { ViewBag.Profile = await _apiService.GetAsync<Application.DTOs.EmployeeProfile.ProfileSummaryDto>($"employee-profile/{eid}/summary"); } catch (Exception ex) when (!IsExpired(ex)) { }
+            try { ViewBag.ProfileExtras = await _apiService.GetAsync<Application.DTOs.EmployeeProfile.ProfileExtrasDto>($"employee-profile/{eid}/extras"); } catch (Exception ex) when (!IsExpired(ex)) { }
+            try { ViewBag.Kyc = await _apiService.GetAsync<List<Application.DTOs.EmployeeProfile.KycItemDto>>($"employee-profile/{eid}/kyc"); } catch (Exception ex) when (!IsExpired(ex)) { }
+        }
+
+        private static bool IsExpired(Exception ex) => ex is UnauthorizedAccessException && ex.Message.Contains("Session expired", StringComparison.OrdinalIgnoreCase);
 
         #endregion
 
@@ -957,9 +1143,7 @@ namespace APP.Controllers
             {
                 var cell = sheet.Cell(1, i + 1);
                 cell.Value = headers[i];
-                cell.Style.Font.Bold = true;
-                cell.Style.Font.FontColor = XLColor.White;
-                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1B2A4A");
+                APP.Excel.ExcelStyler.StyleHeaderCell(cell);
             }
 
             var sample = new[]
@@ -981,8 +1165,7 @@ namespace APP.Controllers
             for (int i = 0; i < sample.Length; i++)
                 sheet.Cell(2, i + 1).Value = sample[i];
 
-            sheet.SheetView.FreezeRows(1);
-            sheet.Columns().AdjustToContents();
+            APP.Excel.ExcelStyler.FinalizeSheet(sheet, 1, headers.Length, 2);
 
             // ----- Reference Data sheet -----
             var refSheet = workbook.Worksheets.Add("Reference Data");
@@ -991,7 +1174,7 @@ namespace APP.Controllers
             {
                 var header = refSheet.Cell(1, col);
                 header.Value = title;
-                header.Style.Font.Bold = true;
+                APP.Excel.ExcelStyler.StyleHeaderCell(header);
 
                 for (int i = 0; i < values.Count; i++)
                     refSheet.Cell(i + 2, col).Value = values[i];
@@ -1020,7 +1203,7 @@ namespace APP.Controllers
             WriteList(8, "Designation (reference only - type the name)", designations.Select(x => $"{x.Name} ({x.DepartmentName})").ToList());
             WriteList(9, "Branch (reference only - type the name)", new List<string>());
 
-            refSheet.Columns().AdjustToContents();
+            APP.Excel.ExcelStyler.FinalizeSheet(refSheet, 1, 9, Math.Max(2, refSheet.LastRowUsed()?.RowNumber() ?? 2), landscape: false);
 
             // ----- In-cell dropdowns on the Employees sheet, rows 2-1000 -----
             void ApplyDropdown(int col, IXLRange source)
@@ -1259,9 +1442,7 @@ namespace APP.Controllers
             {
                 var cell = sheet.Cell(1, i + 1);
                 cell.Value = headers[i];
-                cell.Style.Font.Bold = true;
-                cell.Style.Font.FontColor = XLColor.White;
-                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#C62828");
+                APP.Excel.ExcelStyler.StyleHeaderCell(cell);
             }
 
             int line = 2;
@@ -1277,8 +1458,7 @@ namespace APP.Controllers
                 }
             }
 
-            sheet.SheetView.FreezeRows(1);
-            sheet.Columns().AdjustToContents();
+            APP.Excel.ExcelStyler.FinalizeSheet(sheet, 1, headers.Length, Math.Max(1, line - 1));
 
             using var stream = new MemoryStream();
             workbook.SaveAs(stream);
@@ -1377,9 +1557,13 @@ namespace APP.Controllers
         // exported file always matches what the admin is currently looking
         // at), and writes a fully-formatted .xlsx with every field.
         [HttpGet]
-        public async Task<IActionResult> Export(string? search, string? department, string? designation, string? status)
+        public async Task<IActionResult> Export(string? search, string? department, string? designation, string? status,
+            string? branchIds = null, string? departmentId = null, string? employeeId = null)
         {
-            var data = await _apiService.GetAsync<List<EmployeeListDto>>("Employee/employee-list") ?? new();
+            // Branch / department / employee / status are applied (and branch-authorized) by the API itself.
+            string qe(string? v) => Uri.EscapeDataString(v ?? "");
+            var listUrl = $"Employee/employee-list?branchIds={qe(branchIds)}&departmentId={qe(departmentId)}&employeeId={qe(employeeId)}&employmentStatus={qe(status)}";
+            var data = await _apiService.GetAsync<List<EmployeeListDto>>(listUrl) ?? new();
 
             IEnumerable<EmployeeListDto> filtered = data;
 
@@ -1397,11 +1581,6 @@ namespace APP.Controllers
 
             if (!string.IsNullOrWhiteSpace(designation))
                 filtered = filtered.Where(x => string.Equals(x.DesignationName, designation, StringComparison.OrdinalIgnoreCase));
-
-            if (string.Equals(status, "active", StringComparison.OrdinalIgnoreCase))
-                filtered = filtered.Where(x => !x.RelievingDate.HasValue);
-            else if (string.Equals(status, "relieved", StringComparison.OrdinalIgnoreCase))
-                filtered = filtered.Where(x => x.RelievingDate.HasValue);
 
             var rows = filtered
                 .OrderBy(x => x.EmployeeCode)
@@ -1426,9 +1605,7 @@ namespace APP.Controllers
             {
                 var cell = sheet.Cell(1, i + 1);
                 cell.Value = headers[i];
-                cell.Style.Font.Bold = true;
-                cell.Style.Font.FontColor = XLColor.White;
-                cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1B2A4A");
+                APP.Excel.ExcelStyler.StyleHeaderCell(cell);
             }
 
             static string DateText(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "";
@@ -1470,8 +1647,7 @@ namespace APP.Controllers
                 r++;
             }
 
-            sheet.SheetView.FreezeRows(1);
-            sheet.Columns().AdjustToContents();
+            APP.Excel.ExcelStyler.FinalizeSheet(sheet, 1, headers.Length, Math.Max(1, r - 1));
 
             using var stream = new MemoryStream();
             workbook.SaveAs(stream);

@@ -1,0 +1,336 @@
+@using Application.DTOs.Statutory
+@* Employee Create / Edit - "Statutory Information" (UAN, PF Member ID, ESIC IP).
+   Posts as Statutory.* and is bound by EmployeeController (Bind Prefix = "Statutory").
+   Rendered only when the user holds EMPLOYEE_STATUTORY View. Editing needs Create (first entry) / Edit; verification needs Approve.
+   Plain identifiers appear only for users allowed to edit; everyone else sees masked values and cannot change them. *@
+@{
+    bool canView = ViewBag.StatutoryCanView == true;
+    bool canWrite = ViewBag.StatutoryCanWrite == true;
+    bool canVerify = ViewBag.StatutoryCanVerify == true;
+    var f = ViewBag.StatutoryForm as EmployeeStatutoryInputDto ?? new EmployeeStatutoryInputDto { Submitted = true };
+    var info = ViewBag.StatutoryInfo as EmployeeStatutoryDto;
+    var history = ViewBag.StatutoryHistory as List<PFMembershipDto> ?? new List<PFMembershipDto>();
+    string ro = canWrite ? "" : "readonly";
+    string dis = canWrite ? "" : "disabled";
+
+    string App(bool? v) => v == true ? "true" : v == false ? "false" : "";
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "";
+    string Badge(string s) => s == "Verified" ? "label-success" : s == "Rejected" ? "label-danger" : "label-warning";
+}
+
+@if (canView)
+{
+    <div class="empform-section empform-collapsible" id="statutorySection">
+        <div class="empform-section-header" data-toggle-target="#statutoryBody">
+            <i class="bi bi-shield-lock"></i>
+            <h6>Statutory Information</h6>
+            @if (info != null && info.PendingItems.Count > 0)
+            {
+                <span class="label label-warning" style="margin-left:8px;">@info.PendingItems.Count pending</span>
+            }
+            <i class="bi bi-chevron-down toggle-icon"></i>
+        </div>
+
+        <div class="empform-section-body" id="statutoryBody" style="display:none;">
+            @if (canWrite)
+            {
+                <input type="hidden" name="Statutory.Submitted" value="true" />
+            }
+
+            @if (!canWrite)
+            {
+                <div class="alert alert-info" style="margin-bottom:15px;">
+                    <i class="bi bi-eye"></i> You can view this section (identifiers are masked) but not change it.
+                </div>
+            }
+
+            <div class="alert alert-info" style="margin-bottom:15px;">
+                <i class="bi bi-info-circle"></i>
+                A number being present does not make PF / ESIC applicable - choose the applicability explicitly.
+                Numbers may be left blank while they are pending. Identifiers are stored encrypted.
+            </div>
+
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <label class="text-semibold">UAN Number</label>
+                        @if (canWrite)
+                        {
+                            <input type="text" name="Statutory.UANNumber" id="stat_uan" value="@f.UANNumber" class="form-control"
+                                   maxlength="14" inputmode="numeric" autocomplete="off" placeholder="12 digit UAN" />
+                            <small class="text-muted">12 digits</small> <small class="text-danger" id="stat_uan_err"></small>
+                        }
+                        else
+                        {
+                            <input type="text" class="form-control" value="@(info?.UANMasked ?? "Pending")" readonly />
+                        }
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <label class="text-semibold">PF Member ID</label>
+                        @if (canWrite)
+                        {
+                            <input type="text" name="Statutory.PFMemberId" id="stat_pf" value="@f.PFMemberId" class="form-control text-uppercase"
+                                   maxlength="34" autocomplete="off" placeholder="e.g. MHBAN00123450000001234" />
+                            <small class="text-muted">10-30 letters/digits</small> <small class="text-danger" id="stat_pf_err"></small>
+                        }
+                        else
+                        {
+                            <input type="text" class="form-control" value="@(info?.PFMemberIdMasked ?? "Pending")" readonly />
+                        }
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <label class="text-semibold">ESIC IP Number</label>
+                        @if (canWrite)
+                        {
+                            <input type="text" name="Statutory.ESICIPNumber" id="stat_esic" value="@f.ESICIPNumber" class="form-control"
+                                   maxlength="19" inputmode="numeric" autocomplete="off" placeholder="17 digit IP number" />
+                            <small class="text-muted">17 digits</small> <small class="text-danger" id="stat_esic_err"></small>
+                        }
+                        else
+                        {
+                            <input type="text" class="form-control" value="@(info?.ESICIPMasked ?? "Pending")" readonly />
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="row" id="stat_pf_extra">
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <label class="text-semibold">PF Establishment Code</label>
+                        <input type="text" name="Statutory.PFEstablishmentCode" value="@f.PFEstablishmentCode" class="form-control" maxlength="50" @ro />
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <label class="text-semibold">PF Establishment Name</label>
+                        <input type="text" name="Statutory.PFEstablishmentName" value="@f.PFEstablishmentName" class="form-control" maxlength="150" @ro />
+                    </div>
+                </div>
+                @if (canWrite && info != null && info.Exists)
+                {
+                    <div class="col-md-4" id="stat_pf_change" style="display:none;">
+                        <div class="form-group">
+                            <label class="text-semibold">Reason for PF change</label>
+                            <select name="Statutory.PFChangeReason" class="form-control">
+                                <option value="EmploymentChange">Employment change</option>
+                                <option value="EstablishmentTransfer">Establishment transfer</option>
+                                <option value="Rejoining">Rejoining</option>
+                                <option value="Correction">Correction (fix a mistake, no history row)</option>
+                            </select>
+                        </div>
+                    </div>
+                }
+            </div>
+            @if (canWrite)
+            {
+                <div class="row" id="stat_pf_from_row" style="display:none;">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="text-semibold">New PF Member ID effective from</label>
+                            <input type="date" name="Statutory.PFMemberIdEffectiveFrom" value="@Dt(f.PFMemberIdEffectiveFrom)" class="form-control" />
+                            <small class="text-muted">The previous PF Member ID is closed the day before and kept in history.</small>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <hr style="margin:10px 0 15px;" />
+
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label class="text-semibold">PF Applicability</label>
+                        <select name="Statutory.IsPFApplicable" id="stat_pf_app" class="form-control" @dis>
+                            <option value="" selected="@(f.IsPFApplicable == null)">Not determined</option>
+                            <option value="true" selected="@(f.IsPFApplicable == true)">Applicable</option>
+                            <option value="false" selected="@(f.IsPFApplicable == false)">Not applicable</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label class="text-semibold">PF Effective From</label>
+                        <input type="date" name="Statutory.PFEffectiveFrom" id="stat_pf_from" value="@Dt(f.PFEffectiveFrom)" class="form-control" @ro />
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label class="text-semibold">PF Effective To</label>
+                        <input type="date" name="Statutory.PFEffectiveTo" value="@Dt(f.PFEffectiveTo)" class="form-control" @ro />
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label class="text-semibold">UAN Verification</label>
+                        @if (canVerify)
+                        {
+                            <select name="Statutory.UANVerificationStatus" class="form-control">
+                                <option value="Pending" selected="@(f.UANVerificationStatus is null or "Pending")">Pending</option>
+                                <option value="Verified" selected="@(f.UANVerificationStatus == "Verified")">Verified</option>
+                                <option value="Rejected" selected="@(f.UANVerificationStatus == "Rejected")">Rejected</option>
+                            </select>
+                        }
+                        else
+                        {
+                            <div><span class="label @Badge(info?.UANVerificationStatus ?? "Pending")">@(info?.UANVerificationStatus ?? "Pending")</span></div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label class="text-semibold">ESIC Applicability</label>
+                        <select name="Statutory.IsESICApplicable" id="stat_esic_app" class="form-control" @dis>
+                            <option value="" selected="@(f.IsESICApplicable == null)">Not determined</option>
+                            <option value="true" selected="@(f.IsESICApplicable == true)">Applicable</option>
+                            <option value="false" selected="@(f.IsESICApplicable == false)">Not applicable</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label class="text-semibold">ESIC Effective From</label>
+                        <input type="date" name="Statutory.ESICEffectiveFrom" id="stat_esic_from" value="@Dt(f.ESICEffectiveFrom)" class="form-control" @ro />
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label class="text-semibold">ESIC Effective To</label>
+                        <input type="date" name="Statutory.ESICEffectiveTo" value="@Dt(f.ESICEffectiveTo)" class="form-control" @ro />
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label class="text-semibold">ESIC Verification</label>
+                        @if (canVerify)
+                        {
+                            <select name="Statutory.ESICVerificationStatus" class="form-control">
+                                <option value="Pending" selected="@(f.ESICVerificationStatus is null or "Pending")">Pending</option>
+                                <option value="Verified" selected="@(f.ESICVerificationStatus == "Verified")">Verified</option>
+                                <option value="Rejected" selected="@(f.ESICVerificationStatus == "Rejected")">Rejected</option>
+                            </select>
+                        }
+                        else
+                        {
+                            <div><span class="label @Badge(info?.ESICVerificationStatus ?? "Pending")">@(info?.ESICVerificationStatus ?? "Pending")</span></div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="text-semibold">Remarks</label>
+                        <input type="text" name="Statutory.Remarks" value="@f.Remarks" class="form-control" maxlength="500" @ro />
+                    </div>
+                </div>
+            </div>
+
+            @if (history.Count > 0)
+            {
+                <h6 class="text-semibold" style="margin-top:5px;"><i class="bi bi-clock-history"></i> PF Member ID history</h6>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-condensed">
+                        <thead>
+                            <tr><th>PF Member ID</th><th>Establishment</th><th>From</th><th>To</th><th>Reason</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var h in history)
+                            {
+                                <tr>
+                                    <td>@(h.PFMemberId ?? h.PFMemberIdMasked)</td>
+                                    <td>@(string.Join(" - ", new[] { h.EstablishmentCode, h.EstablishmentName }.Where(x => !string.IsNullOrWhiteSpace(x))))</td>
+                                    <td>@h.EffectiveFrom.ToString("dd-MMM-yyyy")</td>
+                                    <td>@(h.EffectiveTo.HasValue ? h.EffectiveTo.Value.ToString("dd-MMM-yyyy") : "Current")</td>
+                                    <td>@h.ChangeReason</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            @if (info != null && info.PendingItems.Count > 0)
+            {
+                <div class="text-muted" style="margin-top:5px;"><i class="bi bi-hourglass-split"></i> Pending: @string.Join(", ", info.PendingItems)</div>
+            }
+        </div>
+    </div>
+}
+
+@if (canView && canWrite)
+{
+    <script>
+        $(function () {
+            var origPf = ($('#stat_pf').val() || '').toUpperCase().replace(/[\s\/-]/g, '');
+            var hadPfRecord = @(info != null && info.Exists ? "true" : "false");
+
+            function digitsOnly(sel, max, label, errSel) {
+                $(sel).on('input blur', function (ev) {
+                    var v = $(this).val().replace(/[\s-]/g, '');
+                    var bad = v.length > 0 && !/^\d+$/.test(v);
+                    var wrongLen = v.length > 0 && v.length !== max;
+                    $(errSel).text(bad ? 'Digits only' : (wrongLen && ev.type === 'blur' ? label + ' must be ' + max + ' digits' : ''));
+                });
+            }
+            digitsOnly('#stat_uan', 12, 'UAN', '#stat_uan_err');
+            digitsOnly('#stat_esic', 17, 'ESIC IP number', '#stat_esic_err');
+
+            $('#stat_pf').on('input', function () {
+                this.value = this.value.toUpperCase();
+                var cur = this.value.replace(/[\s\/-]/g, '');
+                var changed = cur !== origPf;
+                // a changed PF Member ID on an existing record opens a history row: ask for reason + effective date
+                $('#stat_pf_change, #stat_pf_from_row').toggle(changed && hadPfRecord);
+                $('#stat_pf_from_row').toggle(changed);
+                var ok = cur === '' || /^[A-Z0-9]{10,30}$/.test(cur);
+                $('#stat_pf_err').text(ok ? '' : 'Use 10-30 letters/digits');
+            });
+
+            // Effective dates default to the employee's joining date (only when applicability is set and the date is empty)
+            function defaultFrom(appSel, fromSel) {
+                $(appSel).on('change', function () {
+                    if ($(this).val() === 'true' && !$(fromSel).val()) {
+                        var doj = $('#JoiningDate').val();
+                        if (doj) $(fromSel).val(doj.substring(0, 10));
+                    }
+                });
+            }
+            defaultFrom('#stat_pf_app', '#stat_pf_from');
+            defaultFrom('#stat_esic_app', '#stat_esic_from');
+
+            // Block the submit (before the employee form's own handler) when an identifier is malformed.
+            $('#employeeForm').on('submit', function (ev) {
+                var uan = ($('#stat_uan').val() || '').replace(/[\s-]/g, '');
+                var esic = ($('#stat_esic').val() || '').replace(/[\s-]/g, '');
+                var pf = ($('#stat_pf').val() || '').toUpperCase().replace(/[\s\/-]/g, '');
+                var msg = null;
+                if (uan && !/^\d{12}$/.test(uan)) msg = 'UAN must be exactly 12 digits.';
+                else if (esic && !/^\d{17}$/.test(esic)) msg = 'ESIC IP Number must be exactly 17 digits.';
+                else if (pf && !/^[A-Z0-9]{10,30}$/.test(pf)) msg = 'PF Member ID must be 10-30 letters or digits.';
+                if (msg) {
+                    ev.preventDefault(); ev.stopImmediatePropagation();
+                    $('#statutoryBody').show();
+                    swal({ title: 'Statutory information', text: msg, type: 'warning' });
+                    return false;
+                }
+            });
+
+            // the statutory body is collapsed by default - open it when the form has a problem to show
+            @if (TempData.Peek("Error") is string e && e.StartsWith("Statutory information"))
+            {
+                <text>$('#statutoryBody').show();</text>
+            }
+        });
+    </script>
+}

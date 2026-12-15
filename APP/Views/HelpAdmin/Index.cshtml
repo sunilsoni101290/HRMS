@@ -1,0 +1,54 @@
+@model Application.DTOs.Help.HelpPage<Application.DTOs.Help.HelpArticleListItem>
+@{
+    ViewData["Title"] = "Manage Documentation";
+    var mods = (List<Application.DTOs.Help.HelpModuleStatus>)ViewBag.Modules;
+    string status = ViewBag.Status; string moduleKey = ViewBag.ModuleKey; bool nr = ViewBag.NeedsReview;
+}
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="icon-pencil7 position-left"></i> Manage Documentation</h5>
+        <div class="heading-elements">
+            <a asp-action="Changes" class="btn btn-default"><i class="icon-history"></i> Module Changes</a>
+            <a asp-action="Edit" class="btn bg-primary"><i class="icon-plus3"></i> New Article</a>
+        </div>
+    </div>
+    <div class="panel-body">
+        <form method="get" class="form-inline">
+            <input type="text" name="q" value="@ViewBag.Q" class="form-control" placeholder="Search title..." />
+            <select name="status" class="form-control">
+                <option value="">All statuses</option>
+                @foreach (var s in new[] { "Draft", "UnderReview", "Approved", "Published", "Archived" }) { <option value="@s" selected="@(s == status)">@s</option> }
+            </select>
+            <select name="moduleKey" class="form-control">
+                <option value="">All modules</option>
+                @foreach (var m in mods) { <option value="@m.ModuleKey" selected="@(m.ModuleKey == moduleKey)">@m.ModuleName (@m.PublishedArticles/@m.Articles)</option> }
+            </select>
+            <label class="checkbox-inline"><input type="checkbox" name="needsReview" value="true" checked="@nr" /> Needs review only</label>
+            <button class="btn btn-default">Filter</button>
+        </form>
+        <div class="m-t-10">
+            @foreach (var m in mods.Where(x => x.NeedsReview > 0)) { <span class="label label-warning">@m.ModuleName: @m.NeedsReview to review</span> }
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead><tr><th>Title</th><th>Type</th><th>Modules</th><th>Status</th><th>Live</th><th>Updated</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var a in Model.Items)
+            {
+                <tr>
+                    <td><a asp-action="Edit" asp-route-id="@a.Id">@a.Title</a>
+                        @if (a.NeedsReview) { <span class="label label-warning" title="@a.ReviewReason">Needs review</span> }</td>
+                    <td>@a.ArticleType</td>
+                    <td>@string.Join(", ", a.Modules)</td>
+                    <td><span class="label label-flat border-grey text-grey-600">@a.Status</span></td>
+                    <td>@(a.PublishedVersion == null ? "-" : "v" + a.PublishedVersion)</td>
+                    <td>@(a.ModifiedOn?.ToString("dd MMM yyyy") ?? "-")</td>
+                    <td><a asp-action="Edit" asp-route-id="@a.Id" class="btn btn-xs btn-default">Open</a></td>
+                </tr>
+            }
+            @if (!Model.Items.Any()) { <tr><td colspan="7" class="text-muted text-center">No articles.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

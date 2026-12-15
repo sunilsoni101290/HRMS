@@ -21,6 +21,26 @@ namespace API.Controllers
         }
 
 
+        // GET api/taxcomputation/monthly-tds?employeeId=&year=&month= - TDS to deduct that month (computes it first if needed).
+        // Tenant comes from the JWT, so CTC Builder can call it without passing tenant/user ids.
+        [HttpGet("monthly-tds")]
+        public async Task<IActionResult> MonthlyTds([FromQuery] string employeeId, [FromQuery] int? year, [FromQuery] int? month)
+        {
+            var tenantId = User.FindFirst("TenantId")?.Value;
+            if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(employeeId)) return BadRequest(new { Message = "employeeId is required." });
+            var period = year is > 0 && month is >= 1 and <= 12 ? new DateTime(year.Value, month.Value, 1) : DateTime.Today;
+            return Ok(new { MonthlyTds = await _taxComputationService.GetMonthlyTdsAsync(employeeId, period, tenantId) });
+        }
+
+        // POST api/taxcomputation/compute-all?financialYearId=&departmentId=
+        [HttpPost("compute-all")]
+        public async Task<IActionResult> ComputeAll([FromQuery] string financialYearId, [FromQuery] string? departmentId, string tenantId, string actingUserId)
+        {
+            try { return Ok(await _taxComputationService.ComputeAllAsync(tenantId, financialYearId, departmentId, actingUserId)); }
+            catch (UnauthorizedAccessException ex) { return StatusCode(403, new { Message = ex.Message }); }
+            catch (Exception ex) { return BadRequest(new { Message = ex.Message }); }
+        }
+
         // POST api/taxcomputation/compute?employeeId=&financialYearId= - runs/re-runs the calculation.
         [HttpPost("compute")]
         public async Task<IActionResult> Compute([FromQuery] string employeeId, [FromQuery] string financialYearId, string tenantId, string actingUserId)
@@ -38,6 +58,24 @@ namespace API.Controllers
             {
                 return BadRequest(new { Message = ex.Message });
             }
+        }
+
+        // DELETE api/taxcomputation?employeeId=&financialYearId=
+        [HttpDelete]
+        public async Task<IActionResult> Delete([FromQuery] string employeeId, [FromQuery] string financialYearId, string tenantId, string actingUserId)
+        {
+            try { return Ok(new { Deleted = await _taxComputationService.DeleteAsync(employeeId, financialYearId, tenantId, actingUserId) }); }
+            catch (UnauthorizedAccessException ex) { return StatusCode(403, new { Message = ex.Message }); }
+            catch (Exception ex) { return BadRequest(new { Message = ex.Message }); }
+        }
+
+        // DELETE api/taxcomputation/all?financialYearId=&departmentId=
+        [HttpDelete("all")]
+        public async Task<IActionResult> DeleteAll([FromQuery] string financialYearId, [FromQuery] string? departmentId, string tenantId, string actingUserId)
+        {
+            try { return Ok(new { Deleted = await _taxComputationService.DeleteAllAsync(financialYearId, departmentId, tenantId, actingUserId) }); }
+            catch (UnauthorizedAccessException ex) { return StatusCode(403, new { Message = ex.Message }); }
+            catch (Exception ex) { return BadRequest(new { Message = ex.Message }); }
         }
 
         // GET api/taxcomputation?employeeId=&financialYearId=

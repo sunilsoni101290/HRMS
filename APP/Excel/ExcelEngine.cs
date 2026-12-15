@@ -8,10 +8,8 @@ namespace APP.Excel
     // inject it exactly like IApiService.
     public class ExcelEngine : IExcelEngine
     {
-        // Matches the header styling already used by the hand-rolled
-        // Employee/SalaryComponent templates and exports - dark navy fill,
-        // bold white text.
-        private static readonly XLColor HeaderFillColor = XLColor.FromHtml("#1B2A4A");
+        // Header/column/sheet styling lives in ExcelStyler (dark text on a light fill, wrapped, bordered, frozen,
+        // filtered) so every workbook - shared engine or hand-rolled - looks the same and is always readable.
 
         public byte[] Export<T>(
             IEnumerable<T> data,
@@ -26,20 +24,20 @@ namespace APP.Excel
 
             WriteHeaderRow(sheet, columns);
 
+            var isMoney = columns.Select(col => ExcelStyler.IsMoneyHeader(col.Header)).ToArray();
             var r = 2;
 
             foreach (var item in data ?? Enumerable.Empty<T>())
             {
                 for (var c = 0; c < columns.Count; c++)
                 {
-                    SetCellValue(sheet.Cell(r, c + 1), columns[c].Getter(item));
+                    SetCellValue(sheet.Cell(r, c + 1), columns[c].Getter(item), isMoney[c], ExcelStyler.DateFormat);
                 }
 
                 r++;
             }
 
-            sheet.SheetView.FreezeRows(1);
-            sheet.Columns().AdjustToContents();
+            ExcelStyler.FinalizeSheet(sheet, 1, columns.Count, r - 1);
 
             return SaveToBytes(workbook);
         }
@@ -72,11 +70,11 @@ namespace APP.Excel
                     ? column.Getter((T)boxedSample)
                     : column.SampleValue;
 
-                SetCellValue(sheet.Cell(2, c + 1), value);
+                // Template sample dates keep yyyy-mm-dd: that is the text format the import parsers expect.
+                SetCellValue(sheet.Cell(2, c + 1), value, false, "yyyy-mm-dd");
             }
 
-            sheet.SheetView.FreezeRows(1);
-            sheet.Columns().AdjustToContents();
+            ExcelStyler.FinalizeSheet(sheet, 1, columns.Count, 2);
 
             if (referenceSheets != null)
             {
@@ -224,9 +222,7 @@ namespace APP.Excel
             {
                 var cell = sheet.Cell(1, i + 1);
                 cell.Value = columns[i].Header;
-                cell.Style.Font.Bold = true;
-                cell.Style.Font.FontColor = XLColor.White;
-                cell.Style.Fill.BackgroundColor = HeaderFillColor;
+                ExcelStyler.StyleHeaderCell(cell);
             }
         }
 
@@ -240,7 +236,6 @@ namespace APP.Excel
 
                 var header = sheet.Cell(1, c + 1);
                 header.Value = column.Header;
-                header.Style.Font.Bold = true;
 
                 for (var r = 0; r < column.Values.Count; r++)
                 {
@@ -248,14 +243,16 @@ namespace APP.Excel
                 }
             }
 
-            sheet.Columns().AdjustToContents();
+            var refRows = referenceSheet.Columns.Count == 0 ? 1 : referenceSheet.Columns.Max(x => x.Values.Count) + 1;
+            if (referenceSheet.Columns.Count > 0)
+                ExcelStyler.FinalizeSheet(sheet, 1, referenceSheet.Columns.Count, refRows, landscape: false);
         }
 
         // ClosedXML's IXLCell.Value setter only accepts a handful of
         // concrete types - this keeps every column's Getter free to return
         // whatever CLR type is natural (bool, DateTime, numeric, string,
         // null) without every module having to pre-format its own strings.
-        private static void SetCellValue(IXLCell cell, object? value)
+        private static void SetCellValue(IXLCell cell, object? value, bool isMoney = false, string dateFormat = "dd-mmm-yyyy")
         {
             switch (value)
             {
@@ -269,7 +266,7 @@ namespace APP.Excel
 
                 case DateTime dt:
                     cell.Value = dt;
-                    cell.Style.DateFormat.Format = "yyyy-mm-dd";
+                    cell.Style.DateFormat.Format = dateFormat;
                     break;
 
                 case int i:
@@ -282,10 +279,12 @@ namespace APP.Excel
 
                 case double d:
                     cell.Value = d;
+                    cell.Style.NumberFormat.Format = isMoney ? ExcelStyler.RupeeFormat : ExcelStyler.NumberFormat;
                     break;
 
                 case decimal m:
                     cell.Value = (double)m;
+                    cell.Style.NumberFormat.Format = isMoney ? ExcelStyler.RupeeFormat : ExcelStyler.NumberFormat;
                     break;
 
                 default:
@@ -296,7 +295,7 @@ namespace APP.Excel
 
         private static string NormalizeSheetName(string? sheetName, string fallback = "Data")
         {
-            return string.IsNullOrWhiteSpace(sheetName) ? fallback : sheetName;
+            return ExcelStyler.SafeSheetName(sheetName, fallback);
         }
 
         private static byte[] SaveToBytes(XLWorkbook workbook)
