@@ -107,6 +107,9 @@ builder.Services.Configure<AppSettings>(
 // one hand-rolling its own ClosedXML workbook code.
 builder.Services.AddScoped<IExcelEngine, ExcelEngine>();
 
+// Employee documents: private file storage (outside wwwroot), content checks, authorised access.
+builder.Services.AddScoped<IEmployeeDocumentFileStore, EmployeeDocumentFileStore>();
+
 // Current user's Feature+Action permissions (central RBAC engine, via the API).
 builder.Services.AddScoped<APP.Services.Interfaces.IPermissionContext, APP.Services.Implementations.PermissionContext>();
 
@@ -131,11 +134,26 @@ if (app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+// Session first, so the guard below can see whether the caller is signed in.
+app.UseSession();
+
+// Documents uploaded before the move to private storage still sit under wwwroot/Uploads/EmployeeDocuments.
+// They are no longer linked anywhere, and are only served to a signed-in session; the authorised
+// Preview/Download actions (which also check the permission and write an audit entry) are the supported way in.
+app.Use(async (ctx, next) =>
+{
+    if (ctx.Request.Path.StartsWithSegments("/Uploads/EmployeeDocuments", StringComparison.OrdinalIgnoreCase)
+        && string.IsNullOrEmpty(ctx.Session.GetString("AccessToken")))
+    {
+        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+    await next();
+});
+
 app.UseStaticFiles();
 
 app.UseRouting();
-
-app.UseSession();
 
 app.MapRazorPages();
 

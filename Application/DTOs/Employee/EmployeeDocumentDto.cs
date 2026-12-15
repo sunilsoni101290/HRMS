@@ -81,6 +81,27 @@ namespace Application.DTOs.Employee
 
         #endregion
 
+        [Display(Name = "Verification Status")]
+        public string? VerificationStatus { get; set; }
+
+        #region Status / options
+
+        [Display(Name = "Document Status")]
+        public string? DocumentStatus { get; set; }
+
+        public bool ExpiryReminderEnabled { get; set; }
+
+        public bool ApplyToCompliance { get; set; }
+
+        public DateTime? LastReminderSentOn { get; set; }
+
+        /// <summary>Single badge value computed by the API (Active / Expiring Soon / Expired / Pending Verification / Rejected / ...).</summary>
+        public string? DisplayStatus { get; set; }
+
+        public string? DocumentNumberMasked { get; set; }
+
+        #endregion
+
         #region Remarks
 
         [StringLength(500)]

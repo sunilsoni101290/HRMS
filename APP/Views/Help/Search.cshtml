@@ -1,0 +1,25 @@
+@model Application.DTOs.Help.HelpPage<Application.DTOs.Help.HelpSearchItem>
+@{ ViewData["Title"] = "Search Help"; var q = (string?)ViewBag.Q; }
+<div class="panel panel-flat">
+    <div class="panel-body">
+        <form method="get" class="row"><div class="col-md-6">
+            <div class="input-group"><input type="text" name="q" value="@q" class="form-control" placeholder="Search help..." /><span class="input-group-btn"><button class="btn bg-primary">Search</button></span></div>
+        </div></form>
+        <hr />
+        @if (!string.IsNullOrWhiteSpace(q)) { <p class="text-muted">@Model.Total result(s) for <strong>@q</strong></p> }
+        @foreach (var r in Model.Items)
+        {
+            <div class="m-b-15">
+                @if (r.Type == "Article") { <a asp-action="Article" asp-route-id="@r.Slug"><strong>@r.Title</strong></a> }
+                else { <a asp-controller="Faq" asp-action="Browse"><strong>@r.Title</strong></a> }
+                <span class="label label-flat border-grey text-grey-600">@r.Type</span>
+                @if (!string.IsNullOrEmpty(r.ModuleName)) { <span class="label label-flat border-blue text-blue-600">@r.ModuleName</span> }
+                <div class="text-muted">@r.Snippet</div>
+            </div>
+        }
+        @if (!string.IsNullOrWhiteSpace(q) && !Model.Items.Any())
+        {
+            <p>No matching help found. Try fewer words, or <a asp-controller="SupportTicket" asp-action="Create">contact support</a>.</p>
+        }
+    </div>
+</div>

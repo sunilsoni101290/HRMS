@@ -1,9 +1,12 @@
+@using APP.Models
 @using APP.Models.DTOs
 @model LoginDto
+@inject Microsoft.Extensions.Configuration.IConfiguration AppConfig
 
 @{
-    ViewData["Title"] = "Login";
-    Layout = null;
+	ViewData["Title"] = "Sign In";
+	Layout = null;
+	var hl = LoginPageContent.From(AppConfig);
 }
 
 <!DOCTYPE html>
@@ -17,176 +20,145 @@
 	<link rel="icon" type="image/png" sizes="16x16" href="~/images/favicon_io/favicon-16x16.png">
 	<link rel="manifest" href="~/images/favicon_io/site.webmanifest">
 	<title>PROSAEC TOTAL | HRMS </title>
-
-	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-	<link href="~/css/login-prosaec.css" rel="stylesheet" asp-append-version="true">
+	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+	<link href="~/css/login-corporate.css" rel="stylesheet" asp-append-version="true">
 </head>
 
-<body class="lp-body">
+<body class="lc-body" id="top">
 
-	@* Inline SVG icon sprite: no icon-font / CDN requests *@
-	<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
-		<symbol id="i-user-f" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.6" fill="currentColor" stroke="none"/><path d="M3 21c0-4.6 4-7.2 9-7.2s9 2.6 9 7.2z" fill="currentColor" stroke="none"/></symbol>
-		<symbol id="i-lock-f" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="11.5" rx="2.6" fill="currentColor" stroke="none"/><path d="M7.5 10.5V7.6a4.5 4.5 0 0 1 9 0v2.9" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="15.4" r="1.5" fill="#fff" stroke="none"/><rect x="11.2" y="15.6" width="1.6" height="3" rx=".6" fill="#fff" stroke="none"/></symbol>
-		<symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><path d="M3.5 20.5 20.5 3.5" stroke-width="2.2"/></symbol>
-		<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke-width="2"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></symbol>
-		<symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
-		<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
-		<symbol id="i-login" viewBox="0 0 24 24"><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/><path d="M15 12H3M9 6l6 6-6 6"/></symbol>
-		<symbol id="i-users" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4" fill="currentColor" stroke="none"/><circle cx="5.6" cy="9.6" r="2.4" fill="currentColor" stroke="none"/><circle cx="18.4" cy="9.6" r="2.4" fill="currentColor" stroke="none"/><path d="M5.5 19c0-3.4 2.9-5.4 6.5-5.4s6.5 2 6.5 5.4z" fill="currentColor" stroke="none"/><path d="M1.5 17.5c0-2.2 1.6-3.7 4-3.9-.9 1-1.4 2.2-1.4 3.9zM22.5 17.5c0-2.2-1.6-3.7-4-3.9.9 1 1.4 2.2 1.4 3.9z" fill="currentColor" stroke="none"/></symbol>
-		<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18M7 13h2M11 13h2M7 16.5h2"/><circle cx="16.6" cy="16.4" r="4" fill="currentColor" stroke="#7A3EE0" stroke-width="1.4"/><path d="m14.7 16.5 1.4 1.4 2.4-2.6" stroke="#7A3EE0" stroke-width="1.6"/></symbol>
-		<symbol id="i-chart" viewBox="0 0 24 24"><rect x="3" y="14" width="4.4" height="6.5" rx=".8" fill="currentColor" stroke="none"/><rect x="9.8" y="9.5" width="4.4" height="11" rx=".8" fill="currentColor" stroke="none"/><rect x="16.6" y="4" width="4.4" height="16.5" rx=".8" fill="currentColor" stroke="none"/></symbol>
-		<symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M12 2.5 4.5 5.4v5.9c0 4.7 3.1 8.2 7.5 10.2 4.4-2 7.5-5.5 7.5-10.2V5.4z" fill="currentColor" stroke="none"/><path d="m8.6 11.8 2.6 2.6 4.4-4.8" stroke="#F0860E" stroke-width="2.4"/></symbol>
-		<symbol id="i-shield-red" viewBox="0 0 24 24"><path d="M12 2 3.8 5v6.4C3.8 16.6 7.2 20.4 12 22.4c4.8-2 8.2-5.8 8.2-11V5z" fill="currentColor" stroke="none"/><path d="m8 12.2 2.8 2.8 5.2-5.6" stroke="#fff" stroke-width="2.4"/></symbol>
-		<symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 16.5h7"/></symbol>
-		<symbol id="i-support" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="4" height="6" rx="1.6"/><rect x="17.5" y="13" width="4" height="6" rx="1.6"/><path d="M19.5 19c0 1.6-1.6 2.5-4 2.5H13"/></symbol>
-	</svg>
+	<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.4 2.7-5.5 6-5.5s6 2.1 6 5.5"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14.8c1.8.7 3 2.3 3 5.2"/></symbol><symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="m9 15 2 2 4-4"/></symbol><symbol id="i-coins" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></symbol><symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></symbol><symbol id="i-flow" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2.5" y="16" width="6" height="5" rx="1"/><rect x="15.5" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.5 3 7.7 7.5 9.5 4.5-1.8 7.5-5 7.5-9.5V6z"/><path d="m8.8 12 2.4 2.4 4-4.4"/></symbol><symbol id="i-building" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/></symbol><symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.2 3.6-6.5 8-6.5s8 2.3 8 6.5"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol><symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20 20 4"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol><symbol id="i-checkc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 12.3 2.8 2.8L16.3 9.5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></symbol></svg>
 
-	<main class="lp-main">
-		<div class="lp-stage">
-
-			<div class="lp-left">
-			<div class="lp-edge-ph" aria-hidden="true"></div>
-			@* Team photo + decorative curves + slogan (single image taken from the approved design) *@
-			<img class="lp-team" src="~/images/login-team.webp" width="935" height="291" alt="Our team - Better People, Better Business" decoding="async">
-
-			<img class="lp-bg-l" src="~/images/login-bg-left.jpg" width="97" height="152" alt="" aria-hidden="true" decoding="async">
-
-
-			<!-- ==================== Left: branding & product info ==================== -->
-			<section class="lp-brand" aria-label="About PROSAEC Total HRMS">
-
-				<div class="lp-brand-head">
-					<img src="~/images/PT-01.png" alt="PROSAEC logo" width="451" height="545">
-					<div class="lp-brand-name">PROSAEC<br>Total HRMS</div>
-				</div>
-				<p class="lp-tagline">People<i>|</i>Process<i>|</i>Progress</p>
-
-				<h1 class="lp-heading">
-					<span class="lp-line1">Empowering</span>
-					<span class="lp-hl">Your Workforce</span>
-					<span class="lp-light">for a Brighter Tomorrow</span>
-				</h1>
-
-				<p class="lp-desc">A complete HRMS solution to manage your people, processes and performance &mdash; all in one place.</p>
-
-				<ul class="lp-features">
-					<li class="lp-feature"><span class="lp-feature-ico"><svg class="lp-icon" aria-hidden="true"><use href="#i-users"/></svg></span>Employee Management</li>
-					<li class="lp-feature"><span class="lp-feature-ico"><svg class="lp-icon" aria-hidden="true"><use href="#i-calendar"/></svg></span>Attendance &amp; Leave</li>
-					<li class="lp-feature"><span class="lp-feature-ico"><svg class="lp-icon" aria-hidden="true"><use href="#i-chart"/></svg></span>Performance &amp; Analytics</li>
-					<li class="lp-feature"><span class="lp-feature-ico"><svg class="lp-icon" aria-hidden="true"><use href="#i-shield-check"/></svg></span>Secure &amp; Reliable</li>
-				</ul>
-
-			</section>
-			</div>
-
-			<div class="lp-right">
-			<svg class="lp-wave" viewBox="0 0 657 237" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="lpWaveMid" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5A3F96"/><stop offset=".45" stop-color="#46519F"/><stop offset="1" stop-color="#2D4F9F"/></linearGradient></defs><path d="M0 95 C265 20 545 15 657 100 L657 237 L0 237 Z" fill="url(#lpWaveMid)"/><path d="M0 95 C265 20 545 15 657 100" fill="none" stroke="#EDF1FA" stroke-width="7"/></svg>
-			<img class="lp-bg-r" src="~/images/login-bg-right.jpg" width="80" height="497" alt="" aria-hidden="true" decoding="async">
-			<svg class="lp-wave-r" viewBox="0 0 79 237" aria-hidden="true" focusable="false"><defs><linearGradient id="lpWaveR" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2D4F9F"/><stop offset="1" stop-color="#3D62B8"/></linearGradient></defs><path d="M0 100 Q48 128 79 140 L79 237 L0 237 Z" fill="url(#lpWaveR)"/><path d="M0 100 Q48 128 79 140" fill="none" stroke="#EDF1FA" stroke-width="7"/></svg>
-
-			<!-- ==================== Right: login card ==================== -->
-			<section class="lp-side">
-				<div class="lp-card">
-
-					<svg class="lp-swoosh" viewBox="12 30 888 570" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-						<defs>
-							<filter id="lpBlur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="28"/></filter>
-							<linearGradient id="lpSwNavy" gradientUnits="userSpaceOnUse" x1="12" y1="30" x2="560" y2="30"><stop offset="0" stop-color="#13287D"/><stop offset="1" stop-color="#7A1C5E"/></linearGradient>
-							<linearGradient id="lpSwRed" gradientUnits="userSpaceOnUse" x1="700" y1="50" x2="40" y2="500"><stop offset="0" stop-color="#F3123F"/><stop offset=".5" stop-color="#C2144E"/><stop offset="1" stop-color="#4F2A82"/></linearGradient>
-						</defs>
-						<path d="M760 30 C540 110 260 260 18 545" fill="none" stroke="#F7B9D2" stroke-width="70" opacity=".55" filter="url(#lpBlur)"/>
-						<path d="M12 30 H560 L12 312 Z" fill="url(#lpSwNavy)"/>
-						<path d="M560 30 H760 C540 110 260 260 18 545 L12 545 L12 312 Z" fill="url(#lpSwRed)"/>
-					</svg>
-
-					<!-- Language: English is the only language currently provided by the application. -->
-					<div class="lp-lang">
-						<svg class="lp-icon" aria-hidden="true" style="color:#E8113F"><use href="#i-globe"/></svg>
-						<label for="lpLang" class="lp-sr">Language</label>
-						<select id="lpLang" name="lang" autocomplete="off">
-							<option value="en" selected>English</option>
-						</select>
-					</div>
-
-					<img class="lp-card-logo" src="~/images/PT-01.png" alt="PROSAEC logo" width="451" height="545">
-					<h2 class="lp-card-title">PROSAEC <span>Total HRMS</span></h2>
-					<p class="lp-card-sub">Sign in to your account to continue</p>
-
-					@if (TempData["Success"] != null)
-					{
-						<div class="lp-alert lp-alert-success" role="status">@TempData["Success"]</div>
-					}
-
-					@if (TempData["GlobalError"] != null)
-					{
-						<div class="lp-alert lp-alert-error" role="alert">@TempData["GlobalError"]</div>
-					}
-
-					<form asp-action="Login" asp-controller="Auth" method="POST" autocomplete="off" id="lpForm" novalidate>
-
-						<input asp-for="IpAddress" type="hidden" />
-
-						<div class="lp-field lp-field-user">
-							<label for="Username" class="lp-label"><svg class="lp-icon" aria-hidden="true"><use href="#i-user-f"/></svg>Username</label>
-							<div class="lp-input-wrap">
-								<svg class="lp-icon lp-icon-lead" aria-hidden="true"><use href="#i-user-f"/></svg>
-								<input type="text" asp-for="Username" class="lp-input" placeholder="Enter your username" />
-							</div>
-							<span asp-validation-for="Username" class="lp-error"></span>
-						</div>
-
-						<div class="lp-field lp-field-pass">
-							<label for="Password" class="lp-label"><svg class="lp-icon" aria-hidden="true"><use href="#i-lock-f"/></svg>Password</label>
-							<div class="lp-input-wrap">
-								<svg class="lp-icon lp-icon-lead" aria-hidden="true"><use href="#i-lock-f"/></svg>
-								<input type="password" asp-for="Password" id="Password" class="lp-input" placeholder="Enter your password" />
-								<button type="button" class="lp-eye" id="lpTogglePassword" aria-label="Show password" aria-pressed="false">
-									<svg class="lp-icon lp-eye-off" aria-hidden="true"><use href="#i-eye-off"/></svg>
-									<svg class="lp-icon lp-eye-on" aria-hidden="true"><use href="#i-eye"/></svg>
-								</button>
-							</div>
-							<span asp-validation-for="Password" class="lp-error"></span>
-						</div>
-
-						<div class="lp-row">
-							<label class="lp-check">
-								<input type="checkbox" asp-for="RememberMe" />
-								Remember me
-							</label>
-							<a class="lp-forgot" asp-action="ForgotPassword" asp-controller="Auth">Forgot password?</a>
-						</div>
-
-						<button type="submit" class="lp-btn" id="lpSubmit">
-							<svg class="lp-icon lp-btn-lead" aria-hidden="true"><use href="#i-login"/></svg>
-							<span>Login</span>
-							<span class="lp-spinner" aria-hidden="true"></span>
-						</button>
-
-					</form>
-
-					<div class="lp-secure">
-						<svg class="lp-icon" aria-hidden="true"><use href="#i-shield-red"/></svg>
-						<div>
-							<strong>Your data is secure with us</strong>
-							<small>Powered by PROSAEC Total HRMS</small>
-						</div>
-						<svg class="lp-icon lp-lock" aria-hidden="true"><use href="#i-lock-f"/></svg>
-					</div>
-
-				</div>
-			</section>
-			</div>
-
+	<header class="lc-header">
+		<a class="lc-brand" href="#" aria-label="PROSAEC Total HRMS">
+			<img src="~/images/PT-01.png" alt="PROSAEC logo" width="451" height="545">
+			<span class="lc-brand-name">PROSAEC<br><span>Total HRMS</span></span>
+		</a>
+		<!-- English is the only language currently provided by the application. -->
+		<div class="lc-lang">
+			<svg class="lc-icon" aria-hidden="true"><use href="#i-globe"/></svg>
+			<label for="lcLang" class="lc-sr">Language</label>
+			<select id="lcLang" name="lang" autocomplete="off"><option value="en" selected>English</option></select>
 		</div>
+	</header>
+
+	<main class="lc-main">
+
+		<section class="lc-brand-col" aria-label="About PROSAEC Total HRMS">
+			<p class="lc-eyebrow">Next generation HRMS</p>
+			<h1 class="lc-title">Empowering Your Workforce for a Brighter Tomorrow</h1>
+			<p class="lc-intro">A comprehensive HRMS platform to manage people, streamline HR operations and improve organizational performance.</p>
+			<ul class="lc-features" id="lcFeatures">
+				<li class="lc-feature"><span class="lc-fi lc-fi-blue"><svg class="lc-icon" aria-hidden="true"><use href="#i-users"/></svg></span><span class="lc-ft"><strong>Employee Management</strong><small>Maintain employee profiles, roles and organizational data.</small></span><svg class="lc-chev lc-icon" aria-hidden="true"><use href="#i-chev"/></svg></li>
+				<li class="lc-feature"><span class="lc-fi lc-fi-purple"><svg class="lc-icon" aria-hidden="true"><use href="#i-calendar"/></svg></span><span class="lc-ft"><strong>Attendance &amp; Leave</strong><small>Track attendance, leaves and work hours with ease.</small></span><svg class="lc-chev lc-icon" aria-hidden="true"><use href="#i-chev"/></svg></li>
+				<li class="lc-feature"><span class="lc-fi lc-fi-orange"><svg class="lc-icon" aria-hidden="true"><use href="#i-coins"/></svg></span><span class="lc-ft"><strong>Payroll &amp; Salary</strong><small>Automate salary processing, deductions and payslips.</small></span><svg class="lc-chev lc-icon" aria-hidden="true"><use href="#i-chev"/></svg></li>
+				<li class="lc-feature"><span class="lc-fi lc-fi-green"><svg class="lc-icon" aria-hidden="true"><use href="#i-chart"/></svg></span><span class="lc-ft"><strong>Performance &amp; Analytics</strong><small>Set goals, track performance and analyze workforce insights.</small></span><svg class="lc-chev lc-icon" aria-hidden="true"><use href="#i-chev"/></svg></li>
+				<li class="lc-feature"><span class="lc-fi lc-fi-pink"><svg class="lc-icon" aria-hidden="true"><use href="#i-flow"/></svg></span><span class="lc-ft"><strong>Workflow &amp; Approvals</strong><small>Digitize HR processes with configurable approvals.</small></span><svg class="lc-chev lc-icon" aria-hidden="true"><use href="#i-chev"/></svg></li>
+				<li class="lc-feature"><span class="lc-fi lc-fi-teal"><svg class="lc-icon" aria-hidden="true"><use href="#i-shield"/></svg></span><span class="lc-ft"><strong>Secure &amp; Reliable</strong><small>Enterprise-grade security with data privacy and access control.</small></span><svg class="lc-chev lc-icon" aria-hidden="true"><use href="#i-chev"/></svg></li>
+			</ul>
+			@if (hl.ShowHighlights)
+			{
+			<section class="lc-glance" aria-label="HRMS highlights">
+				<div class="lc-gl-metrics">
+					<h2 class="lc-gl-h"><svg class="lc-icon" aria-hidden="true"><use href="#i-chart"/></svg>@hl.MetricsTitle</h2>
+					<ul class="lc-metrics">
+						@foreach (var m in hl.Metrics)
+						{
+							<li class="lc-metric">
+								<span class="lc-m-ico lc-m-@m.Color"><svg class="lc-icon" aria-hidden="true"><use href="#i-@m.Icon"/></svg></span>
+								<strong>@m.Value</strong>
+								<span class="lc-m-label">@m.Label</span>
+							</li>
+						}
+					</ul>
+				</div>
+				<div class="lc-gl-more">
+					<div class="lc-gl-text">
+						<h2 class="lc-gl-h">@hl.BenefitsTitle</h2>
+						<ul class="lc-checks">
+							@foreach (var b in hl.Benefits)
+							{
+								<li><svg class="lc-icon" aria-hidden="true"><use href="#i-checkc"/></svg><span>@b</span></li>
+							}
+						</ul>
+					</div>
+					<img class="lc-gl-img" src="~/images/login-hrms-illustration.svg" alt="" width="240" height="170" loading="lazy" decoding="async">
+				</div>
+			</section>
+			}
+		</section>
+
+		<section class="lc-card" aria-labelledby="lcTitle">
+			<div class="lc-card-logo"><img src="~/images/PT-01.png" alt="PROSAEC logo" width="451" height="545"></div>
+			<p class="lc-card-brand">PROSAEC <span>Total HRMS</span></p>
+			<h2 id="lcTitle">Sign In to Your Account</h2>
+			<p class="lc-card-sub">Enter your credentials to securely access the PROSAEC Total HRMS platform.</p>
+
+			@if (TempData["Success"] != null)
+			{
+				<div class="lc-alert lc-alert-success" role="status">@TempData["Success"]</div>
+			}
+
+			@if (TempData["GlobalError"] != null)
+			{
+				<div class="lc-alert lc-alert-error" role="alert">@TempData["GlobalError"]</div>
+			}
+
+			<form asp-action="Login" asp-controller="Auth" method="POST" autocomplete="off" id="lpForm" novalidate>
+				<input asp-for="IpAddress" type="hidden" />
+
+				<div class="lc-field">
+					<label for="Username" class="lc-label">Username / Employee Code</label>
+					<div class="lc-input-wrap">
+						<svg class="lc-icon lc-lead" aria-hidden="true"><use href="#i-user"/></svg>
+						<input type="text" asp-for="Username" class="lc-input" placeholder="Username or employee code" />
+					</div>
+					<span asp-validation-for="Username" class="lc-error"></span>
+				</div>
+
+				<div class="lc-field">
+					<label for="Password" class="lc-label">Password</label>
+					<div class="lc-input-wrap">
+						<svg class="lc-icon lc-lead" aria-hidden="true"><use href="#i-lock"/></svg>
+						<input type="password" asp-for="Password" id="Password" class="lc-input" placeholder="Enter password" />
+						<button type="button" class="lc-eye" id="lpTogglePassword" aria-label="Show password" aria-pressed="false">
+							<svg class="lc-icon lc-eye-off" aria-hidden="true"><use href="#i-eyeoff"/></svg>
+							<svg class="lc-icon lc-eye-on" aria-hidden="true"><use href="#i-eye"/></svg>
+						</button>
+					</div>
+					<span asp-validation-for="Password" class="lc-error"></span>
+				</div>
+
+				<div class="lc-row">
+					<label class="lc-check"><input type="checkbox" asp-for="RememberMe" /> Remember me</label>
+					<a class="lc-forgot" asp-action="ForgotPassword" asp-controller="Auth">Forgot Password?</a>
+				</div>
+
+				<button type="submit" class="lc-btn" id="lpSubmit">
+					<span>Sign In</span>
+					<svg class="lc-icon lc-arrow" aria-hidden="true"><use href="#i-arrow"/></svg>
+					<span class="lc-spinner" aria-hidden="true"></span>
+				</button>
+			</form>
+
+			<div class="lc-secure">
+				<svg class="lc-icon" aria-hidden="true"><use href="#i-shield"/></svg>
+				<div><strong>Secure &amp; Confidential</strong>Your information is protected with enterprise-grade security and data privacy.</div>
+			</div>
+		</section>
+		<ul class="lc-benefits" id="lcBenefits">
+					<li><svg class="lc-icon" aria-hidden="true"><use href="#i-building"/></svg>Simplify HR operations</li>
+					<li><svg class="lc-icon" aria-hidden="true"><use href="#i-target"/></svg>Improve productivity</li>
+					<li><svg class="lc-icon" aria-hidden="true"><use href="#i-shield"/></svg>Ensure compliance</li>
+					<li><svg class="lc-icon" aria-hidden="true"><use href="#i-users"/></svg>Enhance employee experience</li>
+			</ul>
 	</main>
 
-	<footer class="lp-footer">
-		<span>&copy; @DateTime.Now.Year PROSAEC Total HRMS.&nbsp; All rights reserved.</span>
+	<footer class="lc-footer">
+		<span>&copy; @DateTime.Now.Year PROSAEC Total HRMS. All rights reserved.</span>
 		<nav aria-label="Footer">
-			<a asp-controller="Home" asp-action="Privacy"><svg class="lp-icon" aria-hidden="true"><use href="#i-doc"/></svg>Privacy Policy</a>
-			<a asp-controller="Home" asp-action="Terms"><svg class="lp-icon" aria-hidden="true"><use href="#i-doc"/></svg>Terms &amp; Conditions</a>
-			<a asp-controller="Home" asp-action="Support"><svg class="lp-icon" aria-hidden="true"><use href="#i-support"/></svg>Support</a>
+			<a asp-controller="Home" asp-action="Privacy">Privacy Policy</a>
+			<a asp-controller="Home" asp-action="Terms">Terms &amp; Conditions</a>
+			<a asp-controller="Home" asp-action="Support">Support</a>
 		</nav>
 	</footer>
 

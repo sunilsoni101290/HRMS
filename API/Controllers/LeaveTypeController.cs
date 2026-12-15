@@ -90,10 +90,12 @@ namespace API.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(string id)
         {
-            var result = await _leaveTypeService.DeleteAsync(id);
+            bool result;
+            try { result = await _leaveTypeService.DeleteAsync(id); }
+            catch (InvalidOperationException ex) { return BadRequest(new { Message = ex.Message }); }
 
             if (!result)
-                return NotFound();
+                return NotFound(new { Message = "Leave Type not found." });
 
             return Ok(new
             {

@@ -54,7 +54,10 @@ namespace Domain.Entities
         // TaxComputationService.ApplyRebate87A.
         public decimal Rebate87A { get; set; }
 
-        // 4% Health & Education Cess on (TaxBeforeCess - Rebate87A).
+        // Surcharge (with marginal relief) on (TaxBeforeCess - Rebate87A) for high incomes; 0 below the first threshold.
+        public decimal Surcharge { get; set; }
+
+        // Health & Education Cess on (TaxBeforeCess - Rebate87A + Surcharge), rate from TaxSetting.
         public decimal HealthEducationCess { get; set; }
 
         public decimal AnnualTaxLiability { get; set; }

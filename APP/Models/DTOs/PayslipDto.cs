@@ -117,6 +117,10 @@ namespace APP.Models.DTOs
         public decimal? WeekOffDays { get; set; }
         public decimal? HolidayDays { get; set; }
         public decimal? PayableDays { get; set; }
+
+        public decimal? CalendarDays { get; set; }
+        public decimal? PaidWeeklyOffDays { get; set; }
+        public decimal? TotalPaidDays { get; set; }
     }
 
     public class PayslipTaxInfoDto

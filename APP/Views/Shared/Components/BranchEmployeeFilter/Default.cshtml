@@ -1,0 +1,79 @@
+@model APP.ViewComponents.BranchEmployeeFilterOptions
+@{
+    var o = Model;
+    var statusLabels = new Dictionary<string, string>
+    {
+        ["active"] = "Active", ["notice"] = "On Notice", ["relieved"] = "Relieved", ["inactive"] = "Inactive", ["all"] = "All"
+    };
+    var statuses = o.Statuses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Where(s => statusLabels.ContainsKey(s)).ToList();
+    var curStatus = string.IsNullOrWhiteSpace(o.SelectedStatus) ? o.DefaultStatus : o.SelectedStatus;
+}
+<link rel="stylesheet" href="~/css/branch-employee-filter.css" asp-append-version="true" />
+
+<div class="bef @o.CssClass" id="@(o.Id)"
+     data-bef
+     data-multi="@(o.MultiBranch ? "1" : "0")"
+     data-required="@(o.BranchRequired ? "1" : "0")"
+     data-default-status="@o.DefaultStatus"
+     data-url-branches="@Url.Action("Branches", "BranchEmployeeFilter")"
+     data-url-departments="@Url.Action("Departments", "BranchEmployeeFilter")"
+     data-url-employees="@Url.Action("Employees", "BranchEmployeeFilter")"
+     data-sel-branch="@o.SelectedBranchIds"
+     data-sel-department="@o.SelectedDepartmentId"
+     data-sel-employee="@o.SelectedEmployeeId"
+     data-sel-employee-text="@o.SelectedEmployeeText">
+
+    @if (o.ShowBranch)
+    {
+        <div class="bef-f bef-f-branch">
+            <label for="@(o.Id)_branch">Branch@(o.BranchRequired ? " *" : "")</label>
+            <select id="@(o.Id)_branch" name="@o.BranchName" class="bef-branch no-search" @(o.MultiBranch ? "multiple" : "") data-placeholder="All Branches"></select>
+        </div>
+    }
+    @if (o.ShowDepartment)
+    {
+        <div class="bef-f bef-f-department">
+            <label for="@(o.Id)_department">Department</label>
+            <select id="@(o.Id)_department" name="@o.DepartmentName" class="bef-department no-search" data-placeholder="All Departments"></select>
+        </div>
+    }
+    @if (o.ShowStatus && statuses.Count > 0)
+    {
+        <div class="bef-f bef-f-status">
+            <label for="@(o.Id)_status">Employment Status</label>
+            <select id="@(o.Id)_status" name="@o.StatusName" class="bef-status no-search">
+                @foreach (var s in statuses)
+                {
+                    <option value="@s" selected="@(s == curStatus)">@statusLabels[s]</option>
+                }
+            </select>
+        </div>
+    }
+    @if (o.ShowEmployee)
+    {
+        <div class="bef-f bef-f-employee">
+            <label for="@(o.Id)_employee">Employee</label>
+            <select id="@(o.Id)_employee" name="@o.EmployeeName" class="bef-employee no-search" data-placeholder="Search by Name / Code...">
+                @if (!string.IsNullOrEmpty(o.SelectedEmployeeId) && !string.IsNullOrEmpty(o.SelectedEmployeeText))
+                {
+                    <option value="@o.SelectedEmployeeId" selected>@o.SelectedEmployeeText</option>
+                }
+            </select>
+        </div>
+    }
+    @if (o.ShowClearButton || o.ShowSearchButton)
+    {
+        <div class="bef-f bef-actions">
+            @if (o.ShowClearButton)
+            {
+                <button type="button" class="bef-btn bef-clear"><i class="icon-reload-alt"></i> Clear Filters</button>
+            }
+            @if (o.ShowSearchButton)
+            {
+                <button type="button" class="bef-btn bef-apply"><i class="icon-search4"></i> Search</button>
+            }
+        </div>
+    }
+</div>
+<script src="~/js/branch-employee-filter.js" asp-append-version="true" defer></script>

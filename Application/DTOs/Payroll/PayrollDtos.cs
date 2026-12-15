@@ -507,6 +507,8 @@ namespace Application.DTOs.Payroll
         public int ComponentType { get; set; } // 1 Earning / 2 Deduction
         public decimal FullAmount { get; set; }
         public decimal ProratedAmount { get; set; }
+        public decimal LopDeduction { get; set; }          // M x LOP days / calendar days (applied once, here)
+        public decimal JoiningExitDeduction { get; set; }  // M x (calendar days - EligibleDays) / calendar days
     }
 
     public class SalaryCalculationResultDto
@@ -529,6 +531,17 @@ namespace Application.DTOs.Payroll
         public decimal PaidLeaveDays { get; set; }
         public decimal UnpaidLeaveDays { get; set; }
         public decimal PayableDays { get; set; }
+
+        // Calendar-days breakdown (Domain.Helper.PayrollPolicy)
+        public decimal CalendarDays { get; set; }          // days in the payroll month = the salary divisor
+        public decimal EligibleDays { get; set; }          // calendar days - joining/exit non-payable days
+        public decimal JoiningExitNonPayableDays { get; set; }
+        public decimal LopDays { get; set; }               // final LOP days, counted once (also stored as UnpaidLeaveDays)
+        public decimal DailyRate { get; set; }             // MonthlySalary / calendar days
+        public decimal LopDeduction { get; set; }
+        public decimal JoiningExitDeduction { get; set; }
+        public string? FormulaVersion { get; set; }
+        public List<string> Breakdown { get; set; } = new();
 
         public decimal MonthlySalary { get; set; }     // full, unprorated gross earnings
         public decimal GrossSalary { get; set; }        // prorated earnings total

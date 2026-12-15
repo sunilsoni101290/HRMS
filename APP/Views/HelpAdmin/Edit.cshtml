@@ -1,0 +1,103 @@
+@model Application.DTOs.Help.HelpArticleEdit
+@{
+    ViewData["Title"] = string.IsNullOrEmpty(Model.Id) ? "New Article" : "Edit Article";
+    var cats = (List<Application.DTOs.Help.HelpCategoryDto>)ViewBag.Categories;
+    var versions = ViewBag.Versions as List<Application.DTOs.Help.HelpVersionDto> ?? new();
+    var mods = Application.Services.Help.HelpModules.All;
+    var selected = Model.Mappings.Select(m => m.ModuleKey).ToHashSet();
+    bool isNew = string.IsNullOrEmpty(Model.Id);
+}
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title">@ViewData["Title"] <span class="label label-flat border-grey text-grey-600">@Model.Status</span>
+            @if (Model.NeedsReview) { <span class="label label-warning" title="@Model.ReviewReason">Needs review</span> }</h5>
+        <div class="heading-elements"><a asp-action="Index" class="btn btn-default">Back</a></div>
+    </div>
+    <div class="panel-body">
+        <div id="msg"></div>
+        @if (Model.NeedsReview) { <div class="alert alert-warning">@Model.ReviewReason. Update the content if needed, then use "Mark reviewed".</div> }
+        <input type="hidden" id="Id" value="@Model.Id" />
+        <div class="row">
+            <div class="col-md-8 form-group"><label>Title</label><input id="Title" class="form-control" value="@Model.Title" maxlength="200" /></div>
+            <div class="col-md-4 form-group"><label>Slug (URL)</label><input id="Slug" class="form-control" value="@Model.Slug" maxlength="160" /></div>
+            <div class="col-md-12 form-group"><label>Short description</label><input id="ShortDescription" class="form-control" value="@Model.ShortDescription" maxlength="500" /></div>
+            <div class="col-md-3 form-group"><label>Type</label><select id="ArticleType" class="form-control">
+                @foreach (var t in new[] { "Guide", "Workflow", "Manual" }) { <option selected="@(t == Model.ArticleType)">@t</option> }</select></div>
+            <div class="col-md-3 form-group"><label>Audience</label><select id="TargetAudience" class="form-control">
+                @foreach (var t in new[] { "All", "Employee", "Manager", "HR", "Payroll", "Admin" }) { <option selected="@(t == Model.TargetAudience)">@t</option> }</select></div>
+            <div class="col-md-4 form-group"><label>Category</label><select id="CategoryId" class="form-control"><option value="">-</option>
+                @foreach (var c in cats) { <option value="@c.Id" selected="@(c.Id == Model.CategoryId)">@c.Name</option> }</select></div>
+            <div class="col-md-2 form-group"><label>Order</label><input id="DisplayOrder" type="number" class="form-control" value="@Model.DisplayOrder" /></div>
+            <div class="col-md-12 form-group"><label>Modules this guide documents (changes to these flag the guide for review)</label><br />
+                @foreach (var m in mods) { <label class="checkbox-inline"><input type="checkbox" class="mod" value="@m.Key" checked="@selected.Contains(m.Key)" /> @m.Name</label> }
+            </div>
+            <div class="col-md-12 form-group"><label>Context-help pages (optional, one per line, e.g. <code>Leave/Index</code>)</label>
+                <textarea id="Routes" class="form-control" rows="2">@string.Join("\n", Model.Mappings.Where(m => !string.IsNullOrEmpty(m.PageRoute)).Select(m => m.PageRoute).Distinct())</textarea></div>
+        </div>
+        <label>Content</label>
+        <div class="btn-group m-b-5" id="tb">
+            <button type="button" class="btn btn-default btn-xs" data-c="bold"><b>B</b></button>
+            <button type="button" class="btn btn-default btn-xs" data-c="italic"><i>I</i></button>
+            <button type="button" class="btn btn-default btn-xs" data-c="formatBlock" data-a="H3">H3</button>
+            <button type="button" class="btn btn-default btn-xs" data-c="formatBlock" data-a="P">P</button>
+            <button type="button" class="btn btn-default btn-xs" data-c="insertUnorderedList">&bull; List</button>
+            <button type="button" class="btn btn-default btn-xs" data-c="insertOrderedList">1. List</button>
+            <button type="button" class="btn btn-default btn-xs" id="lnk">Link</button>
+            <button type="button" class="btn btn-default btn-xs" data-c="removeFormat">Clear</button>
+        </div>
+        <div id="Content" contenteditable="true" class="form-control" style="min-height:320px;height:auto;overflow:auto">@Html.Raw(Model.Content)</div>
+        <p class="text-muted text-size-small m-t-5">Scripts, iframes and unsafe links are removed on save. Use real screenshots only (image upload comes in a later phase).</p>
+        <div class="form-group m-t-10"><label>Change summary</label><input id="ChangeSummary" class="form-control" maxlength="500" placeholder="What did you change?" /></div>
+
+        <div class="m-t-15">
+            <button class="btn bg-primary" id="save"><i class="icon-floppy-disk"></i> Save draft</button>
+            @if (!isNew)
+            {
+                <button class="btn btn-default tr" data-a="submit">Submit for review</button>
+                <button class="btn btn-default tr" data-a="approve">Approve</button>
+                <button class="btn btn-default tr" data-a="reject">Return to draft</button>
+                <button class="btn bg-success tr" data-a="publish">Publish</button>
+                <button class="btn btn-default tr" data-a="review">Mark reviewed</button>
+                @if (Model.Status == "Archived") { <button class="btn btn-default tr" data-a="restore">Restore</button> }
+                else { <button class="btn btn-danger tr" data-a="archive">Archive</button> }
+            }
+        </div>
+    </div>
+</div>
+@if (!isNew)
+{
+<div class="panel panel-flat">
+    <div class="panel-heading"><h6 class="panel-title">Versions</h6></div>
+    <table class="table"><thead><tr><th>v</th><th>Title</th><th>Approved</th><th>Summary</th><th></th></tr></thead><tbody>
+    @foreach (var v in versions)
+    {
+        <tr><td>@v.VersionNumber @if (v.IsPublished) { <span class="label label-success">live</span> }</td><td>@v.Title</td>
+            <td>@v.ApprovedOn?.ToString("dd MMM yyyy") @v.ApprovedBy</td><td>@v.ChangeSummary</td>
+            <td><a class="btn btn-xs btn-default" target="_blank" asp-action="Preview" asp-route-id="@Model.Id" asp-route-version="@v.VersionNumber">Preview</a>
+                @if (!v.IsPublished && v.ApprovedOn != null) { <button class="btn btn-xs btn-warning rb" data-v="@v.VersionNumber">Roll back to this</button> }</td></tr>
+    }
+    @if (!versions.Any()) { <tr><td colspan="5" class="text-muted">No approved versions yet.</td></tr> }
+    </tbody></table>
+</div>
+}
+@section Scripts {
+<script>
+function show(r){ var ok=r.Success; $('#msg').html('<div class="alert alert-'+(ok?'success':'danger')+'">'+$('<div>').text(r.Message).html()+'</div>'); return ok; }
+$('#tb [data-c]').on('click', function(){ document.execCommand($(this).data('c'), false, $(this).data('a') || null); $('#Content').focus(); });
+$('#lnk').on('click', function(){ var u = prompt('Link address (https://...)'); if(u) document.execCommand('createLink', false, u); });
+$('#save').on('click', function(){
+  var maps = [], routes = $('#Routes').val().split('\n').map(function(x){return x.trim();}).filter(Boolean);
+  $('.mod:checked').each(function(){ var k=$(this).val(); if(routes.length){ routes.forEach(function(r){ maps.push({ModuleKey:k, PageRoute:r}); }); } else maps.push({ModuleKey:k}); });
+  var dto = { Id: $('#Id').val() || null, Title: $('#Title').val(), Slug: $('#Slug').val(), ShortDescription: $('#ShortDescription').val(),
+    Content: $('#Content').html(), CategoryId: $('#CategoryId').val() || null, ArticleType: $('#ArticleType').val(), TargetAudience: $('#TargetAudience').val(),
+    DisplayOrder: parseInt($('#DisplayOrder').val() || 0), ChangeSummary: $('#ChangeSummary').val(), Mappings: maps };
+  $.ajax({url:'@Url.Action("Save")', type:'POST', contentType:'application/json', data: JSON.stringify(dto)}).done(function(r){
+    if(show(r) && r.Id && !$('#Id').val()) location.href='@Url.Action("Edit")?id='+r.Id; });
+});
+$('.tr').on('click', function(){ var a=$(this).data('a'), note = (a==='approve'||a==='reject') ? prompt('Note (optional)') : null;
+  if(a==='archive' && !confirm('Archive this article? Readers will no longer see it.')) return;
+  $.post('@Url.Action("Transition")', {id:$('#Id').val(), action:a, note:note}).done(function(r){ if(show(r)) setTimeout(function(){location.reload();},700); }); });
+$('.rb').on('click', function(){ if(!confirm('Publish version '+$(this).data('v')+' again?')) return;
+  $.post('@Url.Action("Rollback")', {id:$('#Id').val(), versionNumber:$(this).data('v')}).done(function(r){ if(show(r)) setTimeout(function(){location.reload();},700); }); });
+</script>
+}

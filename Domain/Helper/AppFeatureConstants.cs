@@ -161,6 +161,12 @@ namespace Domain.Helper
         public const string EMPLOYEE_BANK_CONTROLLER = "EmployeeBank";
         public const string EMPLOYEE_BANK_ACTION = ACTION_INDEX;
 
+        // Employee statutory identification (UAN / PF Member ID / ESIC IP). Actions: View (masked), Create, Edit (reveal + change),
+        // Approve (verify + legacy import), Export.
+        public const string EMPLOYEE_STATUTORY = "EMPLOYEE_STATUTORY";
+        public const string EMPLOYEE_STATUTORY_CONTROLLER = "EmployeeStatutory";
+        public const string EMPLOYEE_STATUTORY_ACTION = ACTION_INDEX;
+
         public const string EMPLOYEE_PF_ESIC = "EMPLOYEE_PF_ESIC";
         public const string EMPLOYEE_PF_ESIC_CONTROLLER = "EmployeePFESIC";
         public const string EMPLOYEE_PF_ESIC_ACTION = ACTION_INDEX;
@@ -377,6 +383,34 @@ namespace Domain.Helper
         public const string CTC_POLICY = "CTC_POLICY";
         public const string CTC_POLICY_CONTROLLER = "CtcSalary";
         public const string CTC_POLICY_ACTION = "Policies";
+
+        // CTC Builder / Statutory Configuration / Component Master (menu entries; the controllers authorize against
+        // SALARY_TEMPLATE, CTC_POLICY and SALARY_COMPONENT respectively).
+        public const string CTC_BUILDER = "CTC_BUILDER";
+        public const string CTC_BUILDER_CONTROLLER = "CtcBuilder";
+        public const string CTC_BUILDER_ACTION = ACTION_INDEX;
+
+        public const string CTC_STATUTORY = "CTC_STATUTORY";
+        public const string CTC_STATUTORY_CONTROLLER = "CtcStatutory";
+        public const string CTC_STATUTORY_ACTION = ACTION_INDEX;
+
+        // Reset Salary Configurations (Delete All / Reset scopes). Destructive: only Delete permission holders.
+        public const string SALARY_CONFIG_RESET = "SALARY_CONFIG_RESET";
+        public const string SALARY_CONFIG_RESET_CONTROLLER = "SalaryConfigReset";
+        public const string SALARY_CONFIG_RESET_ACTION = ACTION_INDEX;
+
+        // Employee Statutory & Taxation Reports (PF / ESI / Gratuity / TDS ...) - parent menu + Report Center + Dashboard.
+        public const string STATUTORY_REPORTS_MENU = "STATUTORY_REPORTS_MENU";
+        public const string STATUTORY_REPORTS = "STATUTORY_REPORTS";
+        public const string STATUTORY_REPORTS_CONTROLLER = "StatutoryReport";
+        public const string STATUTORY_REPORTS_ACTION = ACTION_INDEX;
+        public const string STATUTORY_DASHBOARD = "STATUTORY_DASHBOARD";
+        public const string STATUTORY_DASHBOARD_CONTROLLER = "StatutoryReport";
+        public const string STATUTORY_DASHBOARD_ACTION = "Dashboard";
+
+        public const string COMPONENT_MASTER = "COMPONENT_MASTER";
+        public const string COMPONENT_MASTER_CONTROLLER = "ComponentMaster";
+        public const string COMPONENT_MASTER_ACTION = ACTION_INDEX;
 
         // Stipend Salary Management (interns / trainees / apprentices) - separate from regular payroll
         public const string STIPEND_STRUCTURE = "STIPEND_STRUCTURE";
@@ -626,6 +660,21 @@ namespace Domain.Helper
         public const string FAQ = "FAQ";
         public const string FAQ_CONTROLLER = "Faq";
         public const string FAQ_ACTION = ACTION_INDEX;
+
+        // Help Center / documentation (guides, workflows, manuals; managed by HelpAdmin)
+        public const string HELP_CENTER = "HELP_CENTER";
+        public const string HELP_CENTER_CONTROLLER = "Help";
+        public const string HELP_CENTER_ACTION = ACTION_INDEX;
+
+        public const string HELP_MANUALS = "HELP_MANUALS";
+        public const string HELP_MANUALS_ACTION = "Manuals";
+
+        public const string HELP_WORKFLOWS = "HELP_WORKFLOWS";
+        public const string HELP_WORKFLOWS_ACTION = "Workflows";
+
+        public const string HELP_MANAGE = "HELP_MANAGE";
+        public const string HELP_MANAGE_CONTROLLER = "HelpAdmin";
+        public const string HELP_MANAGE_ACTION = ACTION_INDEX;
 
 
         // =====================================================

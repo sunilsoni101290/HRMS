@@ -1,176 +1,503 @@
-@model IEnumerable<EmployeeDocumentDto>
-
+@using Application.DTOs.EmployeeDocuments
 @{
-    ViewData["Title"] = ViewBag.ListTitle ?? "Employee Documents";
-    var today = DateTime.Today;
-    bool isAdmin = ViewBag.IsAdmin ?? true;
+    ViewData["Title"] = "Employee Documents";
+    bool canCreate = ViewBag.CanCreate == true, canEdit = ViewBag.CanEdit == true, canDelete = ViewBag.CanDelete == true,
+         canApprove = ViewBag.CanApprove == true, canExport = ViewBag.CanExport == true;
+    var templates = (List<DocumentTemplateDto>)(ViewBag.Templates ?? new List<DocumentTemplateDto>());
+    var exts = (List<string>)(ViewBag.AllowedExtensions ?? new List<string>());
 }
 
-<div class="panel panel-flat">
+<form id="edmTokenForm">@Html.AntiForgeryToken()</form>
 
-    <div class="panel-heading">
-        <h5 class="panel-title"><i class="icon-file-text2 position-left"></i> @ViewData["Title"]</h5>
-        @if (isAdmin)
-        {
-            <div class="heading-elements">
-                <a asp-action="Create" class="btn bg-primary"><i class="icon-plus22"></i> Upload Document</a>
-                <a asp-action="Expiring" class="btn btn-warning"><i class="icon-alarm"></i> Expiring</a>
-                <a asp-action="Expired" class="btn btn-danger"><i class="icon-warning22"></i> Expired</a>
-            </div>
-        }
-    </div>
+<div class="edm">
 
-    <div class="panel-body">
-        <div class="row">
-            <div class="col-md-4">
-                <input type="text" id="searchInput" class="form-control" placeholder="Search employee code, name, type, number..." />
+    <!-- ===== Page header ===== -->
+    <div class="edm-head">
+        <div class="edm-title">
+            <span class="edm-title-icon"><i class="icon-file-text2"></i></span>
+            <div>
+                <h4>Employee Documents</h4>
+                <p>Manage employee documents with single or bulk operations.</p>
             </div>
+        </div>
+        <div class="edm-actions">
+            @if (canCreate)
+            {
+                <button type="button" class="btn btn-default" id="btnImportExcel"><i class="icon-upload position-left"></i> Import (Excel)</button>
+            }
+            @if (canExport)
+            {
+                <button type="button" class="btn btn-default" id="btnExport"><i class="icon-download position-left"></i> Export</button>
+            }
+            @if (canCreate)
+            {
+                <a asp-action="Create" class="btn btn-primary"><i class="icon-plus22 position-left"></i> Add Document</a>
+            }
         </div>
     </div>
 
-    <div class="table-responsive">
-        <table class="table table-hover table-striped datatable-basic">
-            <thead>
-                <tr>
-                    <th width="50">#</th>
-                    <th>Emp. Code</th>
-                    <th>Employee</th>
-                    <th>Type</th>
-                    <th>Number</th>
-                    <th>File</th>
-                    <th>Expiry</th>
-                    <th>Verified</th>
-                    <th width="230">Action</th>
-                </tr>
-            </thead>
-            <tbody id="dataTable">
-                @{ int sr = 1; }
-                @if (Model != null && Model.Any())
-                {
-                    foreach (var item in Model)
-                    {
-                        bool expired = item.ExpiryDate.HasValue && item.ExpiryDate.Value.Date < today;
-                        bool expiringSoon = item.ExpiryDate.HasValue && item.ExpiryDate.Value.Date >= today && item.ExpiryDate.Value.Date <= today.AddDays(30);
-                        <tr>
-                            <td>@sr</td>
-                            <td><span class="text-semibold">@(item.EmployeeCode ?? "-")</span></td>
-                            <td><strong>@item.EmployeeName</strong></td>
-                            <td><span class="label bg-primary">@(item.DocumentTypeText ?? item.DocumentType.ToString())</span></td>
-                            <td>@(item.DocumentNumber ?? "-")</td>
-                            <td>
-                                @if (!string.IsNullOrEmpty(item.FilePath))
-                                {
-                                    <a href="@item.FilePath" target="_blank" class="text-primary" title="View"><i class="icon-eye"></i></a>
-                                    <a asp-action="Download" asp-route-id="@item.Id" class="text-primary" title="Download" style="margin-left:6px;"><i class="icon-download"></i></a>
-                                }
-                                else { <span class="text-muted">-</span> }
-                            </td>
-                            <td>
-                                @if (item.ExpiryDate.HasValue)
-                                {
-                                    <span class="label @(expired ? "bg-danger" : expiringSoon ? "bg-warning" : "bg-grey-300")">
-                                        @item.ExpiryDate.Value.ToString("dd MMM yyyy")
-                                    </span>
-                                }
-                                else { <span class="text-muted">-</span> }
-                            </td>
-                            <td>
-                                @if (item.IsVerified)
-                                {
-                                    <span class="label bg-success"><i class="icon-checkmark3"></i> Verified</span>
-                                }
-                                else
-                                {
-                                    <span class="label bg-grey">Pending</span>
-                                }
-                            </td>
-                            <td>
-                                @if (isAdmin)
-                                {
-                                    @if (!item.IsVerified)
-                                    {
-                                        <form asp-action="Verify" asp-route-id="@item.Id" method="post" style="display:inline;">
-                                            <button type="submit" class="btn btn-success btn-icon" title="Verify"><i class="icon-checkmark3"></i></button>
-                                        </form>
-                                    }
-                                    else
-                                    {
-                                        <form asp-action="UnVerify" asp-route-id="@item.Id" method="post" style="display:inline;">
-                                            <button type="submit" class="btn btn-warning btn-icon" title="Unverify"><i class="icon-cross2"></i></button>
-                                        </form>
-                                    }
-                                }
-                                <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-default btn-icon" title="View"><i class="icon-eye"></i></a>
-                                @if (isAdmin)
-                                {
-                                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-primary btn-icon" title="Edit"><i class="icon-pencil7"></i></a>
-                                    <a asp-action="Delete" asp-route-id="@item.Id"
-                                       onclick="return confirmSweetDelete(event, this, 'Delete this document?');"
-                                       class="btn btn-danger btn-icon" title="Delete"><i class="icon-trash"></i></a>
-                                }
-                            </td>
-                        </tr>
-                        sr++;
-                    }
-                }
-                else
-                {
-                    <tr><td colspan="8" class="text-center text-muted" style="padding:30px;"><i class="icon-file-text2" style="font-size:32px;"></i><br />No documents found.</td></tr>
-                }
-            </tbody>
-        </table>
+    <!-- ===== Summary (live counts) ===== -->
+    <div class="row edm-cards" id="edmSummary">
+        <div class="col-md-15 col-sm-4 col-xs-6">
+            <a href="#" class="edm-card" data-card="all"><span class="edm-card-ico c-blue"><i class="icon-file-text2"></i></span>
+                <span><b id="sumTotal">–</b><small>Total Documents</small></span></a>
+        </div>
+        <div class="col-md-15 col-sm-4 col-xs-6">
+            <a href="#" class="edm-card" data-card="active"><span class="edm-card-ico c-green"><i class="icon-checkmark3"></i></span>
+                <span><b id="sumActive">–</b><small>Active</small></span></a>
+        </div>
+        <div class="col-md-15 col-sm-4 col-xs-6">
+            <a href="#" class="edm-card" data-card="expiring"><span class="edm-card-ico c-orange"><i class="icon-alarm"></i></span>
+                <span><b id="sumExpiring">–</b><small>Expiring (≤ <span id="sumDays">@ViewBag.ExpiringDays</span> Days)</small></span></a>
+        </div>
+        <div class="col-md-15 col-sm-4 col-xs-6">
+            <a href="#" class="edm-card" data-card="expired"><span class="edm-card-ico c-red"><i class="icon-warning22"></i></span>
+                <span><b id="sumExpired">–</b><small>Expired</small></span></a>
+        </div>
+        <div class="col-md-15 col-sm-4 col-xs-12">
+            <a href="#" class="edm-card" data-card="pending"><span class="edm-card-ico c-purple"><i class="icon-file-check"></i></span>
+                <span><b id="sumPending">–</b><small>Pending Verification</small></span></a>
+        </div>
+    </div>
+
+    <!-- ===== Workflow tabs ===== -->
+    <ul class="nav nav-tabs edm-tabs" id="edmTabs">
+        <li class="active"><a href="#tabAll" data-toggle="tab"><i class="icon-files-empty position-left"></i> All Documents</a></li>
+        @if (canCreate) { <li><a href="#tabUpload" data-toggle="tab"><i class="icon-upload position-left"></i> Bulk Upload</a></li> }
+        @if (canEdit) { <li><a href="#tabUpdate" data-toggle="tab"><i class="icon-pencil7 position-left"></i> Bulk Update</a></li> }
+        @if (canDelete) { <li><a href="#tabDelete" data-toggle="tab"><i class="icon-trash position-left"></i> Bulk Delete</a></li> }
+        <li><a href="#tabTemplates" data-toggle="tab"><i class="icon-clipboard3 position-left"></i> Document Templates</a></li>
+        <li><a href="#tabSettings" data-toggle="tab"><i class="icon-cog3 position-left"></i> Settings</a></li>
+    </ul>
+
+    <div class="tab-content edm-tabcontent">
+
+        <!-- ================= ALL DOCUMENTS ================= -->
+        <div class="tab-pane active" id="tabAll">
+
+            <div class="edm-panel">
+                <div class="edm-panel-head"><i class="icon-filter3 position-left"></i> Filters
+                    <a href="#" class="pull-right edm-link" id="toggleAdv">Advanced Filters <i class="icon-arrow-down12"></i></a></div>
+                <div class="edm-panel-body">
+                    <div class="row edm-filters">
+                        <div class="col-lg-3 col-md-4 col-sm-6">
+                            <label>Employee</label>
+                            <select id="fEmployee" class="js-searchable" data-search-type="employees" data-placeholder="Search by Code / Name...">
+                                <option value=""></option>
+                            </select>
+                        </div>
+                        <div class="col-lg-2 col-md-4 col-sm-6">
+                            <label>Document Type</label>
+                            <select id="fType" class="form-control no-search">
+                                <option value="">All Types</option>
+                                @foreach (var t in templates) { <option value="@t.Value">@t.Name</option> }
+                            </select>
+                        </div>
+                        <div class="col-lg-2 col-md-4 col-sm-6">
+                            <label>Status</label>
+                            <select id="fStatus" class="form-control no-search">
+                                <option value="">All Status</option>
+                                <option>Active</option><option>Inactive</option><option>Archived</option>
+                            </select>
+                        </div>
+                        <div class="col-lg-2 col-md-4 col-sm-6">
+                            <label>Validity</label>
+                            <select id="fValidity" class="form-control no-search">
+                                <option value="">All</option>
+                                <option value="Valid">Valid</option>
+                                <option value="Expiring">Expiring</option>
+                                <option value="Expired">Expired</option>
+                                <option value="NoExpiry">No Expiry</option>
+                            </select>
+                        </div>
+                        <div class="col-lg-3 col-md-4 col-sm-6 edm-filter-btns">
+                            <label>&nbsp;</label>
+                            <div>
+                                <button type="button" class="btn btn-default" id="btnReset"><i class="icon-reset position-left"></i> Reset</button>
+                                <button type="button" class="btn btn-primary" id="btnApply"><i class="icon-search4 position-left"></i> Apply Filter</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row edm-filters" id="advFilters" style="display:none;">
+                        <div class="col-lg-2 col-md-3 col-sm-6">
+                            <label>Verification</label>
+                            <select id="fVerification" class="form-control no-search">
+                                <option value="">All</option>
+                                <option>Pending</option><option>Verified</option><option>Rejected</option>
+                            </select>
+                        </div>
+                        <div class="col-lg-3 col-md-3 col-sm-6">
+                            <label>Department</label>
+                            <select id="fDepartment" class="js-searchable" data-search-type="departments" data-placeholder="All departments">
+                                <option value=""></option>
+                            </select>
+                        </div>
+                        <div class="col-lg-2 col-md-3 col-sm-6"><label>Issue From</label><input type="date" id="fIssueFrom" class="form-control" /></div>
+                        <div class="col-lg-2 col-md-3 col-sm-6"><label>Issue To</label><input type="date" id="fIssueTo" class="form-control" /></div>
+                        <div class="col-lg-2 col-md-3 col-sm-6"><label>Expiry From</label><input type="date" id="fExpiryFrom" class="form-control" /></div>
+                        <div class="col-lg-2 col-md-3 col-sm-6"><label>Expiry To</label><input type="date" id="fExpiryTo" class="form-control" /></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="edm-panel">
+                <!-- selection toolbar -->
+                <div class="edm-toolbar" id="selToolbar">
+                    <span class="edm-selected">Selected: <b id="selCount">0</b></span>
+                    <div class="edm-toolbar-btns">
+                        @if (canCreate) { <button type="button" class="btn btn-default btn-sm" data-goto="#tabUpload"><i class="icon-upload position-left"></i> Bulk Upload</button> }
+                        @if (canEdit) { <button type="button" class="btn btn-default btn-sm need-sel" data-goto="#tabUpdate"><i class="icon-pencil7 position-left"></i> Bulk Update</button> }
+                        @if (canExport) { <button type="button" class="btn btn-default btn-sm need-sel" id="btnZip"><i class="icon-download position-left"></i> Bulk Download</button> <label class="checkbox-inline edm-zip-opt"><input type="checkbox" id="zipManifest" checked /> with manifest</label> }
+                        @if (canDelete) { <button type="button" class="btn btn-danger btn-sm need-sel" data-goto="#tabDelete"><i class="icon-trash position-left"></i> Bulk Delete</button> }
+                        @if (canEdit)
+                        {
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-default btn-sm need-sel dropdown-toggle" data-toggle="dropdown"><i class="icon-make-group position-left"></i> Change Status <span class="caret"></span></button>
+                                <ul class="dropdown-menu dropdown-menu-right">
+                                    <li><a href="#" class="js-status" data-status="Active">Mark Active</a></li>
+                                    <li><a href="#" class="js-status" data-status="Inactive">Mark Inactive</a></li>
+                                    <li><a href="#" class="js-status" data-status="Archived">Archive</a></li>
+                                </ul>
+                            </div>
+                            <button type="button" class="btn btn-default btn-sm need-sel" id="btnAssignExpiry"><i class="icon-calendar3 position-left"></i> Assign Expiry</button>
+                            <button type="button" class="btn btn-default btn-sm need-sel" id="btnReminder"><i class="icon-envelop position-left"></i> Send Reminder</button>
+                        }
+                        <button type="button" class="btn btn-link btn-sm need-sel" id="btnClearSel">Clear selection</button>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table edm-table" id="edmTable" style="width:100%">
+                        <thead>
+                            <tr>
+                                <th style="width:32px"><input type="checkbox" id="chkAll" title="Select all on this page" /></th>
+                                <th style="width:42px">#</th>
+                                <th>Employee Code</th>
+                                <th>Employee Name</th>
+                                <th>Department</th>
+                                <th>Designation</th>
+                                <th>Document Type</th>
+                                <th>Document Number</th>
+                                <th>Issue Date</th>
+                                <th>Expiry Date</th>
+                                <th>Status</th>
+                                <th>Verification</th>
+                                <th>Uploaded File</th>
+                                <th>Uploaded On</th>
+                                <th style="width:150px">Actions</th>
+                            </tr>
+                        </thead>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= BULK UPLOAD ================= -->
+        @if (canCreate)
+        {
+            <div class="tab-pane" id="tabUpload">
+                <div class="edm-panel">
+                    <div class="edm-panel-head"><i class="icon-upload position-left"></i> Bulk Upload</div>
+                    <div class="edm-panel-body">
+
+                        <ol class="edm-steps" id="upSteps">
+                            <li class="active" data-step="1"><span>1</span> Source</li>
+                            <li data-step="2"><span>2</span> Files &amp; mapping</li>
+                            <li data-step="3"><span>3</span> Preview</li>
+                            <li data-step="4"><span>4</span> Result</li>
+                        </ol>
+
+                        <!-- step 1 -->
+                        <div class="up-step" data-step="1">
+                            <div class="btn-group edm-mode" data-toggle="buttons">
+                                <label class="btn btn-default active"><input type="radio" name="upMode" value="employees" checked /> Select employees</label>
+                                <label class="btn btn-default"><input type="radio" name="upMode" value="excel" /> Excel mapping file</label>
+                            </div>
+
+                            <div id="upModeEmployees" class="edm-mode-box">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <label>Employees</label>
+                                        <select id="upEmployees" multiple="multiple" class="form-control" style="width:100%"></select>
+                                        <span class="help-block">Search by employee code or name. Each file can be assigned to any of the selected employees in the next step.</span>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label>Default document type</label>
+                                        <select id="upType" class="form-control no-search">
+                                            <option value="">Select type</option>
+                                            @foreach (var t in templates) { <option value="@t.Value">@t.Name</option> }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label>Default issued by</label>
+                                        <input type="text" id="upIssuedBy" class="form-control" maxlength="100" placeholder="Optional" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="upModeExcel" class="edm-mode-box" style="display:none;">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <label>Mapping workbook (.xlsx)</label>
+                                        <input type="file" id="upExcel" class="form-control" accept=".xlsx,.xls" />
+                                        <span class="help-block">Employee Code, Document Type, File Name (and optional number / dates). <a asp-action="DownloadMappingTemplate">Download template</a>.</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="edm-step-foot"><button type="button" class="btn btn-primary" id="upToStep2">Next <i class="icon-arrow-right14 position-right"></i></button></div>
+                        </div>
+
+                        <!-- step 2 -->
+                        <div class="up-step" data-step="2" style="display:none;">
+                            <div class="edm-drop" id="upDrop">
+                                <i class="icon-cloud-upload2"></i>
+                                <span>Drag &amp; drop files here or <a href="#" id="upBrowse">choose files</a></span>
+                                <small>Allowed: @string.Join(", ", exts.Select(e => e.TrimStart('.').ToUpperInvariant())) &nbsp;|&nbsp; Max size: @ViewBag.MaxFileMb MB each &nbsp;|&nbsp; Up to @ViewBag.MaxBulkFiles files</small>
+                                <input type="file" id="upFiles" multiple style="display:none;" />
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-condensed edm-table" id="upTable">
+                                    <thead><tr><th>File</th><th>Size</th><th>Employee</th><th>Document Type</th><th>Number</th><th>Issue</th><th>Expiry</th><th title="Replace the existing file of this type">Replace</th><th>State</th><th></th></tr></thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                            <div class="edm-step-foot">
+                                <button type="button" class="btn btn-default" data-upback="1"><i class="icon-arrow-left13 position-left"></i> Back</button>
+                                <button type="button" class="btn btn-primary" id="upToStep3">Preview <i class="icon-arrow-right14 position-right"></i></button>
+                            </div>
+                        </div>
+
+                        <!-- step 3 -->
+                        <div class="up-step" data-step="3" style="display:none;">
+                            <div id="upPreviewSummary" class="alert alert-info"></div>
+                            <div class="table-responsive"><table class="table table-condensed edm-table" id="upPreview"><thead><tr><th>#</th><th>File</th><th>Employee</th><th>Type</th><th>Result</th></tr></thead><tbody></tbody></table></div>
+                            <div class="edm-step-foot">
+                                <button type="button" class="btn btn-default" data-upback="2"><i class="icon-arrow-left13 position-left"></i> Back</button>
+                                <button type="button" class="btn btn-primary" id="upExecute"><i class="icon-checkmark3 position-left"></i> Confirm &amp; upload</button>
+                            </div>
+                        </div>
+
+                        <!-- step 4 -->
+                        <div class="up-step" data-step="4" style="display:none;">
+                            <div class="progress progress-sm" id="upProgressWrap"><div class="progress-bar progress-bar-info" id="upProgress" style="width:0%">0%</div></div>
+                            <div id="upResultSummary" class="alert"></div>
+                            <div class="table-responsive"><table class="table table-condensed edm-table" id="upResult"><thead><tr><th>#</th><th>File</th><th>Result</th><th>Message</th></tr></thead><tbody></tbody></table></div>
+                            <div class="edm-step-foot">
+                                <button type="button" class="btn btn-default" id="upRetry" style="display:none;"><i class="icon-reload-alt position-left"></i> Fix failed files</button>
+                                <button type="button" class="btn btn-primary" id="upAgain"><i class="icon-plus22 position-left"></i> Upload more</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- ================= BULK UPDATE ================= -->
+        @if (canEdit)
+        {
+            <div class="tab-pane" id="tabUpdate">
+                <div class="edm-panel">
+                    <div class="edm-panel-head"><i class="icon-pencil7 position-left"></i> Bulk Update <span class="label bg-primary pull-right" id="buCount">0 selected</span></div>
+                    <div class="edm-panel-body">
+                        <div class="alert alert-info">Select records on <b>All Documents</b> first. Only the fields you fill below change; document numbers and files are never touched. Every change is written to the audit history.</div>
+                        <div class="row">
+                            <div class="col-md-3"><label>Document Type</label>
+                                <select id="buType" class="form-control no-search"><option value="">— no change —</option>@foreach (var t in templates) { <option value="@t.Value">@t.Name</option> }</select></div>
+                            <div class="col-md-3"><label>Issue Date</label><input type="date" id="buIssue" class="form-control" /></div>
+                            <div class="col-md-3"><label>Expiry Date</label><input type="date" id="buExpiry" class="form-control" />
+                                <label class="checkbox-inline" style="margin-top:6px;"><input type="checkbox" id="buClearExpiry" /> Clear expiry date</label></div>
+                            <div class="col-md-3"><label>Document Status</label>
+                                <select id="buStatus" class="form-control no-search"><option value="">— no change —</option><option>Active</option><option>Inactive</option><option>Archived</option></select></div>
+                        </div>
+                        <div class="row" style="margin-top:12px;">
+                            @if (canApprove)
+                            {
+                                <div class="col-md-3"><label>Verification Status</label>
+                                    <select id="buVerification" class="form-control no-search"><option value="">— no change —</option><option>Pending</option><option>Verified</option><option>Rejected</option></select></div>
+                            }
+                            <div class="col-md-6"><label>Remarks</label><input type="text" id="buRemarks" class="form-control" maxlength="400" placeholder="Optional" />
+                                <label class="checkbox-inline" style="margin-top:6px;"><input type="checkbox" id="buAppend" checked /> Append to existing remarks</label></div>
+                        </div>
+                        <div class="edm-step-foot">
+                            <button type="button" class="btn btn-default" id="buPreview"><i class="icon-eye position-left"></i> Preview changes</button>
+                            <button type="button" class="btn btn-primary" id="buApply"><i class="icon-checkmark3 position-left"></i> Apply update</button>
+                        </div>
+                        <div id="buResultWrap" style="display:none;">
+                            <h6 class="text-semibold" id="buResultTitle"></h6>
+                            <div class="table-responsive"><table class="table table-condensed edm-table" id="buResult"><thead><tr><th>Record</th><th>Result</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+                        </div>
+                        <h6 class="text-semibold" style="margin-top:18px;">Selected records</h6>
+                        <div class="table-responsive"><table class="table table-condensed edm-table" id="buList"><thead><tr><th>Employee</th><th>Document</th><th>Expiry</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- ================= BULK DELETE ================= -->
+        @if (canDelete)
+        {
+            <div class="tab-pane" id="tabDelete">
+                <div class="edm-panel">
+                    <div class="edm-panel-head"><i class="icon-trash position-left"></i> Bulk Delete <span class="label bg-danger pull-right" id="bdCount">0 selected</span></div>
+                    <div class="edm-panel-body">
+                        <div class="alert alert-warning">Documents are <b>soft-deleted</b> (they leave the register but the record and the stored file are retained for audit and retention). Select records on <b>All Documents</b> first.</div>
+                        <div class="table-responsive"><table class="table table-condensed edm-table" id="bdList"><thead><tr><th>Employee</th><th>Document</th><th>Number</th><th>Expiry</th><th></th></tr></thead><tbody></tbody></table></div>
+                        <div class="row">
+                            <div class="col-md-6"><label>Reason (optional)</label><input type="text" id="bdReason" class="form-control" maxlength="200" /></div>
+                            <div class="col-md-6"><label>Type <b>DELETE</b> to confirm</label><input type="text" id="bdConfirm" class="form-control" autocomplete="off" placeholder="DELETE" /></div>
+                        </div>
+                        <div class="edm-step-foot">
+                            <button type="button" class="btn btn-default" id="bdPreview"><i class="icon-eye position-left"></i> Preview</button>
+                            <button type="button" class="btn btn-danger" id="bdRun" disabled><i class="icon-trash position-left"></i> Delete selected documents</button>
+                        </div>
+                        <div id="bdResultWrap" style="display:none;">
+                            <h6 class="text-semibold" id="bdResultTitle"></h6>
+                            <div class="table-responsive"><table class="table table-condensed edm-table" id="bdResult"><thead><tr><th>Record</th><th>Result</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- ================= TEMPLATES ================= -->
+        <div class="tab-pane" id="tabTemplates">
+            <div class="edm-panel">
+                <div class="edm-panel-head"><i class="icon-clipboard3 position-left"></i> Document Templates (document types)</div>
+                <div class="edm-panel-body">
+                    <p class="text-muted">Document types come from the application's document-type list. Types marked <span class="label bg-warning-400">Masked</span> show only the last four characters of the number in listings and exports.</p>
+                    <div class="table-responsive">
+                        <table class="table edm-table table-condensed">
+                            <thead><tr><th>Document type</th><th>Number</th><th>Rule</th><th class="text-right">Documents</th><th class="text-right">Expiring</th><th class="text-right">Expired</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach (var t in templates)
+                            {
+                                <tr>
+                                    <td><b>@t.Name</b></td>
+                                    <td>@if (t.IsSensitive) { <span class="label bg-warning-400">Masked</span> } else { <span class="text-muted">Plain</span> }</td>
+                                    <td>@t.NumberRule</td>
+                                    <td class="text-right">@t.Count</td>
+                                    <td class="text-right">@t.Expiring</td>
+                                    <td class="text-right">@t.Expired</td>
+                                    <td class="text-right"><a href="#" class="js-filter-type edm-link" data-type="@t.Value">View documents</a></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= SETTINGS ================= -->
+        <div class="tab-pane" id="tabSettings">
+            <div class="edm-panel">
+                <div class="edm-panel-head"><i class="icon-cog3 position-left"></i> Settings</div>
+                <div class="edm-panel-body">
+                    <p class="text-muted">Effective configuration (set in <code>appsettings.json</code> under <code>EmployeeDocuments</code>; restart the web application to change it).</p>
+                    <table class="table edm-table table-condensed" style="max-width:760px;">
+                        <tr><th style="width:280px">Maximum file size</th><td>@ViewBag.MaxFileMb MB <span class="text-muted">(<code>MaxFileSizeMB</code>)</span></td></tr>
+                        <tr><th>Allowed file types</th><td>@string.Join(", ", exts.Select(e => e.TrimStart('.').ToUpperInvariant())) <span class="text-muted">(<code>AllowedExtensions</code>)</span></td></tr>
+                        <tr><th>"Expiring" window</th><td>@ViewBag.ExpiringDays days <span class="text-muted">(<code>ExpiringDays</code>)</span></td></tr>
+                        <tr><th>Files per bulk upload</th><td>@ViewBag.MaxBulkFiles <span class="text-muted">(<code>MaxBulkUploadFiles</code>)</span></td></tr>
+                        <tr><th>Documents per ZIP download</th><td>@ViewBag.MaxBulkDownload <span class="text-muted">(<code>MaxBulkDownloadFiles</code>)</span></td></tr>
+                        <tr><th>Storage</th><td>Private folder outside the website (<code>StoragePath</code>, default <code>App_Data/EmployeeDocuments</code>). Files are served only through authorised actions.</td></tr>
+                        <tr><th>Deletion</th><td>Soft delete; stored files are retained.</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
+
+<!-- ===== Generic bulk result modal ===== -->
+<div class="modal fade" id="resultModal" tabindex="-1">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title" id="resultTitle"></h5></div>
+        <div class="modal-body"><div id="resultSummary" class="alert"></div>
+            <div class="table-responsive" style="max-height:380px;overflow:auto;"><table class="table table-condensed edm-table" id="resultTable"><thead><tr><th>Record</th><th>Result</th><th>Details</th></tr></thead><tbody></tbody></table></div></div>
+        <div class="modal-footer"><button type="button" class="btn btn-primary" data-dismiss="modal">Close</button></div>
+    </div></div>
+</div>
+
+<!-- ===== Assign expiry modal ===== -->
+<div class="modal fade" id="expiryModal" tabindex="-1">
+    <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Assign expiry date</h5></div>
+        <div class="modal-body">
+            <p class="text-muted"><b id="expCount">0</b> selected document(s). Issue dates are checked: the expiry cannot be earlier than a record's issue date.</p>
+            <label>Expiry date</label><input type="date" id="expDate" class="form-control" />
+            <label class="checkbox-inline" style="margin-top:8px;"><input type="checkbox" id="expClear" /> Clear expiry date instead</label>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="button" class="btn btn-primary" id="expApply">Apply</button></div>
+    </div></div>
+</div>
+
+<style>
+    .col-md-15 { width: 20%; float: left; padding-left: 10px; padding-right: 10px; }
+    @@media (max-width: 991px) { .col-md-15 { width: 33.33%; } }
+    @@media (max-width: 767px) { .col-md-15 { width: 50%; } }
+    @@media (max-width: 480px) { .col-md-15 { width: 100%; } }
+    .edm { --edm-navy:#12306b; --edm-blue:#1f66d1; --edm-bg:#f3f7fd; --edm-line:#dde6f3; }
+    .edm-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    .edm-title { display:flex; align-items:center; gap:12px; }
+    .edm-title h4 { margin:0; color:var(--edm-navy); font-weight:600; }
+    .edm-title p { margin:2px 0 0; color:#6b7a90; }
+    .edm-title-icon { width:44px; height:44px; border-radius:10px; background:#e6efff; color:var(--edm-blue); display:flex; align-items:center; justify-content:center; font-size:22px; }
+    .edm-actions .btn { margin-left:6px; }
+    .edm-cards { margin-left:-10px; margin-right:-10px; }
+    .edm-card { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--edm-line); border-radius:10px; padding:14px; margin-bottom:14px; box-shadow:0 1px 3px rgba(18,48,107,.06); color:inherit; text-decoration:none; transition:box-shadow .15s; }
+    .edm-card:hover { box-shadow:0 3px 10px rgba(18,48,107,.12); color:inherit; text-decoration:none; }
+    .edm-card b { display:block; font-size:22px; color:var(--edm-navy); line-height:1.1; }
+    .edm-card small { color:#6b7a90; }
+    .edm-card-ico { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; flex:0 0 42px; }
+    .c-blue{background:#e6efff;color:#1f66d1}.c-green{background:#e3f6ea;color:#1c9a4a}.c-orange{background:#fff0dd;color:#e67e00}.c-red{background:#fde8e8;color:#d33}.c-purple{background:#efe9fb;color:#7a4fd0}
+    .edm-tabs { border-bottom:1px solid var(--edm-line); background:#fff; border-radius:10px 10px 0 0; padding:6px 8px 0; margin-bottom:0; }
+    .edm-tabs > li > a { color:#33476b; font-weight:500; border-radius:8px 8px 0 0; }
+    .edm-tabs > li.active > a, .edm-tabs > li.active > a:hover { background:var(--edm-blue); color:#fff; border-color:var(--edm-blue); }
+    .edm-tabcontent { background:var(--edm-bg); padding:14px; border:1px solid var(--edm-line); border-top:0; border-radius:0 0 10px 10px; }
+    .edm-panel { background:#fff; border:1px solid var(--edm-line); border-radius:10px; margin-bottom:14px; box-shadow:0 1px 3px rgba(18,48,107,.05); }
+    .edm-panel-head { padding:11px 16px; border-bottom:1px solid var(--edm-line); font-weight:600; color:var(--edm-navy); }
+    .edm-panel-body { padding:16px; }
+    .edm-link { color:var(--edm-blue); }
+    .edm-filters label, .edm-panel-body label { font-weight:600; font-size:12px; color:#33476b; margin-bottom:4px; }
+    .edm-filters { margin-bottom:6px; }
+    .edm-filters > div { margin-bottom:10px; }
+    .edm-filter-btns { text-align:right; }
+    .edm-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--edm-line); background:#fafcff; border-radius:10px 10px 0 0; }
+    .edm-selected { font-weight:600; color:var(--edm-navy); margin-right:6px; }
+    .edm-toolbar-btns { display:flex; flex-wrap:wrap; gap:6px; }
+    .edm-table > thead > tr > th { background:#f1f5fb; color:#33476b; font-weight:600; white-space:nowrap; border-bottom:1px solid var(--edm-line); }
+    .edm-table > tbody > tr > td { vertical-align:middle; }
+    .edm-table tr.row-selected > td { background:#eaf2ff; }
+    .edm-badge { display:inline-block; padding:3px 10px; border-radius:12px; font-size:11px; font-weight:600; white-space:nowrap; }
+    .b-active{background:#e3f6ea;color:#177a3b}.b-expiring{background:#fff0dd;color:#b86100}.b-expired{background:#fde8e8;color:#b52a2a}
+    .b-pending{background:#efe9fb;color:#5e37b0}.b-rejected{background:#fbe0e0;color:#a31f1f}.b-muted{background:#eceff4;color:#5b6678}
+    .edm-file { display:inline-flex; align-items:center; gap:6px; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .edm-act a, .edm-act button { margin-right:4px; }
+    .edm-zip-opt { font-size:12px; color:#5b6678; margin:0 4px; }
+    .edm-steps { list-style:none; padding:0; margin:0 0 16px; display:flex; flex-wrap:wrap; gap:8px; }
+    .edm-steps li { padding:6px 14px; border-radius:20px; background:#eef2f8; color:#5b6678; font-weight:500; }
+    .edm-steps li span { display:inline-block; width:20px; height:20px; border-radius:50%; background:#cfd8e6; color:#fff; text-align:center; line-height:20px; font-size:11px; margin-right:6px; }
+    .edm-steps li.active { background:#e6efff; color:var(--edm-blue); } .edm-steps li.active span { background:var(--edm-blue); }
+    .edm-steps li.done span { background:#1c9a4a; }
+    .edm-mode { margin-bottom:14px; } .edm-mode-box { margin-bottom:6px; }
+    .edm-step-foot { margin-top:16px; text-align:right; }
+    .edm-drop { border:2px dashed #9db7e6; border-radius:10px; background:#f7faff; padding:22px; text-align:center; margin-bottom:14px; }
+    .edm-drop.drag { background:#e9f1ff; border-color:var(--edm-blue); }
+    .edm-drop i { font-size:34px; color:var(--edm-blue); display:block; } .edm-drop small { display:block; color:#6b7a90; margin-top:4px; }
+    #upTable select, #upTable input[type=text], #upTable input[type=date] { min-width:120px; }
+    @@media (max-width:767px) { .edm-actions { width:100%; } .edm-actions .btn { margin:0 6px 6px 0; } .edm-filter-btns { text-align:left; } }
+</style>
 
 @section Scripts {
     @if (TempData["Success"] != null)
     {
-        <script>$(function(){ swal({ title:"Success", text:"@TempData["Success"]", type:"success" }); });</script>
+        <script>$(function(){ swal({ title:"Success", text:@Json.Serialize(TempData["Success"]?.ToString()), type:"success" }); });</script>
     }
-    <script>
-        $(function () {
-            $("#searchInput").on("keyup", function () {
-                var value = $(this).val().toLowerCase();
-                $("#dataTable tr").filter(function () {
-                    $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1);
-                });
-            });
-        });
-    </script>
-    <style>
-        .table > thead > tr > th { font-weight: 600; }
-        .table > tbody > tr > td { vertical-align: middle; }
-        .label { font-size: 11px; }
-        .btn-icon { width: 34px; }
-    </style>
-
-    <script>
-        // Auto-added: client-side pagination for this Index page's listing
-        // table (DataTables). Safe to run even if this page already
-        // initializes '.datatable-basic' itself above - 'retrieve: true'
-        // makes DataTables return the existing instance instead of
-        // re-initializing (and throwing) when that's the case.
-        $(document).ready(function () {
-            if ($.fn.DataTable) {
-                var __indexDataTable = $('.datatable-basic').DataTable({
-                    autoWidth: false,
-                    paging: true,
-                    ordering: true,
-                    searching: false,
-                    pageLength: 10,
-                    lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
-                    language: { search: "_INPUT_", searchPlaceholder: "Search..." },
-                    retrieve: true
-                });
-
-            // Rewire the page's existing search box to drive DataTables'
-            // own filtering pipeline (instead of any legacy row .toggle()
-            // logic still bound above), so search results stay correct once
-            // rows are split across pages.
-            $('#searchInput').on('keyup', function () {
-                __indexDataTable.search($(this).val() || '').draw();
-            });
-            }
-        });
-    </script>
+    @if (TempData["GlobalError"] != null)
+    {
+        <script>$(function(){ swal({ title:"Error", text:@Json.Serialize(TempData["GlobalError"]?.ToString()), type:"error" }); });</script>
+    }
+    <partial name="_IndexScripts" />
 }

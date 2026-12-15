@@ -1,4 +1,5 @@
 using Application.DTOs.Payroll;
+using Application.Interfaces.Statutory;
 using Application.Interfaces;
 using Application.Interfaces.LoanAdvance;
 using Application.Interfaces.Payroll;
@@ -40,13 +41,18 @@ namespace Application.Services.PayrollService
         // "Email Payslip" toolbar action - see EmailPayslipAsync below.
         private readonly IEmailSender _emailSender;
 
+        // Statutory identification (UAN / PF Member ID / ESIC IP) for payslips. Optional so existing construction is unaffected;
+        // when absent or when an employee has no statutory record, the older EmployeePFDetail / EmployeeESICDetail values are used.
+        private readonly IEmployeeStatutoryService? _statutoryService;
+
         public PayrollBusinessService(
             ApplicationDbContext context,
             IPayrollLoanRecoveryService loanRecoveryService,
             ILogger<PayrollBusinessService> logger,
             ISalaryCalculationService salaryCalculationService,
             IConfiguration configuration,
-            IEmailSender emailSender)
+            IEmailSender emailSender,
+            IEmployeeStatutoryService? statutoryService = null)
         {
             _context = context;
             _loanRecoveryService = loanRecoveryService;
@@ -54,6 +60,26 @@ namespace Application.Services.PayrollService
             _salaryCalculationService = salaryCalculationService;
             _configuration = configuration;
             _emailSender = emailSender;
+            _statutoryService = statutoryService;
+        }
+
+        // Statutory identifiers as at the payroll period. Identification only - nothing here affects any calculation.
+        private async Task<(string? Uan, string? PfNumber, string? EsicNumber)> ResolveStatutoryIdsAsync(
+            string employeeId, int year, int month, string? legacyUan, string? legacyPf, string? legacyEsic)
+        {
+            if (_statutoryService == null) return (legacyUan, legacyPf, legacyEsic);
+            try
+            {
+                var asOf = new DateTime(year, month, DateTime.DaysInMonth(year, month));
+                var map = await _statutoryService.GetPayrollReferencesAsync(new[] { employeeId }, asOf, includePlainIdentifiers: true);
+                if (map.TryGetValue(employeeId, out var r) && r.HasRecord)
+                    return (r.UAN ?? legacyUan, r.PFMemberId ?? legacyPf, r.ESICIPNumber ?? legacyEsic);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Statutory identifiers unavailable for employee {EmployeeId}; using legacy values.", employeeId);
+            }
+            return (legacyUan, legacyPf, legacyEsic);
         }
 
         #region Get All
@@ -200,6 +226,8 @@ namespace Application.Services.PayrollService
                 .OrderByDescending(x => x.IsPrimary)
                 .FirstOrDefaultAsync();
 
+            var statA = await ResolveStatutoryIdsAsync(entity.EmployeeId, entity.SalaryYear, entity.SalaryMonth, pfDetail?.UANNumber, null, null);
+
             var dto = new PayrollDto
             {
                 Id = entity.Id,
@@ -216,7 +244,7 @@ namespace Application.Services.PayrollService
                 DesignationName = entity.Employee?.Designation?.Name,
 
                 PAN = entity.Employee?.PANNumber,
-                UAN = pfDetail?.UANNumber,
+                UAN = statA.Uan,
                 BankAccountMasked = MaskAccountNumber(bankDetail?.AccountNumber),
 
                 CompanyId = entity.CompanyId,
@@ -1015,6 +1043,9 @@ namespace Application.Services.PayrollService
                     .OrderByDescending(x => x.RegistrationDate)
                     .FirstOrDefaultAsync();
 
+                var statB = await ResolveStatutoryIdsAsync(entity.EmployeeId, entity.SalaryYear, entity.SalaryMonth,
+                    pfDetail?.UANNumber, pfDetail?.PFNumber, esicDetail?.ESICNumber);
+
                 // Financial Year for this payslip's Company - drives both
                 // the YTD panel and the Tax Regime lookup. Null when Master
                 // -> Financial Year hasn't been configured for this
@@ -1160,9 +1191,9 @@ namespace Application.Services.PayrollService
                     Employment = new PayslipEmploymentDto
                     {
                         PAN = employee?.PANNumber,
-                        UAN = pfDetail?.UANNumber,
-                        PFNumber = pfDetail?.PFNumber,
-                        ESICNumber = esicDetail?.ESICNumber,
+                        UAN = statB.Uan,
+                        PFNumber = statB.PfNumber,
+                        ESICNumber = statB.EsicNumber,
                         AadhaarNumber = employee?.AadharNumber,
                         DateOfJoining = employee?.JoiningDate,
                         EmploymentTypeName = employee?.EmploymentType.ToString()
@@ -1201,7 +1232,14 @@ namespace Application.Services.PayrollService
                         UnpaidLeaveDays = entity.UnpaidLeaveDays,
                         WeekOffDays = CountOf(AttendanceStatus.WeekOff),
                         HolidayDays = CountOf(AttendanceStatus.Holiday),
-                        PayableDays = entity.PayableDays
+                        PayableDays = entity.PayableDays,
+                        // Display-only, derived from figures already stored on the payroll (nothing is recalculated here), so every
+                        // payslip - old or new - shows: attended + paid leave + weekly offs = total paid days.
+                        CalendarDays = DateTime.DaysInMonth(entity.SalaryYear, entity.SalaryMonth),
+                        TotalPaidDays = entity.PayableDays,
+                        PaidWeeklyOffDays = entity.PayableDays.HasValue
+                            ? Domain.Helper.PayrollPolicy.PaidWeeklyOffDays(entity.PayableDays.Value, entity.PresentDays ?? 0m, entity.PaidLeaveDays ?? 0m)
+                            : null
                     },
 
                     TaxInfo = new PayslipTaxInfoDto

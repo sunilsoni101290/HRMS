@@ -1,0 +1,41 @@
+@using Application.DTOs.StatutoryReports
+@model List<StatutoryReportInfo>
+@{
+    ViewData["Title"] = "Employee Statutory & Taxation Reports";
+    var groups = Model.GroupBy(x => x.Category).ToList();
+}
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="bi bi-journal-bookmark-fill"></i> Employee Statutory &amp; Taxation Reports</h5>
+        <div class="heading-elements"><a asp-action="Dashboard" class="btn btn-primary btn-xs"><i class="bi bi-speedometer2"></i> Statutory Dashboard</a></div>
+    </div>
+    <div class="panel-body">
+        @if (ViewBag.Error != null) { <div class="alert alert-danger">@ViewBag.Error</div> }
+        <div class="alert alert-info">
+            Reports are read-only and are built from <b>processed payroll</b>, the Employee Statutory records and the approved <b>Statutory Configuration</b> in force for each month.
+            Employee deductions come from payroll as processed; employer shares and gratuity are calculated from the configuration. Tax reports read the Tax Computation / Tax Declaration records, so compute tax for the year first.
+        </div>
+        @foreach (var g in groups)
+        {
+            <h6 style="margin-top:18px"><b>@g.Key</b></h6>
+            <div class="row">
+                @foreach (var r in g)
+                {
+                    <div class="col-md-4" style="margin-bottom:10px">
+                        <div class="panel panel-body border-left-lg @(r.Available ? "border-left-primary" : "border-left-default")" style="margin-bottom:0;min-height:96px">
+                            @if (r.Available)
+                            {
+                                <a asp-action="Run" asp-route-reportKey="@r.Key"><b>@r.Title</b></a>
+                            }
+                            else
+                            {
+                                <b class="text-muted">@r.Title</b> <span class="label label-default">Next phase</span>
+                            }
+                            <div class="text-muted" style="font-size:12px;margin-top:4px">@r.Description</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

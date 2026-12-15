@@ -1,0 +1,70 @@
+@model Application.DTOs.Help.HelpHome
+@{ ViewData["Title"] = "Help Center"; }
+<div class="panel panel-flat">
+    <div class="panel-body text-center" style="padding:30px 20px">
+        <h3 class="no-margin-top"><i class="icon-book position-left"></i> How can we help you?</h3>
+        <form asp-action="Search" method="get" class="col-md-6 col-md-offset-3">
+            <div class="input-group input-group-lg">
+                <input type="text" name="q" class="form-control" placeholder="Search guides, workflows and FAQs..." />
+                <span class="input-group-btn"><button class="btn bg-primary" type="submit"><i class="icon-search4"></i></button></span>
+            </div>
+        </form>
+        <div class="clearfix"></div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="panel panel-flat">
+            <div class="panel-heading"><h6 class="panel-title">Browse by module</h6></div>
+            <div class="panel-body">
+                @if (!Model.Categories.Any())
+                {
+                    <p class="text-muted">No guides have been published yet. Please check back soon or <a asp-controller="Faq" asp-action="Browse">browse the FAQs</a>.</p>
+                }
+                <div class="row">
+                    @foreach (var c in Model.Categories)
+                    {
+                        <div class="col-sm-6">
+                            <a asp-action="Guides" asp-route-categoryId="@c.Id" class="display-block well well-sm">
+                                <strong>@c.Name</strong> <span class="badge bg-slate-400 pull-right">@c.ArticleCount</span>
+                                <div class="text-muted text-size-small">@c.Description</div>
+                            </a>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+        <div class="panel panel-flat">
+            <div class="panel-heading"><h6 class="panel-title">Recently published</h6></div>
+            <ul class="list-group">
+                @foreach (var a in Model.Recent)
+                {
+                    <li class="list-group-item"><a asp-action="Article" asp-route-id="@a.Slug">@a.Title</a>
+                        <span class="text-muted text-size-small"> &middot; @a.ArticleType &middot; @a.ReadingMinutes min</span>
+                        @if (a.NeedsReview) { <span class="label label-warning pull-right">Under review for changes</span> }
+                    </li>
+                }
+                @if (!Model.Recent.Any()) { <li class="list-group-item text-muted">Nothing published yet.</li> }
+            </ul>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="panel panel-flat">
+            <div class="panel-heading"><h6 class="panel-title">Quick links</h6></div>
+            <ul class="list-group">
+                <li class="list-group-item"><a asp-action="Manuals"><i class="icon-file-text2 position-left"></i>User Manuals</a></li>
+                <li class="list-group-item"><a asp-action="Workflows"><i class="icon-tree7 position-left"></i>Workflow Guides</a></li>
+                <li class="list-group-item"><a asp-controller="Faq" asp-action="Browse"><i class="icon-question4 position-left"></i>Frequently Asked Questions</a></li>
+                <li class="list-group-item"><a asp-controller="SupportTicket" asp-action="Create"><i class="icon-support position-left"></i>Contact Support</a></li>
+            </ul>
+        </div>
+        <div class="panel panel-flat">
+            <div class="panel-heading"><h6 class="panel-title">Popular questions</h6></div>
+            <ul class="list-group">
+                @foreach (var f in Model.PopularFaqs) { <li class="list-group-item"><a asp-controller="Faq" asp-action="Browse">@f.Question</a></li> }
+                @if (!Model.PopularFaqs.Any()) { <li class="list-group-item text-muted">No FAQs yet.</li> }
+            </ul>
+        </div>
+    </div>
+</div>

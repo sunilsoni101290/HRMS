@@ -145,6 +145,11 @@ namespace Application.DTOs.Payroll
         public decimal? WeekOffDays { get; set; }
         public decimal? HolidayDays { get; set; }
         public decimal? PayableDays { get; set; }
+
+        // Employee-facing attendance summary (calendar-days rule). Internal values (divisor, daily rate, LOP amount) are deliberately NOT here.
+        public decimal? CalendarDays { get; set; }        // days in the payroll month
+        public decimal? PaidWeeklyOffDays { get; set; }   // paid days that are neither attended nor paid leave (weekly offs / holidays)
+        public decimal? TotalPaidDays { get; set; }       // calendar days - LOP days
     }
 
     public class PayslipTaxInfoDto

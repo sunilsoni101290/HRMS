@@ -5,9 +5,5 @@
   <Project Path="Domain/Domain.csproj" />
   <Project Path="Infrastructure/Infrastructure.csproj" />
   <Project Path="BiometricAgent/BiometricAgent.csproj" />
-  <Project Path="Tests/LoanAdvance.Tests/LoanAdvance.Tests.csproj" />
-  <Project Path="Tests/Overtime.Tests/Overtime.Tests.csproj" />
-  <Project Path="Tests/AttendanceRegularization.Tests/AttendanceRegularization.Tests.csproj" />
-  <Project Path="Tests/CtcSalary.Tests/CtcSalary.Tests.csproj" />
-  <Project Path="Tests/SoftDelete.Tests/SoftDelete.Tests.csproj" />
+  <Project Path="Tests/APP.Tests/APP.Tests.csproj" />
 </Solution>

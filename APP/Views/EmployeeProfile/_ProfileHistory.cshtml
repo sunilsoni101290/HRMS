@@ -1,0 +1,17 @@
+@using Application.DTOs.EmployeeProfile
+@model List<ProfileHistoryItemDto>
+<div class="ep-card">
+    <div class="ep-card-head"><span><i class="bi bi-clock-history"></i> Activity &amp; Audit History</span></div>
+    <div class="table-responsive">
+        <table class="table ep-table">
+            <thead><tr><th style="width:150px">Date</th><th style="width:110px">Area</th><th>Action</th><th>Details</th><th style="width:140px">By</th></tr></thead>
+            <tbody>
+            @foreach (var h in Model)
+            {
+                <tr><td>@(h.Date.TimeOfDay == TimeSpan.Zero ? h.Date.ToString("dd-MMM-yyyy") : h.Date.ToLocalTime().ToString("dd-MMM-yyyy HH:mm"))</td><td>@h.Category</td><td>@h.Action</td><td>@h.Details</td><td>@h.By</td></tr>
+            }
+            @if (Model.Count == 0) { <tr><td colspan="5" class="text-center text-muted">No history yet.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

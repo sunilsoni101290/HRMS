@@ -1,0 +1,185 @@
+@using Application.DTOs.Statutory
+@* Employee Details - "Statutory" tab pane content. Identifiers are masked; users with Edit permission can reveal them on demand
+   (the API re-checks the permission and writes an audit entry). *@
+@{
+    bool canView = ViewBag.StatutoryCanView == true;
+    bool canReveal = ViewBag.StatutoryCanReveal == true;
+    var info = ViewBag.StatutoryInfo as EmployeeStatutoryDto;
+    var history = ViewBag.StatutoryHistory as List<PFMembershipDto> ?? new List<PFMembershipDto>();
+    string empId = Model?.Id;
+
+    string App(bool? v) => v == true ? "Applicable" : v == false ? "Not applicable" : "Not determined";
+    string AppCls(bool? v) => v == true ? "label-success" : v == false ? "label-default" : "label-warning";
+    string Vc(string s) => s == "Verified" ? "label-success" : s == "Rejected" ? "label-danger" : "label-warning";
+    string D(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "-";
+}
+
+@if (!canView)
+{
+    <div class="alert alert-info"><i class="bi bi-lock"></i> You do not have access to statutory information.</div>
+}
+else if (info == null)
+{
+    <div class="alert alert-warning">Statutory information could not be loaded right now.</div>
+}
+else
+{
+    <form id="statutoryTokenForm">@Html.AntiForgeryToken()</form>
+
+    @if (info.PendingItems.Count > 0)
+    {
+        <div class="alert alert-warning">
+            <i class="bi bi-hourglass-split"></i> Pending: <strong>@string.Join(", ", info.PendingItems)</strong>
+        </div>
+    }
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-123"></i></div>
+                <div>
+                    <div class="empdetail-field-label">UAN Number</div>
+                    <div class="empdetail-field-value"><span id="stat_d_uan">@(info.UANMasked ?? "Pending")</span>
+                        <span class="label @Vc(info.UANVerificationStatus)" style="margin-left:6px;">@info.UANVerificationStatus</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-building"></i></div>
+                <div>
+                    <div class="empdetail-field-label">PF Member ID</div>
+                    <div class="empdetail-field-value"><span id="stat_d_pf">@(info.PFMemberIdMasked ?? "Pending")</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-hospital"></i></div>
+                <div>
+                    <div class="empdetail-field-label">ESIC IP Number</div>
+                    <div class="empdetail-field-value"><span id="stat_d_esic">@(info.ESICIPMasked ?? "Pending")</span>
+                        <span class="label @Vc(info.ESICVerificationStatus)" style="margin-left:6px;">@info.ESICVerificationStatus</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (canReveal && (info.UANMasked != null || info.PFMemberIdMasked != null || info.ESICIPMasked != null))
+    {
+        <p style="margin:5px 0 15px;">
+            <button type="button" class="btn btn-default btn-sm" id="btnStatReveal"><i class="bi bi-eye"></i> Show full numbers</button>
+            <small class="text-muted">Hidden again after 30 seconds. This access is logged.</small>
+        </p>
+    }
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-piggy-bank"></i></div>
+                <div>
+                    <div class="empdetail-field-label">PF Applicability</div>
+                    <div class="empdetail-field-value"><span class="label @AppCls(info.IsPFApplicable)">@App(info.IsPFApplicable)</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-calendar-check"></i></div>
+                <div>
+                    <div class="empdetail-field-label">PF Effective</div>
+                    <div class="empdetail-field-value">@D(info.PFEffectiveFrom) to @(info.PFEffectiveTo.HasValue ? D(info.PFEffectiveTo) : "open")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-diagram-3"></i></div>
+                <div>
+                    <div class="empdetail-field-label">PF Establishment</div>
+                    <div class="empdetail-field-value">@(string.Join(" - ", new[] { info.PFEstablishmentCode, info.PFEstablishmentName }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } est ? est : "-")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-heart-pulse"></i></div>
+                <div>
+                    <div class="empdetail-field-label">ESIC Applicability</div>
+                    <div class="empdetail-field-value"><span class="label @AppCls(info.IsESICApplicable)">@App(info.IsESICApplicable)</span></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-calendar-check"></i></div>
+                <div>
+                    <div class="empdetail-field-label">ESIC Effective</div>
+                    <div class="empdetail-field-value">@D(info.ESICEffectiveFrom) to @(info.ESICEffectiveTo.HasValue ? D(info.ESICEffectiveTo) : "open")</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="empdetail-field">
+                <div class="empdetail-field-icon"><i class="bi bi-person-check"></i></div>
+                <div>
+                    <div class="empdetail-field-label">Last updated</div>
+                    <div class="empdetail-field-value">@(info.Exists ? D(info.ModifiedOn ?? info.CreatedOn) : "-")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (history.Count > 0)
+    {
+        <h6 class="text-semibold" style="margin-top:10px;"><i class="bi bi-clock-history"></i> PF Member ID history</h6>
+        <div class="table-responsive">
+            <table class="table table-bordered table-condensed">
+                <thead><tr><th>PF Member ID</th><th>Establishment</th><th>From</th><th>To</th><th>Reason</th></tr></thead>
+                <tbody>
+                    @foreach (var h in history)
+                    {
+                        <tr>
+                            <td><span class="stat-pf-hist" data-id="@h.Id">@h.PFMemberIdMasked</span></td>
+                            <td>@(string.Join(" - ", new[] { h.EstablishmentCode, h.EstablishmentName }.Where(x => !string.IsNullOrWhiteSpace(x))))</td>
+                            <td>@h.EffectiveFrom.ToString("dd-MMM-yyyy")</td>
+                            <td>@(h.EffectiveTo.HasValue ? h.EffectiveTo.Value.ToString("dd-MMM-yyyy") : "Current")</td>
+                            <td>@h.ChangeReason</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (canReveal)
+    {
+        <p><a class="btn btn-primary btn-sm" asp-controller="Employee" asp-action="Edit" asp-route-id="@empId"><i class="bi bi-pencil"></i> Edit statutory information</a></p>
+    }
+
+    <script>
+        $(function () {
+            var masked = {};
+            $('#btnStatReveal').on('click', function () {
+                var $btn = $(this).prop('disabled', true);
+                $.post('@Url.Action("Reveal", "EmployeeStatutory")', {
+                    employeeId: '@empId',
+                    __RequestVerificationToken: $('#statutoryTokenForm input[name=__RequestVerificationToken]').val()
+                }).done(function (r) {
+                    if (!r || !r.ok) { swal('Not available', (r && r.message) || 'Unable to show the numbers.', 'error'); $btn.prop('disabled', false); return; }
+                    masked = { uan: $('#stat_d_uan').text(), pf: $('#stat_d_pf').text(), esic: $('#stat_d_esic').text() };
+                    if (r.uan) $('#stat_d_uan').text(r.uan);
+                    if (r.pf) $('#stat_d_pf').text(r.pf);
+                    if (r.esic) $('#stat_d_esic').text(r.esic);
+                    setTimeout(function () {
+                        $('#stat_d_uan').text(masked.uan); $('#stat_d_pf').text(masked.pf); $('#stat_d_esic').text(masked.esic);
+                        $btn.prop('disabled', false);
+                    }, 30000);
+                }).fail(function () { swal('Error', 'Unable to show the numbers.', 'error'); $btn.prop('disabled', false); });
+            });
+        });
+    </script>
+}

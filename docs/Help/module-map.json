@@ -1,0 +1,216 @@
+[
+  {
+    "key": "GETTING_STARTED",
+    "name": "Getting Started",
+    "description": "Login, dashboard, profile and navigation",
+    "controllers": [
+      "Auth",
+      "Home",
+      "Dashboard",
+      "EmployeeDashboard",
+      "AttendanceDashboard",
+      "Notification",
+      "Announcement",
+      "Event"
+    ]
+  },
+  {
+    "key": "EMPLOYEE",
+    "name": "Employee Management",
+    "description": "Employee master, profile, onboarding and lifecycle",
+    "controllers": [
+      "Employee",
+      "EmployeeProfile",
+      "EmployeeStatutory",
+      "EmployeeBank",
+      "Onboarding",
+      "OnboardingTemplate",
+      "EmployeeTransfer",
+      "Rejoining",
+      "ProbationConfirmation",
+      "Pip",
+      "EmployeeTask",
+      "EmployeeFeedback"
+    ]
+  },
+  {
+    "key": "EMPLOYEE_DOCUMENT",
+    "name": "Employee Documents",
+    "description": "Document types, upload, verification, expiry",
+    "controllers": [
+      "EmployeeDocument"
+    ]
+  },
+  {
+    "key": "ORGANIZATION",
+    "name": "Organization Management",
+    "description": "Company, branch, department, designation and masters",
+    "controllers": [
+      "Company",
+      "Branch",
+      "Department",
+      "Designation",
+      "Location",
+      "City",
+      "State",
+      "Country",
+      "FinancialYear",
+      "Tenant"
+    ]
+  },
+  {
+    "key": "ATTENDANCE",
+    "name": "Attendance Management",
+    "description": "Attendance, biometric, regularization, shifts, week-off, holidays",
+    "controllers": [
+      "Attendance",
+      "AttendanceLog",
+      "AttendancePolicy",
+      "AttendanceRegularization",
+      "AttendanceSummary",
+      "TeamAttendance",
+      "BiometricAgent",
+      "BiometricDevice",
+      "BiometricSimulator",
+      "BiometricSync",
+      "EmployeeBiometricMapping",
+      "EsslAttendance",
+      "EsslSync",
+      "HistoricalAttendanceSync",
+      "MonthWiseBiometricSync",
+      "Shift",
+      "EmployeeShiftMapping",
+      "WeekOff",
+      "HolidayGroup",
+      "OnDutyRequest",
+      "WfhRequest",
+      "ShortLeaveRequest",
+      "AttendanceInsights"
+    ]
+  },
+  {
+    "key": "LEAVE",
+    "name": "Leave Management",
+    "description": "Leave types, applications, approvals, balances",
+    "controllers": [
+      "LeaveApplication",
+      "LeaveBalance",
+      "LeaveType",
+      "LeaveApprovalHistory",
+      "CompOff",
+      "Leave"
+    ]
+  },
+  {
+    "key": "OVERTIME",
+    "name": "Overtime Management",
+    "description": "OT policy, requests, approvals, reports",
+    "controllers": [
+      "OvertimePolicy",
+      "OvertimeRequest",
+      "OvertimeReport",
+      "OvertimeControllerBase",
+      "WeeklyWorkingHours"
+    ]
+  },
+  {
+    "key": "PAYROLL",
+    "name": "Payroll & Salary",
+    "description": "Salary components, structures, CTC policy, payroll, payslips, tax",
+    "controllers": [
+      "Payroll",
+      "PayslipRequest",
+      "PayslipVerification",
+      "PayrollLoanRecovery",
+      "SalaryComponent",
+      "SalaryStructure",
+      "SalaryTemplate",
+      "CtcSalary",
+      "CtcStatutory",
+      "CtcBuilder",
+      "CtcExcel",
+      "ComponentMaster",
+      "TaxSlab",
+      "TaxDeclaration",
+      "TaxComputation"
+    ]
+  },
+  {
+    "key": "STIPEND",
+    "name": "Stipend Management",
+    "description": "Stipend structure, assignment, processing, payslip",
+    "controllers": [
+      "StipendStructure",
+      "StipendAssignment",
+      "StipendProcessing",
+      "StipendPayslip"
+    ]
+  },
+  {
+    "key": "LOAN_ADVANCE",
+    "name": "Loans & Advances",
+    "description": "Loan / advance types, policy, requests, recovery",
+    "controllers": [
+      "EmployeeLoan",
+      "EmployeeAdvance",
+      "AdvanceType",
+      "LoanType",
+      "LoanPolicy",
+      "LoanAdvanceAttachment",
+      "LoanAdvanceAuditLog",
+      "LoanAdvanceDashboard",
+      "LoanAdvanceReport"
+    ]
+  },
+  {
+    "key": "RECRUITMENT",
+    "name": "Recruitment",
+    "description": "Job openings, candidates, interviews",
+    "controllers": [
+      "JobOpening",
+      "Candidate",
+      "CandidateApplication",
+      "InterviewSchedule",
+      "RecruitmentDashboard"
+    ]
+  },
+  {
+    "key": "ASSETS",
+    "name": "Asset Management",
+    "description": "Asset master, categories, allocation",
+    "controllers": [
+      "Asset",
+      "AssetCategory",
+      "AssetAllocation"
+    ]
+  },
+  {
+    "key": "SECURITY",
+    "name": "Security & Administration",
+    "description": "Users, roles, permissions, delegation, audit and error logs",
+    "controllers": [
+      "User",
+      "Role",
+      "Rbac",
+      "Permission",
+      "AppFeatures",
+      "LoginHistory",
+      "ErrorLog",
+      "ClientErrorLog",
+      "RecycleBin",
+      "DatabaseManagement",
+      "ApprovalDelegation"
+    ]
+  },
+  {
+    "key": "HELP",
+    "name": "Help & Support",
+    "description": "Help Center, FAQ, support tickets",
+    "controllers": [
+      "Help",
+      "HelpAdmin",
+      "Faq",
+      "SupportTicket"
+    ]
+  }
+]

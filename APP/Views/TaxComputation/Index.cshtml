@@ -53,6 +53,28 @@
 
         </form>
 
+        <form asp-action="ComputeAll" method="post" class="row" style="margin-top:10px"
+              onsubmit="return confirm('Compute tax for all employees of the selected department (or all) who have a salary structure?');">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="financialYearId" value="@financialYearId" />
+            <input type="hidden" name="departmentId" value="@((string?)ViewBag.DepartmentId)" />
+            <div class="col-md-12">
+                <button type="submit" class="btn btn-primary"><i class="icon-calculator position-left"></i> Compute for all employees</button>
+                <span class="text-muted">Uses the filters above. Employees with a Verified declaration use it; others default to the New Regime.</span>
+            </div>
+        </form>
+
+        <form asp-action="DeleteAll" method="post" class="row" style="margin-top:10px"
+              onsubmit="return confirm('Delete ALL tax computations of the selected year and department filter? Salary structures and declarations are not touched; you can compute again anytime.');">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="financialYearId" value="@financialYearId" />
+            <input type="hidden" name="departmentId" value="@((string?)ViewBag.DepartmentId)" />
+            <div class="col-md-12">
+                <button type="submit" class="btn btn-danger"><i class="icon-trash position-left"></i> Delete all</button>
+                <span class="text-muted">Removes the computations listed for the selected year (and department, if chosen).</span>
+            </div>
+        </form>
+
     </div>
 
     <div class="table-responsive">
@@ -68,7 +90,7 @@
                     <th>Annual Tax</th>
                     <th>TDS Deducted</th>
                     <th>Monthly TDS</th>
-                    <th width="120">Action</th>
+                    <th width="150">Action</th>
                 </tr>
             </thead>
 
@@ -97,6 +119,16 @@
                                     <input type="hidden" name="financialYearId" value="@item.FinancialYearId" />
                                     <button type="submit" class="btn btn-default btn-icon" title="Recompute">
                                         <i class="icon-reload-alt"></i>
+                                    </button>
+                                </form>
+                                <form asp-action="Delete" method="post" style="display:inline;"
+                                      onsubmit="return confirm('Delete tax computation of @Html.Raw(System.Net.WebUtility.HtmlEncode(item.EmployeeName ?? "").Replace("'", "\\'")) (@item.EmployeeCode)? You can compute it again later.');">
+                                    @Html.AntiForgeryToken()
+                                    <input type="hidden" name="employeeId" value="@item.EmployeeId" />
+                                    <input type="hidden" name="financialYearId" value="@item.FinancialYearId" />
+                                    <input type="hidden" name="departmentId" value="@((string?)ViewBag.DepartmentId)" />
+                                    <button type="submit" class="btn btn-danger btn-icon" title="Delete">
+                                        <i class="icon-trash"></i>
                                     </button>
                                 </form>
                             </td>

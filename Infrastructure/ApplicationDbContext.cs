@@ -1,4 +1,4 @@
-using Domain.Entities;
+﻿using Domain.Entities;
 using Domain.Interfaces;
 using Infrastructure.Data;
 using Infrastructure.Interfaces;
@@ -214,6 +214,7 @@ namespace Infrastructure
         public DbSet<StipendPayslip> StipendPayslips { get; set; }
         public DbSet<CtcSalaryPolicyEvent> CtcSalaryPolicyEvents { get; set; }
         public DbSet<CtcProfessionalTaxRule> CtcProfessionalTaxRules { get; set; }
+        public DbSet<CtcStatutoryConfig> CtcStatutoryConfigs { get; set; }
         public DbSet<ProfessionalTaxStateRule> ProfessionalTaxStateRules { get; set; }
         public DbSet<ProfessionalTaxSlab> ProfessionalTaxSlabs { get; set; }
         public DbSet<ProfessionalTaxRegistration> ProfessionalTaxRegistrations { get; set; }
@@ -223,6 +224,14 @@ namespace Infrastructure
         public DbSet<SalaryTemplateDetail> SalaryTemplateDetails { get; set; }
         public DbSet<SalaryTemplateVersion> SalaryTemplateVersions { get; set; }
         public DbSet<SalaryTemplateAuditLog> SalaryTemplateAuditLogs { get; set; }
+
+        // Employee statutory identification (UAN / PF Member ID / ESIC IP) - encrypted at rest.
+        public DbSet<EmployeeStatutoryDetail> EmployeeStatutoryDetails { get; set; }
+        public DbSet<EmployeePFMembership> EmployeePFMemberships { get; set; }
+        public DbSet<EmployeeStatutoryAuditLog> EmployeeStatutoryAuditLogs { get; set; }
+        public DbSet<EmployeeDocumentAuditLog> EmployeeDocumentAuditLogs { get; set; }
+        public DbSet<EmployeeProfileExtra> EmployeeProfileExtras { get; set; }
+        public DbSet<EmployeeProfileAuditLog> EmployeeProfileAuditLogs { get; set; }
 
         // Payslip Request approval workflow (Employee -> Reporting Manager
         // -> Finance) - see Domain/Entities/PayslipRequest.cs.
@@ -237,6 +246,7 @@ namespace Infrastructure
         public DbSet<TaxSlab> TaxSlabs { get; set; }
         public DbSet<TaxDeclaration> TaxDeclarations { get; set; }
         public DbSet<EmployeeTaxComputation> EmployeeTaxComputations { get; set; }
+        public DbSet<TaxSetting> TaxSettings { get; set; }
         #endregion
 
         #region 💼 ASSET
@@ -299,6 +309,14 @@ namespace Infrastructure
         public DbSet<SupportTicket> SupportTickets { get; set; }
         public DbSet<SupportTicketReply> SupportTicketReplies { get; set; }
         public DbSet<FaqItem> FaqItems { get; set; }
+        public DbSet<HelpCategory> HelpCategories { get; set; }
+        public DbSet<HelpArticle> HelpArticles { get; set; }
+        public DbSet<HelpArticleVersion> HelpArticleVersions { get; set; }
+        public DbSet<HelpArticleModuleMapping> HelpArticleModuleMappings { get; set; }
+        public DbSet<HelpModuleChange> HelpModuleChanges { get; set; }
+        public DbSet<HelpArticleAudit> HelpArticleAudits { get; set; }
+        public DbSet<HelpFeedback> HelpFeedbacks { get; set; }
+        public DbSet<HelpSearchLog> HelpSearchLogs { get; set; }
 
         #endregion
 
@@ -785,6 +803,18 @@ namespace Infrastructure
             modelBuilder.Entity<TaxSlab>()
                 .HasIndex(x => new { x.FinancialYearId, x.Regime });
 
+            // TaxSetting - configurable rates/limits per (tenant, FinancialYear, Regime).
+            modelBuilder.Entity<TaxSetting>()
+                .HasOne(x => x.FinancialYear)
+                .WithMany()
+                .HasForeignKey(x => x.FinancialYearId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TaxSetting>().HasIndex(x => new { x.TenantId, x.FinancialYearId, x.Regime });
+            foreach (var pr in new[] { "StandardDeduction", "RebateIncomeLimit", "RebateMaxAmount", "Section80CCap", "Section80CCD1BCap", "Section80DCap", "Section24BCap" })
+                modelBuilder.Entity<TaxSetting>().Property(pr).HasPrecision(18, 2);
+            modelBuilder.Entity<TaxSetting>().Property(x => x.CessRatePercent).HasPrecision(9, 4);
+            modelBuilder.Entity<EmployeeTaxComputation>().Property(x => x.Surcharge).HasPrecision(18, 2);
+
             // TaxDeclaration - one declaration per (EmployeeId,
             // FinancialYearId) - enforced in TaxDeclarationService as an
             // upsert, backed here by a unique index as the belt-and-
@@ -906,6 +936,9 @@ namespace Infrastructure
             modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.ProfessionalTaxMonthly).HasPrecision(18, 2);
             modelBuilder.Entity<CtcSalaryStructure>().Property(x => x.TdsMonthly).HasPrecision(18, 2);
             modelBuilder.Entity<CtcProfessionalTaxRule>().Property(x => x.MonthlyAmount).HasPrecision(18, 2);
+            foreach (var prop in typeof(CtcStatutoryConfig).GetProperties().Where(p => p.PropertyType == typeof(decimal)))
+                modelBuilder.Entity<CtcStatutoryConfig>().Property(prop.Name).HasPrecision(18, prop.Name.EndsWith("Rate") ? 6 : 4);
+            modelBuilder.Entity<CtcStatutoryConfig>().Property(x => x.ProfessionalTaxMonthly).HasPrecision(18, 2);
             modelBuilder.Entity<CtcSalaryPolicy>()
                 .HasIndex(x => new { x.TenantId, x.PolicyStatus, x.EffectiveFrom });
             modelBuilder.Entity<CtcSalaryPolicyEvent>()
@@ -1019,6 +1052,64 @@ namespace Infrastructure
                 .HasIndex(x => new { x.SalaryTemplateId, x.Version }).HasDatabaseName("IX_SalaryTemplateVersions_Template_Version");
             modelBuilder.Entity<SalaryTemplateAuditLog>()
                 .HasIndex(x => x.SalaryTemplateId).HasDatabaseName("IX_SalaryTemplateAuditLogs_Template");
+
+            // ---- Employee statutory details (UAN / PF Member ID / ESIC IP) ----
+            // TenantId is capped at 450 so it can be an index key (nvarchar(max) cannot). Uniqueness is on the keyed
+            // HASH of each identifier (the stored value is non-deterministic ciphertext), live rows only.
+            modelBuilder.Entity<EmployeeStatutoryDetail>(b =>
+            {
+                b.Property(x => x.TenantId).HasMaxLength(450);
+                b.HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+                b.HasIndex(x => x.EmployeeId).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName("UX_EmpStatutory_Employee");
+                b.HasIndex(x => new { x.TenantId, x.UANHash }).IsUnique()
+                    .HasFilter("[IsDeleted] = 0 AND [UANHash] IS NOT NULL").HasDatabaseName("UX_EmpStatutory_Tenant_UAN");
+                b.HasIndex(x => new { x.TenantId, x.ESICIPHash }).IsUnique()
+                    .HasFilter("[IsDeleted] = 0 AND [ESICIPHash] IS NOT NULL").HasDatabaseName("UX_EmpStatutory_Tenant_ESIC");
+                b.HasIndex(x => new { x.TenantId, x.PFMemberIdHash }).IsUnique()
+                    .HasFilter("[IsDeleted] = 0 AND [PFMemberIdHash] IS NOT NULL").HasDatabaseName("UX_EmpStatutory_Tenant_PFMember");
+            });
+            modelBuilder.Entity<EmployeePFMembership>(b =>
+            {
+                b.Property(x => x.TenantId).HasMaxLength(450);
+                b.HasOne(x => x.StatutoryDetail).WithMany(x => x.PFMemberships).HasForeignKey(x => x.StatutoryDetailId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                b.HasIndex(x => new { x.EmployeeId, x.EffectiveFrom }).HasDatabaseName("IX_EmpPFMembership_Employee_From");
+                // One open membership per Member ID per tenant: two employees can never hold the same current PF Member ID.
+                b.HasIndex(x => new { x.TenantId, x.PFMemberIdHash }).IsUnique()
+                    .HasFilter("[IsDeleted] = 0 AND [EffectiveTo] IS NULL AND [PFMemberIdHash] IS NOT NULL")
+                    .HasDatabaseName("UX_EmpPFMembership_Tenant_OpenMember");
+            });
+            modelBuilder.Entity<EmployeeStatutoryAuditLog>(b =>
+            {
+                b.Property(x => x.TenantId).HasMaxLength(450);
+                b.HasIndex(x => x.EmployeeId).HasDatabaseName("IX_EmpStatutoryAudit_Employee");
+            });
+
+            // ---- Employee documents: search / expiry / bulk indexes. TenantId of the existing table is left alone (nvarchar(max)),
+            // so the indexes are on the columns the list, summary and expiry queries actually filter by. ----
+            modelBuilder.Entity<EmployeeDocument>(b =>
+            {
+                b.HasIndex(x => new { x.EmployeeId, x.DocumentType }).HasDatabaseName("IX_EmployeeDocuments_Employee_Type");
+                b.HasIndex(x => x.ExpiryDate).HasDatabaseName("IX_EmployeeDocuments_ExpiryDate");
+                b.HasIndex(x => new { x.DocumentStatus, x.VerificationStatus }).HasDatabaseName("IX_EmployeeDocuments_Status");
+            });
+            modelBuilder.Entity<EmployeeDocumentAuditLog>(b =>
+            {
+                b.Property(x => x.TenantId).HasMaxLength(450);
+                b.HasIndex(x => x.DocumentId).HasDatabaseName("IX_EmpDocAudit_Document");
+                b.HasIndex(x => x.EmployeeId).HasDatabaseName("IX_EmpDocAudit_Employee");
+            });
+
+            modelBuilder.Entity<EmployeeProfileExtra>(b =>
+            {
+                b.Property(x => x.TenantId).HasMaxLength(450);
+                b.HasIndex(x => x.EmployeeId).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName("UX_EmployeeProfileExtras_Employee");
+            });
+            modelBuilder.Entity<EmployeeProfileAuditLog>(b =>
+            {
+                b.Property(x => x.TenantId).HasMaxLength(450);
+                b.HasIndex(x => x.EmployeeId).HasDatabaseName("IX_EmpProfileAudit_Employee");
+            });
 
             modelBuilder.Entity<SalaryTemplate>()
                 .HasMany(x => x.Details)

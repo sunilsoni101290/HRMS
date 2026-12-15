@@ -1,0 +1,47 @@
+@using Application.DTOs.EmployeeDocuments
+@model PagedDocumentsDto
+@{
+    string empId = ViewBag.EmployeeId;
+    bool canCreate = ViewBag.CanCreate == true;
+    string Vc(string s) => s == "Verified" ? "ep-b-green" : s == "Rejected" ? "ep-b-red" : "ep-b-blue";
+}
+<div class="ep-card">
+    <div class="ep-card-head">
+        <span><i class="bi bi-file-earmark-text"></i> Documents <b>(@Model.FilteredCount)</b></span>
+        <span>
+            @if (canCreate) { <a asp-controller="EmployeeDocument" asp-action="Create" asp-route-employeeId="@empId" class="btn btn-primary btn-xs"><i class="bi bi-upload"></i> Upload Document</a> }
+            <a asp-controller="EmployeeDocument" asp-action="Index" asp-route-employeeId="@empId" class="btn btn-default btn-xs">View All Documents <i class="bi bi-arrow-right"></i></a>
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table ep-table">
+            <thead><tr><th>Document Name</th><th>Type</th><th>Upload Date</th><th>Verification</th><th>Expiry</th><th style="width:70px"></th></tr></thead>
+            <tbody>
+            @foreach (var d in Model.Items)
+            {
+                <tr>
+                    <td>@(string.IsNullOrWhiteSpace(d.DocumentName) ? (d.FileName ?? d.DocumentTypeText) : d.DocumentName)</td>
+                    <td>@d.DocumentTypeText</td>
+                    <td>@d.UploadedOn.ToLocalTime().ToString("dd-MMM-yyyy")</td>
+                    <td><span class="ep-badge @Vc(d.VerificationStatus)">@d.VerificationStatus</span></td>
+                    <td>
+                        @if (d.ValidityStatus == "Expired") { <span class="ep-badge ep-b-red">Expired</span> }
+                        else if (d.ValidityStatus == "Expiring") { <span class="ep-badge ep-b-orange">Expiring Soon@(d.ExpiryDate.HasValue ? " (" + Math.Max(0, (int)(d.ExpiryDate.Value.Date - DateTime.Today).TotalDays) + " Days)" : "")</span> }
+                        else if (d.ExpiryDate.HasValue) { <span class="text-muted">@d.ExpiryDate.Value.ToString("dd-MMM-yyyy")</span> }
+                        else { <span class="text-muted">No expiry</span> }
+                    </td>
+                    <td class="text-right">
+                        <a asp-controller="EmployeeDocument" asp-action="Details" asp-route-id="@d.Id" class="ep-icon" title="Details"><i class="bi bi-eye"></i></a>
+                        @if (d.HasFile) { <a asp-controller="EmployeeDocument" asp-action="Download" asp-route-id="@d.Id" class="ep-icon" title="Download"><i class="bi bi-download"></i></a> }
+                    </td>
+                </tr>
+            }
+            @if (Model.Items.Count == 0) { <tr><td colspan="6" class="text-center text-muted">No documents uploaded yet.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+    @if (Model.FilteredCount > Model.Items.Count)
+    {
+        <div class="ep-card-foot">Showing latest @Model.Items.Count of @Model.FilteredCount. <a asp-controller="EmployeeDocument" asp-action="Index" asp-route-employeeId="@empId">View all</a></div>
+    }
+</div>

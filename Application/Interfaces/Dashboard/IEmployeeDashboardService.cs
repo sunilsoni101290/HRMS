@@ -7,6 +7,9 @@ namespace Application.Interfaces.Dashboard
     public interface IEmployeeDashboardService
     {
         Task<EmployeeDashboardDto?> GetAsync(string userId);
+
+        /// <summary>part: "core" (profile, attendance today, leave, payroll), "extra" (everything else) or "all".</summary>
+        Task<EmployeeDashboardDto?> GetAsync(string userId, string part);
         Task<EmployeeProfileDto?> GetProfileAsync(string employeeId);
 
         Task<List<AttendanceDto>> GetAttendanceAsync(string employeeId);

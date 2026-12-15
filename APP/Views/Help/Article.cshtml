@@ -1,0 +1,45 @@
+@model Application.DTOs.Help.HelpArticleView
+@{ ViewData["Title"] = Model.Title; bool preview = ViewBag.Preview == true; }
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title">@Model.Title</h5>
+        <div class="heading-elements"><a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8"></i> Help Center</a></div>
+    </div>
+    <div class="panel-body">
+        @if (preview) { <div class="alert alert-info">Preview of version @Model.PublishedVersion - not necessarily what readers see.</div> }
+        @if (Model.NeedsReview)
+        {
+            <div class="alert alert-warning">This module was updated after this guide was last reviewed. Some steps may differ slightly while the guide is being checked.</div>
+        }
+        <p class="text-muted">@Model.CategoryName &middot; @Model.ArticleType &middot; @Model.ReadingMinutes min read &middot; Version @Model.PublishedVersion
+            @if (Model.PublishedOn != null) { <text>&middot; Published @Model.PublishedOn.Value.ToString("dd MMM yyyy")</text> }</p>
+        <div class="help-article-body">@Html.Raw(Model.Content)</div>
+        <hr />
+        @if (!preview)
+        {
+            <div id="fb">Was this article helpful?
+                <button class="btn btn-default btn-xs" data-v="true"><i class="icon-thumbs-up2"></i> Yes</button>
+                <button class="btn btn-default btn-xs" data-v="false"><i class="icon-thumbs-down2"></i> No</button>
+                <span id="fbMsg" class="text-muted position-right"></span>
+            </div>
+        }
+        @if (Model.RelatedFaqs.Any() || Model.RelatedArticles.Any())
+        {
+            <h6 class="m-t-20">Related</h6>
+            <ul>
+                @foreach (var r in Model.RelatedArticles) { <li><a asp-action="Article" asp-route-id="@r.Slug">@r.Title</a></li> }
+                @foreach (var f in Model.RelatedFaqs) { <li><a asp-controller="Faq" asp-action="Browse">@f.Question</a></li> }
+            </ul>
+        }
+    </div>
+</div>
+<style>.help-article-body img{max-width:100%;height:auto}.help-article-body table{width:100%}.help-article-body table td,.help-article-body table th{border:1px solid #ddd;padding:6px}</style>
+@section Scripts {
+<script>
+$('#fb button').on('click', function () {
+    $.ajax({ url: '@Url.Action("Feedback", "Help")', type: 'POST', contentType: 'application/json',
+        data: JSON.stringify({ articleId: '@Model.Id', isHelpful: $(this).data('v') === true || $(this).data('v') === 'true' }) })
+     .done(function (r) { $('#fbMsg').text(r.Message || 'Thanks!'); $('#fb button').prop('disabled', true); });
+});
+</script>
+}

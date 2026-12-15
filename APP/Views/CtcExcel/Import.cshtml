@@ -1,0 +1,42 @@
+@model APP.Excel.ExcelImportResult
+
+@{
+    ViewData["Title"] = "Import CTC Structures";
+}
+
+<div class="panel panel-flat">
+    <div class="panel-heading">
+        <h5 class="panel-title"><i class="icon-file-spreadsheet position-left"></i> Import CTC Structures</h5>
+        <div class="heading-elements">
+            <a asp-controller="CtcBuilder" asp-action="Index" class="btn btn-default"><i class="icon-arrow-left13"></i> Back to Builder</a>
+        </div>
+    </div>
+
+    <div class="panel-body">
+        <div class="alert alert-info alert-styled-left">
+            <span class="text-semibold">How this works:</span>
+            <ol class="no-margin-bottom" style="padding-left:18px;margin-top:6px;">
+                <li>Download the template and fill one row per employee: Employee Code, Monthly CTC and Effective From are required.</li>
+                <li>Upload it. The server calculates every row from the approved statutory configuration and applies it as a new dated assignment; earlier payroll is never changed.</li>
+                <li>Tick <b>Validate only</b> to check the file and get a full statutory contribution report without saving anything.</li>
+            </ol>
+        </div>
+
+        <a asp-action="DownloadImportTemplate" class="btn bg-success mb-15"><i class="icon-file-download"></i> Download Excel Template</a>
+        <a asp-action="ExportStructures" class="btn btn-default mb-15"><i class="icon-file-excel"></i> Export current structures</a>
+
+        <form asp-action="Import" method="post" enctype="multipart/form-data">
+            <div class="form-group">
+                <label class="text-semibold">Select Excel File</label>
+                <input type="file" name="file" accept=".xlsx,.xls" class="form-control" required />
+            </div>
+            <div class="checkbox">
+                <label><input type="checkbox" name="dryRun" value="true" checked /> Validate only (nothing is saved; use "Download report" for the statutory contribution report)</label>
+            </div>
+            <button type="submit" class="btn bg-primary"><i class="icon-upload3"></i> Upload &amp; Import</button>
+            <button type="submit" name="download" value="true" class="btn btn-default"><i class="icon-file-download"></i> Download report (Excel)</button>
+        </form>
+
+        <partial name="_ExcelImportResult" model="Model" />
+    </div>
+</div>

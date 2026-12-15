@@ -24,6 +24,8 @@ namespace Application.Services.Support
             Question = x.Question,
             Answer = x.Answer,
             DisplayOrder = x.DisplayOrder,
+            ModuleKey = x.ModuleKey,
+            Keywords = x.Keywords,
             IsActive = x.IsActive,
             TenantId = x.TenantId,
             CreatedBy = x.CreatedBy,
@@ -92,6 +94,8 @@ namespace Application.Services.Support
                     Question = dto.Question,
                     Answer = dto.Answer,
                     DisplayOrder = dto.DisplayOrder,
+                    ModuleKey = string.IsNullOrWhiteSpace(dto.ModuleKey) ? null : dto.ModuleKey,
+                    Keywords = dto.Keywords,
                     IsActive = dto.IsActive,
                     CreatedBy = dto.CreatedBy
                 };
@@ -119,6 +123,8 @@ namespace Application.Services.Support
                 entity.Question = dto.Question;
                 entity.Answer = dto.Answer;
                 entity.DisplayOrder = dto.DisplayOrder;
+                entity.ModuleKey = string.IsNullOrWhiteSpace(dto.ModuleKey) ? null : dto.ModuleKey;
+                entity.Keywords = dto.Keywords;
                 entity.IsActive = dto.IsActive;
                 entity.ModifiedOn = DateTime.UtcNow;
                 entity.ModifiedBy = dto.ModifiedBy;

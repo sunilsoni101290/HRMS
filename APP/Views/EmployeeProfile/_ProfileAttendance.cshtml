@@ -1,0 +1,55 @@
+@using Application.DTOs.EmployeeProfile
+@model AttendanceSummaryDto
+@{
+    string empId = ViewBag.EmployeeId;
+    var prev = new DateTime(Model.Year, Model.Month, 1).AddMonths(-1);
+    var next = new DateTime(Model.Year, Model.Month, 1).AddMonths(1);
+    bool canNext = next <= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+}
+<div class="ep-card">
+    <div class="ep-card-head">
+        <span><i class="bi bi-calendar-check"></i> Attendance - @(new DateTime(Model.Year, Model.Month, 1).ToString("MMMM yyyy"))</span>
+        <span>
+            <a href="#" class="btn btn-default btn-xs ep-att-nav" data-year="@prev.Year" data-month="@prev.Month"><i class="bi bi-chevron-left"></i></a>
+            @if (canNext) { <a href="#" class="btn btn-default btn-xs ep-att-nav" data-year="@next.Year" data-month="@next.Month"><i class="bi bi-chevron-right"></i></a> }
+        </span>
+    </div>
+    <div class="ep-card-body">
+        <div class="row ep-kpis">
+            @foreach (var kv in Model.StatusCounts.OrderByDescending(x => x.Value))
+            {
+                <div class="col-xs-6 col-sm-3"><small>@kv.Key</small><b>@kv.Value</b></div>
+            }
+            @if (Model.StatusCounts.Count == 0) { <div class="col-xs-12 text-muted">No attendance recorded for this month.</div> }
+        </div>
+        <p class="text-muted" style="margin:10px 0 0;">Late marks: <b>@Model.LateCount</b> · Working hours: <b>@Model.TotalWorkingHours.ToString("0.0")</b> · Overtime: <b>@Model.OvertimeHours.ToString("0.0")</b></p>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-7">
+        <div class="ep-card">
+            <div class="ep-card-head"><span><i class="bi bi-list-check"></i> Recent Attendance</span></div>
+            <div class="table-responsive"><table class="table ep-table">
+                <thead><tr><th>Date</th><th>Status</th><th>In</th><th>Out</th><th class="text-right">Hours</th></tr></thead>
+                <tbody>
+                @foreach (var a in Model.Recent)
+                {
+                    <tr><td>@a.Date.ToString("dd-MMM-yyyy")</td><td>@a.Status@(a.IsLate ? " (Late)" : "")</td><td>@(a.FirstIn?.ToString("HH:mm") ?? "-")</td><td>@(a.LastOut?.ToString("HH:mm") ?? "-")</td><td class="text-right">@a.Hours.ToString("0.0")</td></tr>
+                }
+                @if (Model.Recent.Count == 0) { <tr><td colspan="5" class="text-muted text-center">No records.</td></tr> }
+                </tbody></table></div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="ep-card">
+            <div class="ep-card-head"><span><i class="bi bi-airplane"></i> Approved Leave</span></div>
+            <table class="table ep-table"><tbody>
+                @foreach (var l in Model.Leaves)
+                {
+                    <tr><td>@l.LeaveType<br /><small class="text-muted">@l.FromDate.ToString("dd-MMM-yyyy") – @l.ToDate.ToString("dd-MMM-yyyy")</small></td><td class="text-right">@l.Days.ToString("0.#") day(s)</td></tr>
+                }
+                @if (Model.Leaves.Count == 0) { <tr><td class="text-muted">No approved leave.</td></tr> }
+            </tbody></table>
+        </div>
+    </div>
+</div>

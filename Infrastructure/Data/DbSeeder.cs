@@ -1074,7 +1074,7 @@ namespace Infrastructure.Data
                 employee.Id,
                 "bi bi-file-earmark-text-fill",
                 AppFeatureType.Transaction,
-                42, canAdd: true, canEdit: true);
+                42, canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
 
             Add("Employee Shift", AppFeatureConstants.EMPLOYEE_SHIFT, AppFeatureConstants.HRMS,
                 AppFeatureConstants.EMPLOYEE_SHIFT_CONTROLLER,
@@ -1326,6 +1326,11 @@ namespace Infrastructure.Data
             // reads Domain.Entities.EmployeeBankDetail directly (not through
             // this menu) to resolve the primary account for a payslip, so
             // this entry only wires up the CRUD screen.
+            Def("Statutory Register", AppFeatureConstants.EMPLOYEE_STATUTORY,
+                AppFeatureConstants.EMPLOYEE_STATUTORY_CONTROLLER, AppFeatureConstants.EMPLOYEE_STATUTORY_ACTION,
+                AppFeatureConstants.EMPLOYEE_MANAGEMENT, "bi bi-shield-check", AppFeatureType.Transaction, 45,
+                canAdd: true, canEdit: true, canApprove: true, canExport: true);
+
             Def("Employee Bank Details", AppFeatureConstants.EMPLOYEE_BANK,
                 AppFeatureConstants.EMPLOYEE_BANK_CONTROLLER, AppFeatureConstants.EMPLOYEE_BANK_ACTION,
                 AppFeatureConstants.EMPLOYEE_MANAGEMENT, "bi bi-bank2", AppFeatureType.Transaction, 44,
@@ -1494,6 +1499,42 @@ namespace Infrastructure.Data
                 AppFeatureConstants.CTC_POLICY_CONTROLLER, AppFeatureConstants.CTC_POLICY_ACTION,
                 AppFeatureConstants.PAYROLL, "bi bi-file-earmark-ruled", AppFeatureType.Master, 71,
                 canAdd: true, canEdit: true, canDelete: true, canApprove: true, canExport: true);
+
+            // CTC Builder (CTC -> salary breakup -> Save & Apply), Statutory
+            // Configuration (effective-dated PF/ESI/PT/LWF rules) and
+            // Component Master (formula-driven salary components).
+            Def("CTC Builder", AppFeatureConstants.CTC_BUILDER,
+                AppFeatureConstants.CTC_BUILDER_CONTROLLER, AppFeatureConstants.CTC_BUILDER_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-calculator-fill", AppFeatureType.Transaction, 71,
+                canAdd: true, canEdit: true, canExport: true);
+
+            Def("CTC Statutory Configuration", AppFeatureConstants.CTC_STATUTORY,
+                AppFeatureConstants.CTC_STATUTORY_CONTROLLER, AppFeatureConstants.CTC_STATUTORY_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-bank2", AppFeatureType.Master, 71,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true);
+
+            Def("Reset Salary Configurations", AppFeatureConstants.SALARY_CONFIG_RESET,
+                AppFeatureConstants.SALARY_CONFIG_RESET_CONTROLLER, AppFeatureConstants.SALARY_CONFIG_RESET_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-arrow-counterclockwise", AppFeatureType.Setting, 72,
+                canDelete: true);
+
+            // ---------------- STATUTORY & TAXATION REPORTS ----------------
+            Def("Statutory & Taxation Reports", AppFeatureConstants.STATUTORY_REPORTS_MENU, "", "",
+                null, "bi bi-journal-bookmark-fill", AppFeatureType.Report, 75);
+
+            Def("Report Center", AppFeatureConstants.STATUTORY_REPORTS,
+                AppFeatureConstants.STATUTORY_REPORTS_CONTROLLER, AppFeatureConstants.STATUTORY_REPORTS_ACTION,
+                AppFeatureConstants.STATUTORY_REPORTS_MENU, "bi bi-file-earmark-bar-graph", AppFeatureType.Report, 75,
+                canExport: true, canPrint: true);
+
+            Def("Statutory Dashboard", AppFeatureConstants.STATUTORY_DASHBOARD,
+                AppFeatureConstants.STATUTORY_DASHBOARD_CONTROLLER, AppFeatureConstants.STATUTORY_DASHBOARD_ACTION,
+                AppFeatureConstants.STATUTORY_REPORTS_MENU, "bi bi-speedometer2", AppFeatureType.Dashboard, 76);
+
+            Def("Component Master", AppFeatureConstants.COMPONENT_MASTER,
+                AppFeatureConstants.COMPONENT_MASTER_CONTROLLER, AppFeatureConstants.COMPONENT_MASTER_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-puzzle-fill", AppFeatureType.Master, 71,
+                canAdd: true, canEdit: true, canDelete: true);
 
             // Stipend Salary Management (interns / trainees / apprentices) - separate from regular payroll.
             // Phase 1: Stipend Salary Structure. Approve = HR/payroll approval of a structure version.
@@ -1739,6 +1780,24 @@ namespace Infrastructure.Data
                 AppFeatureConstants.HELP_SUPPORT, "bi bi-question-circle-fill", AppFeatureType.Master, 112,
                 canAdd: true, canEdit: true, canDelete: true);
 
+            // Help Center: reading screens are visible to everyone with View; authoring/publishing lives in HelpAdmin (Manage Documentation).
+            Def("Help Center", AppFeatureConstants.HELP_CENTER,
+                AppFeatureConstants.HELP_CENTER_CONTROLLER, AppFeatureConstants.HELP_CENTER_ACTION,
+                AppFeatureConstants.HELP_SUPPORT, "bi bi-book-fill", AppFeatureType.Dashboard, 105);
+
+            Def("User Manuals", AppFeatureConstants.HELP_MANUALS,
+                AppFeatureConstants.HELP_CENTER_CONTROLLER, AppFeatureConstants.HELP_MANUALS_ACTION,
+                AppFeatureConstants.HELP_SUPPORT, "bi bi-journal-text", AppFeatureType.Report, 106);
+
+            Def("Workflow Guides", AppFeatureConstants.HELP_WORKFLOWS,
+                AppFeatureConstants.HELP_CENTER_CONTROLLER, AppFeatureConstants.HELP_WORKFLOWS_ACTION,
+                AppFeatureConstants.HELP_SUPPORT, "bi bi-diagram-3-fill", AppFeatureType.Report, 107);
+
+            Def("Manage Documentation", AppFeatureConstants.HELP_MANAGE,
+                AppFeatureConstants.HELP_MANAGE_CONTROLLER, AppFeatureConstants.HELP_MANAGE_ACTION,
+                AppFeatureConstants.HELP_SUPPORT, "bi bi-pencil-square", AppFeatureType.Master, 113,
+                canAdd: true, canEdit: true, canDelete: true, canApprove: true);
+
             // Security / Role / Permission menu items already exist from the
             // initial one-time seed above (see the "SECURITY" region).
             // Permission Management: the UI where the Permission master is
@@ -1836,17 +1895,8 @@ namespace Infrastructure.Data
                 AppFeatureConstants.TAX_COMPUTATION_CONTROLLER, AppFeatureConstants.TAX_COMPUTATION_ACTION,
                 AppFeatureConstants.TAXATION, "bi bi-calculator", AppFeatureType.Transaction, 129);
 
-            // Income Tax
-            Def("Income Tax", AppFeatureConstants.INCOME_TAX,
-                AppFeatureConstants.INCOME_TAX_CONTROLLER,
-                AppFeatureConstants.INCOME_TAX_ACTION,
-                AppFeatureConstants.TAXATION,
-                "bi bi-cash-coin",
-                AppFeatureType.Master,
-                71,
-                canAdd: true,
-                canEdit: true,
-                canDelete: true);
+            // Income Tax, Investment Declaration, House Property, Other Income, TDS Projection, Tax Regime and Form 16 had menu entries
+            // but no screens (404). They are no longer seeded and are hidden by the retire step after the reconcile loop below.
 
             // Tax Declaration
             Def("Tax Declaration", AppFeatureConstants.TAX_DECLARATION,
@@ -1858,74 +1908,10 @@ namespace Infrastructure.Data
                 72,
                 canAdd: true,
                 canEdit: true,
-                canDelete: true);
-
-            // Investment Declaration
-            Def("Investment Declaration", AppFeatureConstants.INVESTMENT_DECLARATION,
-                AppFeatureConstants.INVESTMENT_DECLARATION_CONTROLLER,
-                AppFeatureConstants.INVESTMENT_DECLARATION_ACTION,
-                AppFeatureConstants.TAXATION,
-                "bi bi-piggy-bank",
-                AppFeatureType.Transaction,
-                73,
-                canAdd: true,
-                canEdit: true,
+                canDelete: true,
+                // Approve = HR verifies/rejects declarations AND is the gate
+                // TaxComputationService uses for compute/view-all.
                 canApprove: true);
-
-            // House Property
-            Def("House Property", AppFeatureConstants.HOUSE_PROPERTY,
-                AppFeatureConstants.HOUSE_PROPERTY_CONTROLLER,
-                AppFeatureConstants.HOUSE_PROPERTY_ACTION,
-                AppFeatureConstants.TAXATION,
-                "bi bi-house-door",
-                AppFeatureType.Transaction,
-                74,
-                canAdd: true,
-                canEdit: true);
-
-            // Other Income
-            Def("Other Income", AppFeatureConstants.OTHER_INCOME,
-                AppFeatureConstants.OTHER_INCOME_CONTROLLER,
-                AppFeatureConstants.OTHER_INCOME_ACTION,
-                AppFeatureConstants.TAXATION,
-                "bi bi-receipt",
-                AppFeatureType.Transaction,
-                75,
-                canAdd: true,
-                canEdit: true);
-
-            // TDS Projection
-            Def("TDS Projection", AppFeatureConstants.TDS_PROJECTION,
-                AppFeatureConstants.TDS_PROJECTION_CONTROLLER,
-                AppFeatureConstants.TDS_PROJECTION_ACTION,
-                AppFeatureConstants.TAXATION,
-                "bi bi-file-earmark-spreadsheet",
-                AppFeatureType.Report,
-                76,
-                canExport: true,
-                canPrint: true);
-
-            // Tax Regime
-            Def("Tax Regime", AppFeatureConstants.TAX_REGIME,
-                AppFeatureConstants.TAX_REGIME_CONTROLLER,
-                AppFeatureConstants.TAX_REGIME_ACTION,
-                AppFeatureConstants.TAXATION,
-                "bi bi-list-check",
-                AppFeatureType.Transaction,
-                77,
-                canAdd: true,
-                canEdit: true);
-
-            // Form 16
-            Def("Form 16", AppFeatureConstants.FORM_16,
-                AppFeatureConstants.FORM_16_CONTROLLER,
-                AppFeatureConstants.FORM_16_ACTION,
-                AppFeatureConstants.TAXATION,
-                "bi bi-file-earmark-pdf",
-                AppFeatureType.Report,
-                78,
-                canPrint: true,
-                canExport: true);
 
             // ---------------- LOAN & ADVANCE (Phase 10) ----------------
             // New top-level module (sibling of Taxation/Communication
@@ -2038,6 +2024,27 @@ namespace Infrastructure.Data
                     d.ParentFeatureId = parentFinalId;
                     await context.AppFeatures.AddAsync(d);
                 }
+            }
+
+            // Retire the legacy standalone "Taxation" menu row (an older seed used a different
+            // Code for it). It duplicated the real Taxation module (TAXATION) in the sidebar.
+            // Matched by name so it works whatever Code the old row carries; hidden, not deleted,
+            // so any RolePermission rows pointing at it stay valid.
+            var retiredCodes = new HashSet<string>
+            {
+                AppFeatureConstants.INCOME_TAX, AppFeatureConstants.INVESTMENT_DECLARATION, AppFeatureConstants.HOUSE_PROPERTY,
+                AppFeatureConstants.OTHER_INCOME, AppFeatureConstants.TDS_PROJECTION, AppFeatureConstants.TAX_REGIME, AppFeatureConstants.FORM_16
+            };
+            foreach (var legacy in existing.Where(f =>
+                         (string.Equals(f.Name, "Taxation", StringComparison.OrdinalIgnoreCase) && f.Code != AppFeatureConstants.TAXATION) ||
+                         (f.Code != null && retiredCodes.Contains(f.Code))))
+            {
+                legacy.IsMenu = false;
+                legacy.IsVisible = false;
+                legacy.IsActive = false;
+                legacy.ModifiedBy = "System";
+                legacy.ModifiedOn = DateTime.UtcNow;
+                context.AppFeatures.Update(legacy);
             }
 
             await context.SaveChangesAsync();

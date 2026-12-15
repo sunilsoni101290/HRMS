@@ -557,7 +557,7 @@ namespace Application.Services
             return await _context.SalaryComponents
                 .AsNoTracking()
 
-                .Where(x => !x.IsDeleted)
+                .Where(x => !x.IsDeleted && x.ComponentCategory != 3 && x.ComponentCategory != 4)
 
                 .Select(x => new DropdownDto
                 {

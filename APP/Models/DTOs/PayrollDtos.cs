@@ -521,6 +521,13 @@ namespace APP.Models.DTOs
         public decimal UnpaidLeaveDays { get; set; }
         public decimal PayableDays { get; set; }
 
+        public decimal CalendarDays { get; set; }
+        public decimal EligibleDays { get; set; }
+        public decimal LopDays { get; set; }
+        public decimal DailyRate { get; set; }
+        public decimal LopDeduction { get; set; }
+        public List<string> Breakdown { get; set; } = new();
+
         public decimal MonthlySalary { get; set; }     // full, unprorated gross earnings
         public decimal GrossSalary { get; set; }        // prorated earnings total
         public decimal TotalDeductions { get; set; }     // flat, unprorated

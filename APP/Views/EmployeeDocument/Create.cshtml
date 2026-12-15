@@ -1,142 +1,297 @@
 @model EmployeeDocumentDto
-
 @{
-    ViewData["Title"] = "Employee Document";
-    bool isEdit = !string.IsNullOrEmpty(Model?.Id);
+    bool isEdit = !string.IsNullOrEmpty(Model.Id);
+    ViewData["Title"] = isEdit ? "Edit Employee Document" : "Add Employee Document";
+    bool canApprove = ViewBag.CanApprove == true;
+    var sensitive = (List<int>)(ViewBag.SensitiveTypes ?? new List<int>());
+    string D(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "";
 }
 
-<form asp-action="@(isEdit ? "Edit" : "Create")" asp-controller="EmployeeDocument"
-      asp-route-id="@Model?.Id" method="post" enctype="multipart/form-data">
-
-    <input asp-for="Id" type="hidden" />
-    <input asp-for="TenantId" type="hidden" />
-    <input asp-for="CreatedBy" type="hidden" />
-    <input asp-for="FileName" type="hidden" />
-    <input asp-for="FilePath" type="hidden" />
-    <input asp-for="FileExtension" type="hidden" />
-    <input asp-for="FileSize" type="hidden" />
-
-    <div class="panel panel-flat">
-
-        <div class="panel-heading">
-            <h5 class="panel-title">
-                <i class="icon-file-text2 position-left"></i>
-                @(isEdit ? "Edit Document" : "Upload Document")
-            </h5>
-            <div class="heading-elements">
-                <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left13"></i> Back</a>
-            </div>
+<div class="edm-form">
+    <div class="edm-form-head">
+        <div>
+            <h4><span class="edm-ico"><i class="icon-file-plus"></i></span> @(isEdit ? "Edit Employee Document" : "Add Employee Document")</h4>
+            <p>Upload and manage employee documents.</p>
         </div>
+        <ol class="breadcrumb">
+            <li><a asp-controller="Home" asp-action="Index"><i class="icon-home2 position-left"></i> Home</a></li>
+            <li><a asp-action="Index">Employee Documents</a></li>
+            <li class="active">@(isEdit ? "Edit" : "Add") Document</li>
+        </ol>
+    </div>
 
-        <div class="panel-body">
-            <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
+    <form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" method="post" enctype="multipart/form-data" id="docForm" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+        <input type="hidden" asp-for="FileName" />
+        <input type="hidden" asp-for="FileExtension" />
+        <input type="hidden" asp-for="FileSize" />
+        <input type="hidden" name="saveAndAddAnother" id="saveAndAddAnother" value="false" />
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger"></div>
 
-            <fieldset>
-                <legend class="text-semibold"><i class="icon-info22 position-left"></i> Document Details</legend>
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label asp-for="EmployeeId"></label> <span class="text-danger">*</span>
-                            <select asp-for="EmployeeId" asp-items="ViewBag.EmployeeList" class="form-control">
-                                <option value="">Select Employee</option>
-                            </select>
-                            <span asp-validation-for="EmployeeId" class="text-danger"></span>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label asp-for="DocumentType"></label> <span class="text-danger">*</span>
-                            <select asp-for="DocumentType" asp-items="ViewBag.DocumentTypes" class="form-control">
-                                <option value="">Select Type</option>
-                            </select>
-                            <span asp-validation-for="DocumentType" class="text-danger"></span>
+        <div class="row">
+            <div class="col-lg-8">
+
+                <!-- Employee -->
+                <div class="edm-box">
+                    <div class="edm-box-head"><i class="icon-user position-left"></i> Employee Information</div>
+                    <div class="edm-box-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label>Employee <span class="text-danger">*</span></label>
+                                @if (isEdit)
+                                {
+                                    <input type="hidden" asp-for="EmployeeId" />
+                                    <input type="text" class="form-control" readonly value="@(Model.EmployeeCode) - @(Model.EmployeeName)" />
+                                }
+                                else
+                                {
+                                    <select asp-for="EmployeeId" class="js-searchable" data-search-type="employees" data-placeholder="Search by Code / Name..." data-on-select-employee="edmEmpLoaded">
+                                        <option value=""></option>
+                                        @if (!string.IsNullOrEmpty(Model.EmployeeId))
+                                        {
+                                            <option value="@Model.EmployeeId" selected>@(Model.EmployeeCode) @Model.EmployeeName</option>
+                                        }
+                                    </select>
+                                }
+                                <span asp-validation-for="EmployeeId" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="edm-empcard" id="empCard">
+                                    <i class="icon-user"></i>
+                                    <div>
+                                        <b id="ecName">@(!string.IsNullOrEmpty(Model.EmployeeName) ? Model.EmployeeName : "Select an employee")</b>
+                                        <span id="ecCode">@(!string.IsNullOrEmpty(Model.EmployeeCode) ? "Employee Code: " + Model.EmployeeCode : "")</span>
+                                        <small id="ecDept"></small>
+                                        <small id="ecLoc"></small>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label asp-for="DocumentNumber"></label>
-                            <input asp-for="DocumentNumber" class="form-control" placeholder="e.g. Aadhaar / PAN number" />
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <div class="form-group">
-                            <label asp-for="DocumentName"></label>
-                            <input asp-for="DocumentName" class="form-control" placeholder="Friendly name (optional)" />
-                        </div>
-                    </div>
-                </div>
-            </fieldset>
 
-            <fieldset>
-                <legend class="text-semibold"><i class="icon-calendar position-left"></i> Validity</legend>
-                <div class="row">
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label asp-for="IssueDate"></label>
-                            <input asp-for="IssueDate" type="date" class="form-control" value="@(Model?.IssueDate?.ToString("yyyy-MM-dd"))" />
+                <!-- Document -->
+                <div class="edm-box">
+                    <div class="edm-box-head"><i class="icon-file-text2 position-left"></i> Document Information</div>
+                    <div class="edm-box-body">
+                        <div class="row">
+                            <div class="col-md-4 form-group">
+                                <label>Document Type <span class="text-danger">*</span></label>
+                                <select asp-for="DocumentType" asp-items="ViewBag.DocumentTypes" class="form-control no-search" id="DocumentType"><option value="">Select type</option></select>
+                                <span asp-validation-for="DocumentType" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-4 form-group">
+                                <label>Document Number</label>
+                                <input asp-for="DocumentNumber" class="form-control" maxlength="100" autocomplete="off" id="DocumentNumber" />
+                                <small class="text-muted" id="numHint"></small>
+                                <span asp-validation-for="DocumentNumber" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-4 form-group">
+                                <label>Document Name</label>
+                                <input asp-for="DocumentName" class="form-control" maxlength="200" placeholder="Optional" />
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label asp-for="ExpiryDate"></label>
-                            <input asp-for="ExpiryDate" type="date" class="form-control" value="@(Model?.ExpiryDate?.ToString("yyyy-MM-dd"))" />
-                            <span asp-validation-for="ExpiryDate" class="text-danger"></span>
+                        <div class="row">
+                            <div class="col-md-4 form-group">
+                                <label>Issue Date</label>
+                                <input type="date" name="IssueDate" id="IssueDate" class="form-control" value="@D(Model.IssueDate)" />
+                            </div>
+                            <div class="col-md-4 form-group">
+                                <label>Expiry Date</label>
+                                <input type="date" name="ExpiryDate" id="ExpiryDate" class="form-control" value="@D(Model.ExpiryDate)" />
+                                <small class="text-danger" id="dateErr" style="display:none;">Expiry Date cannot be earlier than Issue Date.</small>
+                            </div>
+                            <div class="col-md-4 form-group">
+                                <label>Issued By</label>
+                                <input asp-for="IssuedBy" class="form-control" maxlength="100" placeholder="e.g. UIDAI, Income Tax Dept" />
+                            </div>
                         </div>
-                    </div>
-                    <div class="col-md-4">
-                        <div class="form-group">
-                            <label asp-for="IssuedBy"></label>
-                            <input asp-for="IssuedBy" class="form-control" placeholder="Issuing authority" />
-                        </div>
-                    </div>
-                </div>
-            </fieldset>
-
-            <fieldset>
-                <legend class="text-semibold"><i class="icon-upload position-left"></i> File</legend>
-                <div class="row">
-                    <div class="col-md-8">
-                        <div class="form-group">
-                            <label asp-for="UploadFile"></label>
-                            @if (!isEdit) { <span class="text-danger">*</span> }
-                            <input type="file" name="UploadFile" class="form-control" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx" />
-                            <span asp-validation-for="UploadFile" class="text-danger"></span>
-                            <span class="help-block">PDF, image, Word or Excel. Max 5 MB.</span>
-                            @if (isEdit && !string.IsNullOrEmpty(Model.FilePath))
+                        <div class="row">
+                            @if (canApprove)
                             {
-                                <span class="help-block">
-                                    Current file: <a href="@Model.FilePath" target="_blank">@(Model.FileName ?? "View")</a>
-                                    <em class="text-muted">— leave empty to keep it.</em>
-                                </span>
+                                <div class="col-md-4 form-group">
+                                    <label>Verification Status</label>
+                                    <select asp-for="VerificationStatus" class="form-control no-search">
+                                        <option value="Pending">Pending</option><option value="Verified">Verified</option><option value="Rejected">Rejected</option>
+                                    </select>
+                                </div>
+                            }
+                            else if (isEdit)
+                            {
+                                <div class="col-md-4 form-group"><label>Verification Status</label><input class="form-control" readonly value="@(Model.VerificationStatus ?? "Pending")" /></div>
                             }
                         </div>
                     </div>
                 </div>
-                <div class="row">
-                    <div class="col-md-12">
-                        <div class="form-group">
-                            <label asp-for="Remarks"></label>
-                            <textarea asp-for="Remarks" class="form-control" rows="2" placeholder="Notes (optional)"></textarea>
+
+                <!-- Remarks -->
+                <div class="edm-box">
+                    <div class="edm-box-head"><i class="icon-pencil7 position-left"></i> Remarks</div>
+                    <div class="edm-box-body">
+                        <textarea asp-for="Remarks" class="form-control" rows="3" maxlength="500" id="Remarks" placeholder="Enter remarks (optional)"></textarea>
+                        <small class="text-muted pull-right"><span id="remCount">0</span> / 500</small>
+                        <span asp-validation-for="Remarks" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <!-- Upload -->
+                <div class="edm-box">
+                    <div class="edm-box-head"><i class="icon-upload position-left"></i> Upload Document <span class="text-danger">*</span></div>
+                    <div class="edm-box-body">
+                        <div class="edm-drop" id="drop">
+                            <i class="icon-cloud-upload2"></i>
+                            <span>Drag &amp; drop file here<br />or <a href="#" id="browse">Browse</a></span>
+                            <small>Allowed: @string.Join(", ", ((string)ViewBag.AllowedExtensions).Split(',').Select(x => x.TrimStart('.').ToUpperInvariant())) (Max @ViewBag.MaxFileMb MB)</small>
+                            <input type="file" asp-for="UploadFile" id="UploadFile" style="display:none;" />
+                        </div>
+                        <span asp-validation-for="UploadFile" class="text-danger"></span>
+                        <div id="fileErr" class="text-danger" style="display:none;"></div>
+
+                        <div id="filePrev" class="edm-prev" style="display:@(isEdit && !string.IsNullOrEmpty(Model.FileName) ? "block" : "none");">
+                            <div id="prevThumb"></div>
+                            <div class="edm-prev-meta">
+                                <b id="prevName">@Model.FileName</b>
+                                <small id="prevSize">@(Model.FileSize.HasValue ? (Model.FileSize.Value / 1024) + " KB" : "")</small>
+                                @if (isEdit && !string.IsNullOrEmpty(Model.FileName))
+                                {
+                                    <small id="prevCurrent" class="text-muted">Current file (select a new file to replace it; the old file is kept in the audit history)</small>
+                                    <a target="_blank" asp-action="Preview" asp-route-id="@Model.Id" class="btn btn-default btn-xs" id="prevView"><i class="icon-eye position-left"></i> View current</a>
+                                }
+                                <a href="#" id="prevRemove" class="btn btn-link btn-xs text-danger" style="display:none;"><i class="icon-cross2"></i> Remove</a>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </fieldset>
+
+                <!-- Options -->
+                <div class="edm-box">
+                    <div class="edm-box-head"><i class="icon-cog3 position-left"></i> Options</div>
+                    <div class="edm-box-body">
+                        <div class="checkbox"><label><input type="checkbox" id="optActive" @(Model.DocumentStatus == "Active" || string.IsNullOrEmpty(Model.DocumentStatus) ? "checked" : "") /> Mark as Active</label></div>
+                        <input type="hidden" name="DocumentStatus" id="DocumentStatus" value="@(string.IsNullOrEmpty(Model.DocumentStatus) ? "Active" : Model.DocumentStatus)" />
+                        <div class="checkbox"><label><input type="checkbox" name="ExpiryReminderEnabled" value="true" @(Model.ExpiryReminderEnabled ? "checked" : "") /> Set Expiry Reminder</label></div>
+                        <input type="hidden" name="ExpiryReminderEnabled" value="false" />
+                        <div class="checkbox"><label><input type="checkbox" name="ApplyToCompliance" value="true" @(Model.ApplyToCompliance ? "checked" : "") /> Apply to Compliance (PF / ESIC / KYC)</label></div>
+                        <input type="hidden" name="ApplyToCompliance" value="false" />
+                    </div>
+                </div>
+            </div>
         </div>
 
-        <div class="panel-footer text-right">
-            <button type="submit" class="btn bg-primary">
-                <i class="icon-floppy-disk"></i> @(isEdit ? "Update" : "Save")
-            </button>
+        <div class="edm-form-foot">
+            <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left13 position-left"></i> Back</a>
+            <a asp-action="Index" class="btn btn-default">Cancel</a>
+            @if (!isEdit) { <button type="submit" class="btn btn-default" id="btnAddAnother"><i class="icon-plus22 position-left"></i> Save &amp; Add Another</button> }
+            <button type="submit" class="btn btn-primary" id="btnSave"><i class="icon-floppy-disk position-left"></i> Save Document</button>
         </div>
-    </div>
-</form>
+    </form>
+</div>
+
+<style>
+    .edm-form-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; margin-bottom:14px; gap:8px; }
+    .edm-form-head h4 { margin:0; color:#12306b; font-weight:600; } .edm-form-head p { margin:2px 0 0 52px; color:#6b7a90; }
+    .edm-form-head .breadcrumb { background:transparent; margin:0; }
+    .edm-ico { display:inline-flex; width:42px; height:42px; border-radius:10px; background:#e6efff; color:#1f66d1; align-items:center; justify-content:center; font-size:20px; margin-right:10px; vertical-align:middle; }
+    .edm-box { background:#fff; border:1px solid #dde6f3; border-radius:10px; margin-bottom:14px; box-shadow:0 1px 3px rgba(18,48,107,.05); }
+    .edm-box-head { padding:11px 16px; border-bottom:1px solid #dde6f3; font-weight:600; color:#12306b; }
+    .edm-box-body { padding:16px; } .edm-box-body label { font-weight:600; font-size:12px; color:#33476b; }
+    .edm-empcard { display:flex; gap:12px; align-items:center; background:#f3f7fd; border:1px solid #dde6f3; border-radius:10px; padding:12px; margin-top:22px; min-height:70px; }
+    .edm-empcard > i { width:42px; height:42px; border-radius:50%; background:#e6efff; color:#1f66d1; display:flex; align-items:center; justify-content:center; font-size:20px; flex:0 0 42px; }
+    .edm-empcard b, .edm-empcard span, .edm-empcard small { display:block; } .edm-empcard small { color:#6b7a90; }
+    .edm-drop { border:2px dashed #9db7e6; border-radius:10px; background:#f7faff; padding:22px 12px; text-align:center; }
+    .edm-drop.drag { background:#e9f1ff; border-color:#1f66d1; } .edm-drop > i { font-size:36px; color:#1f66d1; display:block; } .edm-drop small { display:block; color:#6b7a90; margin-top:6px; }
+    .edm-prev { display:flex; gap:12px; margin-top:12px; padding:10px; border:1px solid #dde6f3; border-radius:8px; background:#fafcff; align-items:center; }
+    .edm-prev img { max-width:70px; max-height:70px; border-radius:4px; } .edm-prev .edm-fileico { font-size:42px; color:#1f66d1; }
+    .edm-prev-meta b, .edm-prev-meta small { display:block; word-break:break-all; }
+    .edm-form-foot { text-align:right; margin:6px 0 20px; } .edm-form-foot .btn { margin-left:6px; }
+</style>
 
 @section Scripts {
-    @if (TempData["Success"] != null)
-    {
-        <script>$(function(){ swal({ title:"Success", text:"@TempData["Success"]", type:"success" }); });</script>
-    }
     <partial name="_ValidationScriptsPartial" />
+    <script>
+    (function () {
+        var maxBytes = @((long)(ViewBag.MaxFileMb ?? 5) * 1024 * 1024);
+        var allowed = @Json.Serialize(((string)ViewBag.AllowedExtensions).Split(',', StringSplitOptions.RemoveEmptyEntries));
+        var sensitive = @Json.Serialize(sensitive);
+        var isEdit = @(isEdit ? "true" : "false");
+        var hadFile = @(isEdit && !string.IsNullOrEmpty(Model.FileName) ? "true" : "false");
+
+        window.edmEmpLoaded = function (d) {
+            $('#ecName').text(d.fullName || d.FullName || '');
+            $('#ecCode').text('Employee Code: ' + (d.employeeCode || d.EmployeeCode || ''));
+            $('#ecDept').text(((d.departmentName || d.DepartmentName || '-') + ' | ' + (d.designationName || d.DesignationName || '-')));
+            $('#ecLoc').text('Location: ' + (d.branchName || d.BranchName || '-'));
+        };
+
+        // number hints per type (server re-validates everything)
+        $('#DocumentType').on('change', function () {
+            var v = parseInt(this.value, 10), t = $('#DocumentType option:selected').text().toLowerCase(), h = '';
+            if (t.indexOf('aadhaar') >= 0 || t.indexOf('aadhar') >= 0) h = '12 digits';
+            else if (t.indexOf('pan') >= 0) h = 'Format: ABCDE1234F';
+            else if (sensitive.indexOf(v) >= 0) h = 'Shown masked in lists and exports';
+            $('#numHint').text(h);
+        }).trigger('change');
+
+        $('#Remarks').on('input', function () { $('#remCount').text(this.value.length); }).trigger('input');
+        $('#optActive').on('change', function () { $('#DocumentStatus').val(this.checked ? 'Active' : 'Inactive'); });
+        if ($('#DocumentStatus').val() === 'Archived') $('#optActive').prop('checked', false);
+
+        function checkDates() {
+            var i = $('#IssueDate').val(), e = $('#ExpiryDate').val(), bad = i && e && e < i;
+            $('#dateErr').toggle(!!bad); return !bad;
+        }
+        $('#IssueDate, #ExpiryDate').on('change', checkDates);
+
+        // ---- file drop / preview
+        var $in = $('#UploadFile');
+        // The file input sits inside #drop, so its own click bubbles up: ignore clicks that come from the input itself (else it re-opens forever / never opens).
+        $in.on('click', function (e) { e.stopPropagation(); });
+        $('#drop').on('click', function (e) { e.preventDefault(); $in[0].click(); })
+                  .on('dragover dragenter', function (e) { e.preventDefault(); $(this).addClass('drag'); })
+                  .on('dragleave drop', function (e) { e.preventDefault(); $(this).removeClass('drag'); })
+                  .on('drop', function (e) {
+                      var f = e.originalEvent.dataTransfer.files; if (!f.length) return;
+                      var dt = new DataTransfer(); dt.items.add(f[0]); $in[0].files = dt.files; $in.trigger('change');
+                  });
+
+        function ext(n) { var i = n.lastIndexOf('.'); return i < 0 ? '' : n.substring(i).toLowerCase(); }
+        function size(b) { return b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
+        function ferr(m) { $('#fileErr').text(m).toggle(!!m); }
+
+        $in.on('change', function () {
+            var f = this.files[0]; ferr('');
+            if (!f) return;
+            var e = ext(f.name);
+            if (allowed.indexOf(e) < 0) { ferr('File type ' + (e || '(none)') + ' is not allowed.'); this.value = ''; return; }
+            if (f.size === 0) { ferr('The file is empty.'); this.value = ''; return; }
+            if (f.size > maxBytes) { ferr('File is larger than ' + (maxBytes / 1048576) + ' MB.'); this.value = ''; return; }
+            $('#prevName').text(f.name); $('#prevSize').text(size(f.size)); $('#prevCurrent, #prevView').hide(); $('#prevRemove').show();
+            var $t = $('#prevThumb').empty();
+            if (/\.(jpg|jpeg|png)$/.test(e)) $t.append($('<img>').attr('src', URL.createObjectURL(f)));
+            else $t.append('<i class="edm-fileico ' + (e === '.pdf' ? 'icon-file-pdf' : (e === '.xls' || e === '.xlsx') ? 'icon-file-excel' : 'icon-file-word') + '"></i>');
+            $('#filePrev').show();
+        });
+        $('#prevRemove').on('click', function (e) {
+            e.preventDefault(); $in.val(''); ferr('');
+            if (hadFile) { $('#prevName').text(@Json.Serialize(Model.FileName ?? "")); $('#prevCurrent, #prevView').show(); $('#prevThumb').empty(); $(this).hide(); }
+            else $('#filePrev').hide();
+        });
+
+        $('#btnAddAnother').on('click', function () { $('#saveAndAddAnother').val('true'); });
+        $('#btnSave').on('click', function () { $('#saveAndAddAnother').val('false'); });
+
+        $('#docForm').on('submit', function (e) {
+            var ok = true;
+            if (!$('[name=EmployeeId]').val()) { ok = false; swal({ title: 'Employee required', text: 'Select an employee.', type: 'warning' }); }
+            else if (!$('#DocumentType').val()) { ok = false; swal({ title: 'Document type required', text: 'Select the document type.', type: 'warning' }); }
+            else if (!checkDates()) ok = false;
+            else if (!isEdit && !$in[0].files.length) { ok = false; ferr('Please select a file to upload.'); }
+            if (!ok) { e.preventDefault(); return false; }
+            $('#btnSave, #btnAddAnother').prop('disabled', true);   // no double submit
+        });
+    })();
+    </script>
 }

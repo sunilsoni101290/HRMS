@@ -88,7 +88,9 @@ namespace APP.Controllers
             }
 
             var data = await _apiService.GetAsync<TaxDeclarationDto>(
-                $"taxdeclaration/my?financialYearId={Uri.EscapeDataString(financialYearId)}");
+                $"taxdeclaration/my?financialYearId={Uri.EscapeDataString(financialYearId)}" +
+                $"&tenantId={Uri.EscapeDataString(_tenantId ?? string.Empty)}" +
+                $"&actingUserId={Uri.EscapeDataString(_userId ?? string.Empty)}");
 
             return View(data);
         }

@@ -1,0 +1,90 @@
+@using Application.DTOs.StatutoryReports
+@model ReportTable
+@{
+    bool grouped = (ViewData["Grouped"] as bool?) ?? false;
+    var cols = Model.Columns;
+    string Fmt(object? v, ReportColumn c)
+    {
+        var s = ReportCell.Format(v, c.Type);
+        return c.Type == ReportColumnType.Money && s.Length > 0 ? "₹ " + s : s;
+    }
+    bool Right(ReportColumn c) => c.Type is ReportColumnType.Money or ReportColumnType.Number or ReportColumnType.Percent;
+    bool useGroups = grouped && Model.DepartmentColumn >= 0;
+}
+<div class="table-responsive">
+    <table class="table table-bordered table-striped table-condensed stat-report">
+        <thead>
+            <tr>
+                @foreach (var c in cols)
+                {
+                    <th class="text-center" style="background:#DCE6F4;color:#0F1F3D;vertical-align:middle">@c.Header</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Rows.Count == 0)
+            {
+                <tr><td colspan="@Math.Max(1, cols.Count)" class="text-center text-muted">No records for the selected filters.</td></tr>
+            }
+            @{
+                string? currentGroup = null;
+                var groupRows = new List<List<object?>>();
+            }
+            @for (int ri = 0; ri < Model.Rows.Count; ri++)
+            {
+                var row = Model.Rows[ri];
+                if (useGroups)
+                {
+                    var g = ReportCell.ToText(row[Model.DepartmentColumn]);
+                    if (g != currentGroup)
+                    {
+                        if (currentGroup != null)
+                        {
+                            <tr class="warning">
+                                @for (int ci = 0; ci < cols.Count; ci++)
+                                {
+                                    if (ci == 0) { <td><b>Sub-total: @(string.IsNullOrEmpty(currentGroup) ? "(No department)" : currentGroup)</b></td> }
+                                    else if (cols[ci].Total) { <td class="text-right"><b>@Fmt(groupRows.Sum(r => ReportCell.ToDecimal(r[ci])), cols[ci])</b></td> }
+                                    else { <td></td> }
+                                }
+                            </tr>
+                        }
+                        currentGroup = g; groupRows = new List<List<object?>>();
+                        <tr class="info"><td colspan="@cols.Count"><b>@(string.IsNullOrEmpty(g) ? "(No department)" : g)</b></td></tr>
+                    }
+                    groupRows.Add(row);
+                }
+                <tr>
+                    @for (int ci = 0; ci < cols.Count; ci++)
+                    {
+                        <td class="@(Right(cols[ci]) ? "text-right" : cols[ci].Type == ReportColumnType.Date ? "text-center" : "")">@Fmt(ci < row.Count ? row[ci] : null, cols[ci])</td>
+                    }
+                </tr>
+            }
+            @if (useGroups && currentGroup != null)
+            {
+                <tr class="warning">
+                    @for (int ci = 0; ci < cols.Count; ci++)
+                    {
+                        if (ci == 0) { <td><b>Sub-total: @(string.IsNullOrEmpty(currentGroup) ? "(No department)" : currentGroup)</b></td> }
+                        else if (cols[ci].Total) { <td class="text-right"><b>@Fmt(groupRows.Sum(r => ReportCell.ToDecimal(r[ci])), cols[ci])</b></td> }
+                        else { <td></td> }
+                    }
+                </tr>
+            }
+        </tbody>
+        @if (Model.Rows.Count > 0 && cols.Any(c => c.Total) && Model.Totals.Count == cols.Count)
+        {
+            <tfoot>
+                <tr style="background:#F2F5FA">
+                    @for (int ci = 0; ci < cols.Count; ci++)
+                    {
+                        if (ci == 0) { <td><b>Grand Total</b></td> }
+                        else if (cols[ci].Total) { <td class="text-right"><b>@Fmt(Model.Totals[ci], cols[ci])</b></td> }
+                        else { <td></td> }
+                    }
+                </tr>
+            </tfoot>
+        }
+    </table>
+</div>

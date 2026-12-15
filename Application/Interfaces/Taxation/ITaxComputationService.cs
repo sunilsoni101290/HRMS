@@ -23,6 +23,15 @@ namespace Application.Interfaces.Taxation
         // Upserts (one row per EmployeeId+FinancialYearId).
         Task<EmployeeTaxComputationDto> ComputeAsync(string employeeId, string financialYearId, string tenantId, string actingUserId);
 
+        // Computes (or recomputes) every active employee of the tenant (optionally one department) that has a salary
+        // structure, so HR does not have to wait for a Verified declaration. Employees that fail are counted, not fatal.
+        Task<TaxComputeAllResultDto> ComputeAllAsync(string tenantId, string financialYearId, string? departmentId, string actingUserId);
+
+        // Soft-deletes the stored computation(s). Computations are derived data (re-runnable with Compute), so this
+        // never touches salary structures, declarations or processed payroll. Returns the number of rows removed.
+        Task<int> DeleteAsync(string employeeId, string financialYearId, string tenantId, string actingUserId);
+        Task<int> DeleteAllAsync(string financialYearId, string? departmentId, string tenantId, string actingUserId);
+
         Task<EmployeeTaxComputationDto?> GetAsync(string employeeId, string financialYearId, string tenantId, string actingUserId);
 
         Task<List<EmployeeTaxComputationDto>> GetAllAsync(string tenantId, string financialYearId, string? departmentId, string? search, string actingUserId);

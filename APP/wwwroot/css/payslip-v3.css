@@ -156,3 +156,9 @@
 /* Bank Details: columns size to their content so the account number is never cut off */
 .pv3-pair-one .pv3-pair-grid { grid-template-columns: repeat(4, max-content); justify-content: space-between; column-gap: 12px; }
 .pv3-pair-one .pv3-pair-grid .pv3-kv .v { overflow: visible; text-overflow: clip; white-space: nowrap; }
+
+/* Employee Information: never truncate or wrap a value (long names stay on ONE line). Columns size to their widest value and the
+   labels have a fixed width, so the colons and values line up vertically in every column. */
+.pv3-emp-grid { grid-template-columns: repeat(3, max-content); justify-content: space-between; column-gap: 20px; }
+.pv3-emp-grid .pv3-kv { grid-template-columns: 112px 10px max-content; column-gap: 6px; }
+.pv3-emp-grid .pv3-kv .v { white-space: nowrap; overflow: visible; text-overflow: clip; }

@@ -19,9 +19,14 @@ namespace API.Controllers
         }
 
         [HttpGet("{userId}")]
-        public async Task<IActionResult> Get(string userId)
+        public async Task<IActionResult> Get(string userId, [FromQuery] string? part = null)
         {
-            var data = await _service.GetAsync(userId);
+            // A dashboard is personal: a signed-in user may only read their own.
+            var me = User.FindFirst("UserId")?.Value;
+            if (!string.IsNullOrEmpty(me) && !string.Equals(me, userId, StringComparison.Ordinal))
+                return Forbid();
+
+            var data = await _service.GetAsync(userId, part ?? "all");
             return Ok(data);
         }
     }

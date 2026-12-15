@@ -9,6 +9,8 @@
     string monthName = ViewBag.MonthName;
     string? selectedDepartmentId = ViewBag.SelectedDepartmentId as string;
     string? selectedEmployeeId = ViewBag.SelectedEmployeeId as string;
+    string? selectedBranchIds = ViewBag.SelectedBranchIds as string;
+    string? selectedStatus = ViewBag.SelectedStatus as string;
 
     var records = Model ?? new List<AttendanceSummaryRowDto>();
 }
@@ -26,6 +28,8 @@
                asp-route-year="@year"
                asp-route-departmentId="@selectedDepartmentId"
                asp-route-employeeId="@selectedEmployeeId"
+               asp-route-branchIds="@selectedBranchIds"
+               asp-route-status="@selectedStatus"
                class="btn btn-success btn-sm">
                 <i class="icon-file-excel position-left"></i>
                 Export to Excel
@@ -53,35 +57,22 @@
                     }
                 </select>
             </div>
-            <div class="col-md-3">
-                <label>Department</label>
-                <select name="departmentId" class="form-control">
-                    <option value="">-- All Departments --</option>
-                    @if (ViewBag.DepartmentList is SelectList deptList)
-                    {
-                        @foreach (SelectListItem item in deptList)
-                        {
-                            <option value="@item.Value" selected="@(item.Value == selectedDepartmentId)">@item.Text</option>
-                        }
-                    }
-                </select>
-            </div>
-            <div class="col-md-3">
-                <label>Employee</label>
-                <select name="employeeId" class="form-control">
-                    <option value="">-- All Employees --</option>
-                    @if (ViewBag.EmployeeList is SelectList empList)
-                    {
-                        @foreach (SelectListItem item in empList)
-                        {
-                            <option value="@item.Value" selected="@(item.Value == selectedEmployeeId)">@item.Text</option>
-                        }
-                    }
-                </select>
-            </div>
-            <div class="col-md-1">
+            <div class="col-md-5">
                 <label>&nbsp;</label>
-                <button type="submit" class="btn btn-default form-control"><i class="icon-search4"></i></button>
+                <div><button type="submit" class="btn bg-primary"><i class="icon-search4 position-left"></i> Search</button></div>
+            </div>
+            <div class="col-md-12" style="margin-top:10px;">
+                @await Component.InvokeAsync("BranchEmployeeFilter", new { options = new APP.ViewComponents.BranchEmployeeFilterOptions
+                {
+                    Id = "attFilter",
+                    BranchName = "branchIds",
+                    SelectedBranchIds = selectedBranchIds,
+                    SelectedDepartmentId = selectedDepartmentId,
+                    SelectedEmployeeId = selectedEmployeeId,
+                    SelectedStatus = selectedStatus ?? "all",
+                    DefaultStatus = "all",
+                    PreselectFromQuery = false
+                } })
             </div>
         </form>
     </div>

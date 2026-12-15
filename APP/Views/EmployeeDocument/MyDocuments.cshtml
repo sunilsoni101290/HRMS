@@ -1,0 +1,43 @@
+@using Application.DTOs.EmployeeDocuments
+@model List<EmployeeDocumentListItemDto>
+@{
+    ViewData["Title"] = "My Documents";
+    string Badge(string s) => s == "Active" ? "bg-success" : s == "Expiring Soon" ? "bg-warning" : s == "Pending Verification" ? "bg-purple" : s == "Expired" || s == "Rejected" ? "bg-danger" : "bg-grey";
+}
+<div class="panel panel-flat">
+    <div class="panel-heading"><h5 class="panel-title"><i class="icon-file-text2 position-left"></i> My Documents</h5></div>
+    @if (ViewBag.NoEmployeeProfile == true)
+    {
+        <div class="panel-body"><div class="alert alert-warning">No employee profile is linked to your login.</div></div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead><tr><th>Document</th><th>Number</th><th>Issue</th><th>Expiry</th><th>Status</th><th>File</th><th style="width:110px"></th></tr></thead>
+                <tbody>
+                @foreach (var d in Model)
+                {
+                    <tr>
+                        <td>@d.DocumentTypeText</td>
+                        <td>@(d.DocumentNumberMasked ?? "-")</td>
+                        <td>@(d.IssueDate?.ToString("dd MMM yyyy") ?? "-")</td>
+                        <td>@(d.ExpiryDate?.ToString("dd MMM yyyy") ?? "-")</td>
+                        <td><span class="label @Badge(d.DisplayStatus)">@d.DisplayStatus</span></td>
+                        <td>@(d.FileName ?? "-")</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@d.Id" class="btn btn-default btn-xs" title="Details"><i class="icon-file-text2"></i></a>
+                            @if (d.HasFile)
+                            {
+                                <a asp-action="Preview" asp-route-id="@d.Id" target="_blank" class="btn btn-info btn-xs" title="View"><i class="icon-eye"></i></a>
+                                <a asp-action="Download" asp-route-id="@d.Id" class="btn btn-default btn-xs" title="Download"><i class="icon-download"></i></a>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (Model.Count == 0) { <tr><td colspan="7" class="text-center text-muted">No documents found.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

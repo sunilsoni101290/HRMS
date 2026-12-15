@@ -2,6 +2,7 @@ using System.Text.Json;
 using Application.DTOs.Payroll;
 using Application.Interfaces.Payroll;
 using Domain.Entities;
+using Application.Interfaces.Taxation;
 using Infrastructure;
 using Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -21,9 +22,13 @@ namespace Application.Services.PayrollService
 
         private readonly ProfessionalTaxCalculationService _pt;
 
-        public CtcSalaryService(ApplicationDbContext context)
+        // Optional so hand-built instances (tests) still work. With it, an employee's TDS from the Taxation module fills TdsMonthly.
+        private readonly ITaxComputationService? _tax;
+
+        public CtcSalaryService(ApplicationDbContext context, ITaxComputationService? tax = null)
         {
             _context = context;
+            _tax = tax;
             _pt = new ProfessionalTaxCalculationService(context);
         }
 
@@ -33,6 +38,9 @@ namespace Application.Services.PayrollService
         {
             if (request == null) throw new InvalidOperationException("Request is required.");
             var asOf = (request.EffectiveFrom ?? DateTime.Today).Date;
+            // No TDS typed in: use the employee's monthly TDS from Tax Computation (computed on the fly if missing).
+            if (request.TdsMonthly <= 0 && _tax != null && !string.IsNullOrWhiteSpace(request.EmployeeId) && !string.IsNullOrWhiteSpace(tenantId))
+                request.TdsMonthly = await _tax.GetMonthlyTdsAsync(request.EmployeeId, asOf, tenantId);
             var policy = await ResolvePolicyAsync(asOf, tenantId, request.PolicyId);
 
             if (policy == null)

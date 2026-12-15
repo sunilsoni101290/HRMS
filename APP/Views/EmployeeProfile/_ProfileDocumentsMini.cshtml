@@ -1,0 +1,19 @@
+@using Application.DTOs.EmployeeDocuments
+@model PagedDocumentsDto
+@{ string empId = ViewBag.EmployeeId; }
+<div class="ep-card">
+    <div class="ep-card-head"><span><i class="bi bi-file-earmark-text"></i> Documents</span>
+        <a asp-controller="EmployeeDocument" asp-action="Index" asp-route-employeeId="@empId" class="ep-link">View All</a></div>
+    <div class="ep-card-body">
+        @foreach (var d in Model.Items)
+        {
+            <div class="ep-mini-row">
+                <i class="bi bi-file-earmark-text"></i>
+                <span class="n">@(string.IsNullOrWhiteSpace(d.DocumentName) ? d.DocumentTypeText : d.DocumentName)</span>
+                <span class="ep-badge @(d.VerificationStatus == "Verified" ? "ep-b-green" : d.VerificationStatus == "Rejected" ? "ep-b-red" : "ep-b-blue")">@d.VerificationStatus</span>
+                @if (d.HasFile) { <a asp-controller="EmployeeDocument" asp-action="Download" asp-route-id="@d.Id" class="ep-icon" title="Download"><i class="bi bi-download"></i></a> }
+            </div>
+        }
+        @if (Model.Items.Count == 0) { <span class="text-muted">No documents uploaded.</span> }
+    </div>
+</div>

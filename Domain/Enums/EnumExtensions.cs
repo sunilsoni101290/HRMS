@@ -62,7 +62,11 @@ namespace Domain.Enums
             // Monthly Salary / AttendancePolicy.FixedWorkingDaysPerMonth
             // (a fixed company-wide number, e.g. 26 - NOT recalculated per
             // month) x Payable Days.
-            WorkingDays = 2
+            WorkingDays = 2,
+
+            // LEGACY: payrolls finalized under the old fixed 31-day rule. New payrolls use CalendarDays (Monthly Salary / days in the month,
+            // Domain.Helper.PayrollPolicy). Kept only so those historical payrolls still read correctly.
+            FixedDivisor31 = 3
         }
         public enum HalfDayType
         {
