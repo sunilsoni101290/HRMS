@@ -1,0 +1,125 @@
+@using Microsoft.AspNetCore.Http
+@model APP.Controllers.PayrollMatrixVm
+@{
+    ViewData["Title"] = "Employee-wise CTC & Salary Component Matrix";
+    string Opts(IEnumerable<Application.DTOs.Payroll.PayrollMatrixLookupItem> items, string all)
+    {
+        var sb = new System.Text.StringBuilder($"<option value=\"\">{all}</option>");
+        foreach (var i in items) sb.Append($"<option value=\"{System.Net.WebUtility.HtmlEncode(i.Id)}\">{System.Net.WebUtility.HtmlEncode(i.Name)}</option>");
+        return sb.ToString();
+    }
+}
+<link href="~/css/payroll-matrix.css" rel="stylesheet" asp-append-version="true" />
+
+<div class="pmx-page">
+    <div class="pmx-head">
+        <div>
+            <h4 class="pmx-title"><i class="bi bi-table"></i> Employee-wise CTC &amp; Salary Component Matrix</h4>
+            <div class="pmx-crumb text-muted">Payroll &rsaquo; Reports &rsaquo; Employee Salary Component Matrix</div>
+        </div>
+        <div class="pmx-actions">
+            @if (Model.CanExport)
+            {
+                <a class="btn btn-default btn-sm" id="pmxExcel" href="#"><i class="bi bi-file-earmark-excel text-success"></i> Export Excel</a>
+                <a class="btn btn-default btn-sm" id="pmxPdf" href="#"><i class="bi bi-file-earmark-pdf text-danger"></i> Export PDF</a>
+            }
+            @if (Model.CanPrint)
+            {
+                <button type="button" class="btn btn-default btn-sm" id="pmxPrintBtn"><i class="bi bi-printer"></i> Print</button>
+            }
+            <div class="btn-group pmx-colvis">
+                <button type="button" class="btn btn-default btn-sm" id="pmxColBtn"><i class="bi bi-layout-three-columns"></i> Columns</button>
+                <div class="pmx-colpanel" id="pmxColPanel" hidden></div>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-danger">@Model.Error</div> }
+    @if (TempData["GlobalError"] != null) { <div class="alert alert-danger">@TempData["GlobalError"]</div> }
+
+    <form id="pmxForm" class="pmx-filters" autocomplete="off">
+        <div class="row">
+            <div class="col-md-2 form-group">
+                <label>Salary Period <span class="text-danger">*</span></label>
+                <input type="month" id="pmxPeriod" class="form-control" value="@DateTime.Today.ToString("yyyy-MM")" required />
+            </div>
+            <div class="col-md-10 form-group">
+                @await Component.InvokeAsync("BranchEmployeeFilter", new { options = new APP.ViewComponents.BranchEmployeeFilterOptions
+                {
+                    Id = "pmxBef",
+                    ShowStatus = false,
+                    ShowSearchButton = false, ShowClearButton = false, PreselectFromQuery = false,
+                    BranchName = "BranchIds", DepartmentName = "DepartmentId", EmployeeName = "EmployeeId", StatusName = "EmploymentStatus"
+                } })
+            </div>
+            <div class="col-md-3 form-group">
+                <label>Designation</label>
+                <select id="pmxDesignation" class="form-control">@Html.Raw(Opts(Model.Lookups.Designations, "All Designations"))</select>
+            </div>
+            <div class="col-md-4 form-group">
+                <label>View</label>
+                <div class="pmx-radios">
+                    <label class="radio-inline"><input type="radio" name="pmxView" value="monthly" checked /> Monthly</label>
+                    <label class="radio-inline"><input type="radio" name="pmxView" value="annual" /> Annual</label>
+                    <label class="radio-inline"><input type="radio" name="pmxView" value="both" /> Both</label>
+                </div>
+            </div>
+            <div class="col-md-5 form-group pmx-btnrow">
+                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel-fill"></i> Apply Filters</button>
+                <button type="button" class="btn btn-default btn-sm" id="pmxReset"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+                <span id="pmxStatus" class="text-muted" style="margin-left:10px"></span>
+            </div>
+        </div>
+    </form>
+
+    <div id="pmxMessages"></div>
+    <div class="pmx-wrap" id="pmxWrap"><div class="pmx-empty text-muted">Choose the salary period and click <b>Apply Filters</b>.</div></div>
+    <div class="pmx-pager" id="pmxPager"></div>
+    <footer class="pmx-footer" id="pmxFooter">
+        <div class="pmx-f-grid">
+            <section class="pmx-f-col">
+                <h6><i class="bi bi-info-circle"></i> Report Information</h6>
+                <ul>
+                    <li>All amounts are in <b>&#8377; Indian Rupees</b>.</li>
+                    <li><b>&ndash;</b> (dash) = component not applicable / not assigned to the employee.</li>
+                    <li><b>0.00</b> = component applicable but the amount is nil.</li>
+                    <li>Annual = monthly &times; 12; employer cost of CTC-policy structures uses the stored annual figure.</li>
+                </ul>
+            </section>
+            <section class="pmx-f-col">
+                <h6><i class="bi bi-palette"></i> Component Legend</h6>
+                <div class="pmx-legend">
+                    <span><i class="pmx-sw sw-e"></i> Earnings (A)</span>
+                    <span><i class="pmx-sw sw-d"></i> Employee Deductions (B)</span>
+                    <span><i class="pmx-sw sw-c"></i> Employer Cost &ndash; Inside CTC (C)</span>
+                    <span><i class="pmx-sw sw-s"></i> CTC Summary (Net = A &minus; B, CTC = A + C)</span>
+                </div>
+            </section>
+            <section class="pmx-f-col">
+                <h6><i class="bi bi-clock-history"></i> Report Generated</h6>
+                <div class="pmx-kv"><span>Generated on</span><b id="pmxFGen">&ndash;</b></div>
+                <div class="pmx-kv"><span>Generated by</span><b>@(Context.Session.GetString("FullName") ?? User.Identity?.Name ?? "-")</b></div>
+                <div class="pmx-kv"><span>Salary period</span><b id="pmxFPeriod">&ndash;</b></div>
+            </section>
+        </div>
+        <div class="pmx-f-brand">
+            <img src="~/images/PT-03.png" alt="PROSAEC Total" />
+            <span>&copy; 2015 Prosaec Total Pvt. Ltd. &middot; Confidential &ndash; for authorised HR / management use.</span>
+        </div>
+    </footer>
+</div>
+</div>
+
+<div id="pmxPrint" class="pmx-print-host"></div>
+
+@section Scripts {
+    <script>
+        window.PMX_CFG = {
+            dataUrl: '@Url.Action("Data", "PayrollMatrixReport")',
+            printUrl: '@Url.Action("PrintData", "PayrollMatrixReport")',
+            excelUrl: '@Url.Action("ExportExcel", "PayrollMatrixReport")',
+            pdfUrl: '@Url.Action("ExportPdf", "PayrollMatrixReport")'
+        };
+    </script>
+    <script src="~/js/payroll-matrix.js" asp-append-version="true"></script>
+}

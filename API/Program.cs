@@ -311,6 +311,7 @@ builder.Services.AddScoped<ICityService, CityService>();
 builder.Services.AddScoped<IDropdownService,DropdownService>();
 builder.Services.AddScoped<IDropdownSearchService, DropdownSearchService>();
 builder.Services.AddScoped<Application.Interfaces.IBranchEmployeeService, Application.Services.BranchEmployeeService>();
+builder.Services.AddScoped<Application.Interfaces.Payroll.IPayrollMatrixReportService, Application.Services.PayrollService.PayrollMatrixReportService>();
 builder.Services.AddScoped<IShiftService, ShiftService>();
 builder.Services.AddScoped<IEmployeeShiftMappingService, EmployeeShiftMappingService>();
 builder.Services.AddScoped<IHolidayGroupService, HolidayGroupService>();

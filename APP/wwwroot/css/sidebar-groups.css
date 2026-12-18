@@ -1,0 +1,25 @@
+/* Compact grouped sub-menus (used by the Payroll sidebar group, see Views/Shared/_SidebarNavItem.cshtml).
+   Keeps the existing navy theme; only tightens height/spacing of the group headers and their items. */
+body:not(.sidebar-xs) .navigation-main li.nav-group{margin:0}
+body:not(.sidebar-xs) .navigation-main li>ul>li.nav-group>a{height:40px;padding:0 10px 0 10px;border-radius:6px;font-size:13px;color:#dfe6f2;
+  font-weight:500}
+body:not(.sidebar-xs) .navigation-main li>ul>li.nav-group>a>i:first-child{margin-right:9px;font-size:16px;min-width:18px;opacity:.9}
+body:not(.sidebar-xs) .navigation-main li>ul>li.nav-group>a:after{content:"\f282";font-family:"bootstrap-icons";font-size:11px;margin-left:auto;
+  opacity:.65;transition:transform .2s ease}
+body:not(.sidebar-xs) .navigation-main li>ul>li.nav-group.active>a:after{transform:rotate(180deg)}
+body .navigation-main li>ul>li.nav-group.active>a,
+body .navigation-main li>ul>li.nav-group.active>a:hover{background:rgba(255,255,255,.08);color:#fff;font-weight:600}
+body .navigation-main li>ul>li.nav-group>a:focus-visible,
+body .navigation-main li>ul>li.nav-group li>a:focus-visible{outline:2px solid #4e9cff;outline-offset:-2px}
+
+/* items inside a group */
+body:not(.sidebar-xs) .navigation-main li.nav-group>ul{margin:1px 0 3px 0;padding:2px 0 2px 12px;background:transparent;border-radius:0;
+  position:relative}
+body:not(.sidebar-xs) .navigation-main li.nav-group>ul:before{content:"";position:absolute;left:18px;top:2px;bottom:2px;width:1px;background:rgba(255,255,255,.12)}
+body:not(.sidebar-xs) .navigation-main li.nav-group>ul>li>a{height:34px;padding:0 10px 0 16px;border-radius:6px;font-size:13px;color:#b4c0d4}
+body:not(.sidebar-xs) .navigation-main li.nav-group>ul>li>a>i:first-child{margin-right:8px;font-size:14px;min-width:15px;opacity:.8}
+body:not(.sidebar-xs) .navigation-main li.nav-group>ul>li>a .nav-label{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body .navigation-main li.nav-group>ul>li>a:hover{background:rgba(255,255,255,.06);color:#fff}
+body .navigation-main li.nav-group>ul>li.active>a,
+body .navigation-main li.nav-group>ul>li.active>a:hover{background:var(--hx-blue-soft,rgba(31,98,214,.28));color:#fff;font-weight:600}
+.navigation-main li.nav-group>ul{overflow:hidden}

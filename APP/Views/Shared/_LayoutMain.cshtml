@@ -434,6 +434,9 @@
 
 	<!-- Compact sticky header + modern sidebar (loaded last so it refines the styles above) -->
 	<link href="~/css/layout-header-sidebar.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<!-- Compact grouped sub-menus (Payroll) - loaded after the sidebar theme so it can tighten it. -->
+	<link href="~/css/sidebar-groups.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<link href="~/css/app-footer.css" rel="stylesheet" type="text/css" asp-append-version="true">
 </head>
 
 <body>
@@ -673,8 +676,12 @@
 					@RenderBody()
 
 				<!-- Footer -->
-				<div class="footer text-muted">
-					&copy; 2015. <a href="https://prosaectotal.com/">Prosaec Total PVT. LTD. </a>
+				<div class="footer text-muted app-footer">
+					<div class="app-footer-brand">
+						<img src="~/images/PT-03.png" alt="PROSAEC Total" />
+						<span>&copy; 2015 <a href="https://prosaectotal.com/" target="_blank" rel="noopener">Prosaec Total Pvt. Ltd.</a> All rights reserved.</span>
+					</div>
+					<div class="app-footer-note">HRMS Suite &middot; Confidential &ndash; for authorised use only</div>
 				</div>
 				<!-- /footer -->
 				</div>
@@ -710,6 +717,18 @@
 						localStorage.setItem('hrmsSidebarXs', collapsed ? '1' : '0');
 					}, 0);
 				} catch (e) { /* localStorage unavailable - collapse still works, just doesn't persist */ }
+			});
+
+			// ---- Grouped sub-menus (Payroll): one group open at a time ----
+			// app.js already toggles the clicked group (class "active" + slideToggle); this only closes the
+			// sibling groups and keeps aria-expanded in sync. Open state on load comes from the server (active page).
+			$(document).on('click', '.navigation-main li.nav-group > a', function () {
+				var $li = $(this).parent('li');
+				$li.siblings('li.nav-group.active').removeClass('active').children('ul').slideUp(250)
+					.end().children('a').attr('aria-expanded', 'false');
+				setTimeout(function () {
+					$li.children('a').attr('aria-expanded', $li.hasClass('active') ? 'true' : 'false');
+				}, 0);
 			});
 
 			// ---- Mobile drawer: tap-outside-to-close + auto-close after

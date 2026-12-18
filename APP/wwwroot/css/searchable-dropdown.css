@@ -25,3 +25,8 @@
 .has-error .select2-selection--single, .select2-container.sd-invalid .select2-selection--single { border-color: #d92d20; }
 .input-group .select2-container { flex: 1 1 auto; }
 @media (max-width: 576px) { .sd-desc { padding-left: 0; } .select2-dropdown { max-width: 92vw; } }
+/* theme (Limitless) adds its own clear/search glyphs via pseudo elements -> hide them, the skin above already draws one of each */
+.select2-container .select2-selection__clear::before, .select2-container .select2-selection__clear::after { content: none !important; display: none !important; }
+.select2-container .select2-selection--single .select2-selection__clear + .select2-selection__clear { display: none !important; }
+.select2-search--dropdown::before, .select2-search--dropdown::after { content: none !important; display: none !important; }
+.select2-search--dropdown > i, .select2-search--dropdown > .icon-search4 { display: none !important; }

@@ -455,6 +455,9 @@ namespace Domain.Helper
         public const string PAYROLL_REGISTER = "PAYROLL_REGISTER";
         public const string PAYROLL_REGISTER_CONTROLLER = "Payroll";
         public const string PAYROLL_REGISTER_ACTION = "Report";
+        public const string PAYROLL_MATRIX = "PAYROLL_MATRIX";
+        public const string PAYROLL_MATRIX_CONTROLLER = "PayrollMatrixReport";
+        public const string PAYROLL_MATRIX_ACTION = ACTION_INDEX;
 
         // Payslip is opened per-payroll (Payroll/Payslip), not a top-level menu.
         public const string PAYSLIP = "PAYSLIP";

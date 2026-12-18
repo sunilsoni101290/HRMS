@@ -15,6 +15,21 @@
 
     var defaultIcon = level == 0 ? (hasChild ? "bi bi-grid" : "bi bi-circle") : "bi bi-dot";
     var icon = string.IsNullOrEmpty(item.Icon) ? defaultIcon : item.Icon;
+
+    // Payroll sidebar grouping (presentation only). The Payroll entries keep their DB rows, routes and
+    // role filtering; here the already-filtered children are just bucketed into collapsible groups by name.
+    // Anything not listed below is still rendered (as a plain item after the groups), so nothing is ever hidden.
+    var payrollGroups = new List<(string Title, string Icon, string[] Names)>
+    {
+        ("Configuration & Masters", "bi bi-sliders", new[] { "Salary Component", "Component Master", "Salary Structure", "CTC Salary Policies", "CTC Statutory Configuration" }),
+        ("Employee Salary Setup",   "bi bi-person-gear", new[] { "Salary Assignments", "CTC Builder" }),
+        ("Payroll Operations",      "bi bi-cpu", new[] { "Payroll Processing", "Payslip", "Reset Salary Configurations" }),
+        ("Stipend Management",      "bi bi-mortarboard", new[] { "Stipend Salary Structure", "Stipend Assignment", "Stipend Processing", "Stipend Payslip" }),
+        ("Reports & Dashboard",     "bi bi-bar-chart-line", new[] { "Payroll Dashboard", "Payroll Register", "Employee Salary Component Matrix" })
+    };
+    // Hidden from the sidebar only (pages/routes/permissions untouched; reachable by URL and from other pages).
+    var payrollHidden = new[] { "CTC Salary Policies", "Component Master" };
+    bool groupPayroll = level == 0 && hasChild && string.Equals(item.Name?.Trim(), "Payroll", StringComparison.OrdinalIgnoreCase);
     var liClass = string.Join(" ", new[] { hasChild ? "has-children" : "", isActive ? "active" : "", "nav-level-" + level }.Where(x => x != ""));
 }
 <li class="@liClass">
@@ -25,16 +40,61 @@
             <span class="nav-label">@item.Name</span>
         </a>
         <ul style="@(isActive ? "display:block;" : "")">
-            @foreach (var child in children)
+            @if (groupPayroll)
             {
-                @await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
+                children = children.Where(x => !payrollHidden.Contains((x.Name ?? "").Trim(), StringComparer.OrdinalIgnoreCase)).ToList();
+                var placed = new HashSet<string>();
+                foreach (var g in payrollGroups)
                 {
-                    Item = child,
-                    Menus = Model.Menus,
-                    CurrentPath = Model.CurrentPath,
-                    FavoriteIds = Model.FavoriteIds,
-                    Level = level + 1
-                })
+                    var members = children.Where(x => g.Names.Contains((x.Name ?? "").Trim(), StringComparer.OrdinalIgnoreCase)).ToList();
+                    if (!members.Any()) continue;
+                    foreach (var m in members) placed.Add(m.Id);
+                    bool groupActive = members.Any(m => Model.IsActive(m, p => Url.Content(p)));
+                    <li class="has-children nav-group nav-level-1 @(groupActive ? "active" : "")">
+                        <a href="#" data-label="@g.Title" title="@g.Title" aria-haspopup="true" aria-expanded="@(groupActive ? "true" : "false")">
+                            <i class="@g.Icon"></i>
+                            <span class="nav-label">@g.Title</span>
+                        </a>
+                        <ul style="@(groupActive ? "display:block;" : "")">
+                            @foreach (var m in members)
+                            {
+                                @await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
+                                {
+                                    Item = m,
+                                    Menus = Model.Menus,
+                                    CurrentPath = Model.CurrentPath,
+                                    FavoriteIds = Model.FavoriteIds,
+                                    Level = level + 2
+                                })
+                            }
+                        </ul>
+                    </li>
+                }
+                foreach (var child in children.Where(x => !placed.Contains(x.Id)))
+                {
+                    @await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
+                    {
+                        Item = child,
+                        Menus = Model.Menus,
+                        CurrentPath = Model.CurrentPath,
+                        FavoriteIds = Model.FavoriteIds,
+                        Level = level + 1
+                    })
+                }
+            }
+            else
+            {
+                foreach (var child in children)
+                {
+                    @await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
+                    {
+                        Item = child,
+                        Menus = Model.Menus,
+                        CurrentPath = Model.CurrentPath,
+                        FavoriteIds = Model.FavoriteIds,
+                        Level = level + 1
+                    })
+                }
             }
         </ul>
     }

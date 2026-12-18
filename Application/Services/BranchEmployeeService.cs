@@ -186,12 +186,7 @@ namespace Application.Services
             var term = f.Search?.Trim();
             if (term != null && term.Length > 100) term = term[..100];
 
-            // Do not dump the whole company: an "All Branches" user must pick a branch/department or type something.
-            if (string.IsNullOrEmpty(f.EmployeeId) && branches.Count == 0 && string.IsNullOrEmpty(f.DepartmentId) && (term == null || term.Length < 2))
-            {
-                result.Hint = scope.AllBranches ? "Select a branch or type 2+ characters to search employees" : "No branch is assigned to your account";
-                return result;
-            }
+            // Results are paged (20 per page) and searchable, so an "All Branches" user can open the list directly.
 
             var q = ApplyScope(_db.Employees.AsNoTracking(), scope);
             if (!string.IsNullOrEmpty(f.EmployeeId)) q = q.Where(e => e.Id == f.EmployeeId);

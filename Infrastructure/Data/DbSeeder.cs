@@ -1596,6 +1596,12 @@ namespace Infrastructure.Data
                 AppFeatureConstants.PAYROLL, "bi bi-file-earmark-spreadsheet", AppFeatureType.Report, 74,
                 canExport: true, canPrint: true);
 
+            // Employee-wise CTC & Salary Component Matrix (read-only report)
+            Def("Employee Salary Component Matrix", AppFeatureConstants.PAYROLL_MATRIX,
+                AppFeatureConstants.PAYROLL_MATRIX_CONTROLLER, AppFeatureConstants.PAYROLL_MATRIX_ACTION,
+                AppFeatureConstants.PAYROLL, "bi bi-table", AppFeatureType.Report, 74,
+                canExport: true, canPrint: true);
+
             // Retire the broken Payslip menu (opened per-payroll instead)
             Def("Payslip", AppFeatureConstants.PAYSLIP,
                 AppFeatureConstants.PAYSLIP_CONTROLLER, AppFeatureConstants.PAYSLIP_ACTION,
