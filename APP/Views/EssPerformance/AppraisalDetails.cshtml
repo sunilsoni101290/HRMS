@@ -1,0 +1,43 @@
+@using Application.DTOs.Performance
+@model AppraisalDto
+@{ ViewData["Title"] = "Appraisal"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>@Model.CycleName - @Model.EmployeeName</h4><p>@Model.Status &middot; goal progress @Model.GoalProgress% across @Model.GoalCount goal(s)</p></div>
+        <div class="ess-actions"><a class="btn btn-default" asp-action="Appraisals">Back</a></div></div>
+    @await Html.PartialAsync("_Flash")
+    <div class="ess-card"><header><h5>Self review</h5></header><div class="body">
+    @if (Model.CanSelf)
+    {
+        <form asp-action="SelfReview" method="post" data-once="1">
+            <input type="hidden" name="id" value="@Model.Id" />
+            <div class="form-group"><label>Rating (1-5)</label><select name="rating" class="form-control" style="width:120px" required><option value="">Select</option>@for (var i = 1; i <= 5; i++) { <option value="@i">@i</option> }</select></div>
+            <div class="form-group"><label>Comments on your year</label><textarea name="comments" class="form-control" rows="4" maxlength="2000" required></textarea></div>
+            <button class="btn bg-primary" data-confirm="Submit your self review? You cannot change it afterwards.">Submit self review</button>
+        </form>
+    }
+    else if (Model.SelfRating.HasValue) { <p><strong>Rating @Model.SelfRating</strong></p><p>@Model.SelfComments</p> }
+    else { <div class="ess-empty">Not submitted yet.</div> }
+    </div></div>
+
+    @if (Model.CanManager)
+    {
+        <div class="ess-card"><header><h5>Manager review</h5></header><div class="body">
+            <form asp-action="ManagerReview" method="post" data-once="1">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <div class="form-group"><label>Rating (1-5)</label><select name="rating" class="form-control" style="width:120px" required><option value="">Select</option>@for (var i = 1; i <= 5; i++) { <option value="@i">@i</option> }</select></div>
+                <div class="form-group"><label>Comments</label><textarea name="comments" class="form-control" rows="4" maxlength="2000" required></textarea></div>
+                <button class="btn bg-primary" data-confirm="Submit your review to HR?">Submit to HR</button>
+            </form>
+        </div></div>
+    }
+    else if (Model.ManagerRating.HasValue)
+    {
+        <div class="ess-card"><header><h5>Manager review</h5></header><div class="body"><p><strong>Rating @Model.ManagerRating</strong></p><p>@Model.ManagerComments</p></div></div>
+    }
+    @if (Model.FinalRating.HasValue)
+    {
+        <div class="ess-card"><header><h5>Final rating</h5></header><div class="body"><p><strong>@Model.FinalRating / 5</strong></p><p>@Model.HrRemarks</p></div></div>
+    }
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

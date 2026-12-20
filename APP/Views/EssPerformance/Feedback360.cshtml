@@ -1,0 +1,25 @@
+@using Application.DTOs.Performance
+@model List<Feedback360TaskDto>
+@{ ViewData["Title"] = "360 Feedback"; var r = (Feedback360ResultDto)ViewBag.Result; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>360 Feedback</h4><p>Feedback you have been asked to give, and the combined feedback about you.</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    <div class="ess-card"><header><h5>Waiting for your feedback</h5></header><div class="ess-scroll"><table class="ess-table">
+        <thead><tr><th>About</th><th>Your role</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var t in Model) { <tr><td>@t.SubjectName</td><td>@t.Relationship</td><td><a class="btn btn-xs bg-primary" asp-action="Feedback360Submit" asp-route-id="@t.Id">Give feedback</a></td></tr> }
+        @if (Model.Count == 0) { <tr><td colspan="3" class="ess-empty">No feedback requests for you.</td></tr> }
+        </tbody></table></div></div>
+    <div class="ess-card"><header><h5>Feedback about me</h5></header><div class="body">
+    @if (!r.Enough) { <div class="ess-empty">@r.Submitted of at least @r.MinResponses responses received. Results appear once enough people have replied, so no one can be identified.</div> }
+    else
+    {
+        <p><strong>Average rating @r.Average / 5</strong> from @r.Submitted reviewers</p>
+        <p>@foreach (var g in r.ByRelationship) { <span class="label label-default" style="margin-right:6px">@g.Key: @g.Value</span> }</p>
+        <h6>Strengths</h6><ul>@foreach (var s in r.Strengths) { <li>@s</li> }</ul>
+        <h6>Areas to improve</h6><ul>@foreach (var s in r.Improvements) { <li>@s</li> }</ul>
+    }
+    </div></div>
+</div>

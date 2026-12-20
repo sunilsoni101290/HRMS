@@ -1,0 +1,40 @@
+@using Application.DTOs.Ess
+@model ProfileChangeDetailDto
+@{ ViewData["Title"] = "Review " + Model.RequestNo; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head">
+        <div><h4><i class="icon-file-text2"></i> @Model.RequestNo <span class="ess-badge @Model.Status.ToLowerInvariant()">@Model.Status</span></h4>
+            <p>@Model.EmployeeName (@Model.EmployeeCode) &middot; @(Model.Department ?? "-") &middot; @Model.Category &middot; submitted @Model.SubmittedOn.ToLocalTime().ToString("dd MMM yyyy HH:mm")</p></div>
+        <div class="ess-actions"><a class="btn btn-default" asp-action="Index">Back to queue</a></div>
+    </div>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="ess-card">
+        <div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Field</th><th>Current value</th><th>Requested value</th></tr></thead>
+            <tbody>@foreach (var i in Model.Items) { <tr><td>@i.FieldLabel</td><td class="old">@(string.IsNullOrEmpty(i.OldValue) ? "-" : i.OldValue)</td><td class="new">@(string.IsNullOrEmpty(i.NewValue) ? "(cleared)" : i.NewValue)</td></tr> }</tbody>
+        </table></div>
+        <div class="body">
+            @if (!string.IsNullOrEmpty(Model.Reason)) { <p><strong>Employee's reason:</strong> @Model.Reason</p> }
+            @if (Model.ReviewedOn.HasValue) { <p><strong>Reviewed:</strong> @Model.ReviewedOn.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")@(string.IsNullOrEmpty(Model.ReviewRemarks) ? "" : " - " + Model.ReviewRemarks)</p> }
+        </div>
+    </div>
+    @if (Model.IsOwn && Model.Status == "Pending") { <div class="ess-note">This is your own request. Another approver must review it.</div> }
+    @if (Model.CanReview)
+    {
+        <form asp-action="Review" method="post" class="ess-card">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <div class="body">
+                <div class="form-group"><label class="control-label" for="remarks">Remarks (required when rejecting)</label>
+                    <textarea id="remarks" name="remarks" class="form-control" rows="2" maxlength="500"></textarea></div>
+            </div>
+            <div class="ess-pager" style="justify-content:flex-end;gap:8px">
+                <button type="submit" name="approve" value="false" class="btn btn-danger" data-once="1">Reject</button>
+                <button type="submit" name="approve" value="true" class="btn bg-success" data-once="1">Approve &amp; apply</button>
+            </div>
+        </form>
+    }
+</div>
+@section Scripts { <script src="~/js/ess-common.js" asp-append-version="true"></script> }

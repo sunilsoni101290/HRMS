@@ -1,0 +1,212 @@
+﻿@model Application.DTOs.Training.TraineePortalDashboardDto
+@{
+    ViewData["Title"] = "Trainee Dashboard";
+    var p = Model.Profile; var k = Model.Kpis; var a = Model.Attendance;
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd MMM yyyy") : "-";
+    string V(string? s) => string.IsNullOrWhiteSpace(s) ? "-" : s!;
+    var initials = string.Concat((p.FullName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpperInvariant(x[0])));
+    string StatusCls(string s) => s == "In Training" || s == "Registered" ? "" : (s == "Completed" || s == "Converted") ? "info" : (s == "On Hold" || s == "Extended") ? "warn" : "bad";
+    var overall = Model.ActiveTrainings.Count == 0 ? 0 : (int)Math.Round(Model.ActiveTrainings.Average(x => x.ProgressPercent));
+    var today = DateTime.Today;
+    var first = new DateTime(today.Year, today.Month, 1);
+    var lead = (int)first.DayOfWeek;
+    var days = DateTime.DaysInMonth(today.Year, today.Month);
+    var marked = new HashSet<DateTime>(Model.SessionDates);
+}
+
+<div class="tp-page-h">
+    <div>
+        <h3><i class="bi bi-speedometer2"></i> Trainee Dashboard</h3>
+        <p>Your training, attendance and assessments at a glance.</p>
+    </div>
+</div>
+
+<div class="tp-top">
+    <div class="tp-card tp-welcome">
+        <div class="tp-photo">@initials</div>
+        <div style="min-width:0">
+            <h3>@p.FullName</h3>
+            <div class="sub">@p.TraineeCode &nbsp;|&nbsp; <span class="tp-pill @StatusCls(p.Status)">@p.Status</span></div>
+            <dl class="tp-kv">
+                <dt>Program</dt><dd>@V(p.Program)</dd>
+                <dt>Batch</dt><dd>@V(p.Batch)</dd>
+                <dt>Trainer</dt><dd>@V(p.Trainer)</dd>
+                <dt>Category</dt><dd>@V(p.Category)</dd>
+                <dt>Department</dt><dd>@V(p.Department)</dd>
+                <dt>Branch</dt><dd>@V(p.Branch)</dd>
+                <dt>Manager</dt><dd>@V(p.ReportingManager)</dd>
+                <dt>Joined</dt><dd>@Dt(p.JoiningDate)</dd>
+                <dt>Training</dt><dd>@Dt(p.TrainingStartDate) to @Dt(p.ExpectedEndDate)</dd>
+            </dl>
+        </div>
+    </div>
+
+    <div class="tp-kpis">
+        <div class="tp-card tp-kpi"><span class="ic ic-blue"><i class="bi bi-journal-bookmark"></i></span><div><small>Enrolled Programs</small><b>@k.EnrolledPrograms</b></div></div>
+        <div class="tp-card tp-kpi"><span class="ic ic-green"><i class="bi bi-layers"></i></span><div><small>Active Programs</small><b>@k.ActivePrograms</b></div></div>
+        <div class="tp-card tp-kpi"><span class="ic ic-purple"><i class="bi bi-check2-circle"></i></span><div><small>Completed Programs</small><b>@k.CompletedPrograms</b></div></div>
+        <div class="tp-card tp-kpi"><span class="ic ic-teal"><i class="bi bi-calendar-check"></i></span><div><small>Attendance</small><b>@(k.AttendancePercent.HasValue ? k.AttendancePercent.Value.ToString("0.#") + "%" : "-")</b></div></div>
+        <div class="tp-card tp-kpi"><span class="ic ic-amber"><i class="bi bi-clipboard-check"></i></span><div><small>Pending Assessments</small><b>@k.PendingAssessments</b></div></div>
+        <div class="tp-card tp-kpi"><span class="ic ic-purple"><i class="bi bi-award"></i></span><div><small>Certificates Earned</small><b>@k.CertificatesEarned</b></div></div>
+    </div>
+</div>
+
+<div class="tp-grid">
+    <div class="tp-card c4">
+        <h4>My Training Progress</h4>
+        <div class="tp-row">
+            <div class="tp-ring" style="background:conic-gradient(var(--tp-green) @((overall * 3.6).ToString(System.Globalization.CultureInfo.InvariantCulture))deg,#e8eef8 0)"><div>@(overall)%<small>Overall</small></div></div>
+            <div style="flex:1">
+                @if (Model.ActiveTrainings.Count == 0) { <div class="tp-empty">No active training.</div> }
+                else
+                {
+                    var t0 = Model.ActiveTrainings[0];
+                    <dl class="tp-stat">
+                        <dt>Sessions completed</dt><dd>@t0.SessionsCompleted / @t0.SessionsTotal</dd>
+                        <dt>Sessions attended</dt><dd>@t0.SessionsAttended</dd>
+                    </dl>
+                }
+            </div>
+        </div>
+        <div class="tp-note">Progress is based on completed sessions. Assignments and assessments join the calculation in later phases.</div>
+    </div>
+
+    <div class="tp-card c5">
+        <h4>My Active Training Programs (@Model.ActiveTrainings.Count)</h4>
+        @if (Model.ActiveTrainings.Count == 0) { <div class="tp-empty">You are not enrolled in an active batch yet.</div> }
+        else
+        {
+            <ul class="tp-list">
+                @foreach (var t in Model.ActiveTrainings)
+                {
+                    <li>
+                        <div class="t">@t.ProgramName <span class="tp-pill @(t.Status == "Ongoing" ? "" : "info")" style="float:right">@t.Status</span></div>
+                        <div class="m">Batch @t.BatchCode | @Dt(t.StartDate) to @Dt(t.EndDate)</div>
+                        <div class="tp-row" style="gap:8px;margin-top:4px"><div class="tp-bar" style="flex:1"><i style="width:@(t.ProgressPercent)%"></i></div><b>@(t.ProgressPercent)%</b></div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="tp-card c3">
+        <h4>Training Calendar <small class="m" style="font-weight:500">@today.ToString("MMMM yyyy")</small></h4>
+        <table class="tp-cal">
+            <tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr>
+            @{ var cell = 0; }
+            @for (var row = 0; row < 6; row++)
+            {
+                <tr>
+                    @for (var col = 0; col < 7; col++, cell++)
+                    {
+                        var dayNo = cell - lead + 1;
+                        if (dayNo < 1 || dayNo > days) { <td class="mute">&nbsp;</td> }
+                        else
+                        {
+                            var d = new DateTime(today.Year, today.Month, dayNo);
+                            <td class="@(d == today ? "today" : "") @(marked.Contains(d) ? "has" : "")"><span>@dayNo</span></td>
+                        }
+                    }
+                </tr>
+                if (cell - lead >= days) { break; }
+            }
+        </table>
+        <div class="tp-note"><span style="color:var(--tp-green)">&#9679;</span> Training session</div>
+    </div>
+</div>
+
+<div class="tp-grid">
+    <div class="tp-card c5">
+        <h4>Today &amp; Upcoming Sessions</h4>
+        @if (Model.TodaySessions.Count == 0 && Model.UpcomingSessions.Count == 0) { <div class="tp-empty">No sessions scheduled.</div> }
+        else
+        {
+            <ul class="tp-list">
+                @foreach (var s in Model.TodaySessions.Concat(Model.UpcomingSessions))
+                {
+                    <li>
+                        <div class="t">@s.Title
+                            @if (s.Date.Date == today) { <span class="tp-pill info" style="float:right">Today</span> }
+                            else { <span class="tp-pill warn" style="float:right">@s.Date.ToString("ddd dd MMM")</span> }
+                        </div>
+                        <div class="m">@s.Start - @s.End | @(s.Location ?? "Location not set") | Trainer: @(s.Trainer ?? "-") | @s.Batch</div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="tp-card c3">
+        <h4>Attendance Summary</h4>
+        @if (a.Total == 0) { <div class="tp-empty">No attendance marked yet.</div> }
+        else
+        {
+            <dl class="tp-stat">
+                <dt>Sessions marked</dt><dd>@a.Total</dd>
+                <dt>Present</dt><dd>@a.Present</dd>
+                <dt>Late</dt><dd>@a.Late</dd>
+                <dt>Absent</dt><dd>@a.Absent</dd>
+                <dt>Excused</dt><dd>@a.Excused</dd>
+                <dt>Attendance</dt><dd>@(a.Percent.HasValue ? a.Percent.Value.ToString("0.#") + "%" : "-")</dd>
+                <dt>Training hours</dt><dd>@a.Hours.ToString("0.#") h</dd>
+            </dl>
+        }
+    </div>
+
+    <div class="tp-card c4">
+        <h4>Pending Activities</h4>
+        <div class="tp-act">
+            <div><b>@Model.PendingAssessments.Count</b>Assessments</div>
+            <div><b>@Model.FeedbackPending</b>Feedback</div>
+            <div><b>-</b>Assignments</div>
+        </div>
+        @if (Model.PendingAssessments.Count > 0)
+        {
+            <ul class="tp-list" style="margin-top:8px">
+                @foreach (var x in Model.PendingAssessments)
+                {
+                    <li><div class="t">@x.Title</div><div class="m">@x.AssessmentType | @x.Date.ToString("dd MMM yyyy") | Max @x.MaxMarks.ToString("0.##"), Pass @x.PassMarks.ToString("0.##")</div></li>
+                }
+            </ul>
+        }
+        <div class="tp-note">Assignments appear here from Phase 4.</div>
+    </div>
+</div>
+
+<div class="tp-grid">
+    <div class="tp-card c6">
+        <h4>Recent Learning Materials</h4>
+        @if (Model.RecentMaterials.Count == 0) { <div class="tp-empty">No materials published for your program yet.</div> }
+        else
+        {
+            <ul class="tp-list">
+                @foreach (var m in Model.RecentMaterials)
+                {
+                    <li>
+                        <div class="t">@m.Title <span class="tp-pill info" style="float:right">@m.MaterialType</span></div>
+                        <div class="m">@m.Program | @m.UploadedOn.ToString("dd MMM yyyy")</div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="tp-card c6">
+        <h4>Stipend Summary</h4>
+        @if (Model.Stipend == null) { <div class="tp-empty">No approved stipend yet.</div> }
+        else
+        {
+            var s = Model.Stipend;
+            <dl class="tp-stat">
+                <dt>Period</dt><dd>@s.Period</dd>
+                <dt>Paid days</dt><dd>@s.PayableDays.ToString("0.##")</dd>
+                <dt>Absent days</dt><dd>@s.AbsentDays.ToString("0.##")</dd>
+                <dt>Gross</dt><dd>@s.Gross.ToString("N2")</dd>
+                <dt>Deductions</dt><dd>@s.Deductions.ToString("N2")</dd>
+                <dt>Net payable</dt><dd>@s.Net.ToString("N2")</dd>
+                <dt>Status</dt><dd>@s.PaymentStatus</dd>
+            </dl>
+            <div class="tp-note">Read-only. Payslips are added in Phase 7.</div>
+        }
+    </div>
+</div>

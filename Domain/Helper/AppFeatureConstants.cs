@@ -429,6 +429,83 @@ namespace Domain.Helper
         public const string STIPEND_PAYSLIP_CONTROLLER = "StipendPayslip";
         public const string STIPEND_PAYSLIP_ACTION = ACTION_INDEX;
 
+        // Training & Development (Phase 1: masters + trainee registration)
+        public const string TRAINING = "TRAINING";
+        public const string TRAINING_MASTERS = "TRAINING_MASTERS";
+        public const string TRAINEE_MANAGEMENT = "TRAINEE_MANAGEMENT";
+
+        public const string TRAINING_CATEGORY = "TRAINING_CATEGORY";
+        public const string TRAINING_TYPE = "TRAINING_TYPE";
+        public const string TRAINING_SKILL = "TRAINING_SKILL";
+        public const string TRAINING_LOCATION = "TRAINING_LOCATION";
+        public const string TRAINING_TRAINER = "TRAINING_TRAINER";
+        public const string TRAINING_MASTERS_CONTROLLER = "TrainingMasters";
+        public const string TRAINING_CATEGORY_ACTION = "Categories";
+        public const string TRAINING_TYPE_ACTION = "Types";
+        public const string TRAINING_SKILL_ACTION = "Skills";
+        public const string TRAINING_LOCATION_ACTION = "Locations";
+        public const string TRAINING_TRAINER_ACTION = "Trainers";
+
+        public const string TRAINEE_CONTROLLER = "Trainee";
+        public const string TRAINEE_REGISTRATION = "TRAINEE_REGISTRATION";
+        public const string TRAINEE_REGISTRATION_ACTION = "Create";
+        public const string TRAINEE_LIST = "TRAINEE_LIST";
+        public const string TRAINEE_LIST_ACTION = ACTION_INDEX;
+        public const string TRAINEE_STATUS = "TRAINEE_STATUS";
+        public const string TRAINEE_STATUS_ACTION = "Status";
+        /// <summary>Not a menu item: gates trainee document list / upload / download / delete (sensitive).</summary>
+        public const string TRAINEE_DOCUMENTS = "TRAINEE_DOCUMENTS";
+
+        // Training & Development (Phase 2: planning)
+        public const string TRAINING_PLANNING = "TRAINING_PLANNING";
+        public const string TRAINING_PROGRAM = "TRAINING_PROGRAM";
+        public const string TRAINING_PROGRAM_CONTROLLER = "TrainingProgram";
+        public const string TRAINING_BATCH = "TRAINING_BATCH";
+        public const string TRAINING_BATCH_CONTROLLER = "TrainingBatch";
+        public const string TRAINING_SCHEDULE = "TRAINING_SCHEDULE";
+        public const string TRAINING_SCHEDULE_CONTROLLER = "TrainingSchedule";
+
+        // Training & Development (Phase 3: operations + assessment)
+        public const string TRAINING_OPERATIONS = "TRAINING_OPERATIONS";
+        public const string TRAINING_ATTENDANCE = "TRAINING_ATTENDANCE";
+        public const string TRAINING_ATTENDANCE_CONTROLLER = "TrainingAttendance";
+        public const string TRAINING_MATERIAL = "TRAINING_MATERIAL";
+        public const string TRAINING_MATERIAL_CONTROLLER = "TrainingMaterial";
+        public const string TRAINING_FEEDBACK = "TRAINING_FEEDBACK";
+        public const string TRAINING_FEEDBACK_CONTROLLER = "TrainingFeedback";
+        public const string TRAINING_EVALUATION = "TRAINING_EVALUATION";
+        public const string TRAINING_ASSESSMENT = "TRAINING_ASSESSMENT";
+        public const string TRAINING_ASSESSMENT_CONTROLLER = "TrainingAssessment";
+
+        // Training & Development (Phase 4: trainee stipend - reuses the Stipend Salary Structure master)
+        public const string TRAINING_STIPEND = "TRAINING_STIPEND";
+        public const string TRAINING_STIPEND_ASSIGNMENT = "TRAINING_STIPEND_ASSIGNMENT";
+        public const string TRAINING_STIPEND_ASSIGNMENT_CONTROLLER = "TrainingStipendAssignment";
+        public const string TRAINING_STIPEND_RUN = "TRAINING_STIPEND_RUN";
+        public const string TRAINING_STIPEND_RUN_CONTROLLER = "TrainingStipendRun";
+        public const string TRAINING_DASHBOARD = "TRAINING_DASHBOARD";
+        public const string TRAINING_DASHBOARD_CONTROLLER = "TrainingDashboard";
+        public const string TRAINING_REPORTS_GROUP = "TRAINING_REPORTS_GROUP";
+        public const string TRAINING_REPORTS = "TRAINING_REPORTS";
+        public const string TRAINING_REPORTS_CONTROLLER = "TrainingReports";
+
+        // Employee Self Service - profile change requests (HR approval queue)
+        public const string PROFILE_CHANGE_REQUESTS = "PROFILE_CHANGE_REQUESTS";
+        public const string PROFILE_CHANGE_REQUESTS_CONTROLLER = "ProfileChangeApproval";
+
+        // Employee Self Service - performance administration (appraisal cycles, skill master, 360 requests). Approve = HR rights.
+        public const string PERFORMANCE_ADMIN = "PERFORMANCE_ADMIN";
+        public const string PERFORMANCE_ADMIN_CONTROLLER = "PerformanceAdmin";
+        public const string TRAINING_COMPLETION_GROUP = "TRAINING_COMPLETION_GROUP";
+        public const string TRAINING_COMPLETION = "TRAINING_COMPLETION";
+        public const string TRAINING_COMPLETION_CONTROLLER = "TrainingCompletion";
+        public const string TRAINING_CERTIFICATE = "TRAINING_CERTIFICATE";
+        public const string TRAINING_CERTIFICATE_CONTROLLER = "TrainingCertificate";
+        public const string TRAINING_CERT_VERIFY = "TRAINING_CERT_VERIFY";
+        public const string TRAINING_CERT_VERIFY_CONTROLLER = "TrainingCertificateVerify";
+        public const string TRAINING_CONVERSION = "TRAINING_CONVERSION";
+        public const string TRAINING_CONVERSION_CONTROLLER = "TrainingConversion";
+
         public const string SALARY_STRUCTURE = "SALARY_STRUCTURE";
         public const string SALARY_STRUCTURE_CONTROLLER = "SalaryStructure";
         public const string SALARY_STRUCTURE_ACTION = ACTION_INDEX;

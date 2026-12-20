@@ -143,6 +143,51 @@ namespace Infrastructure
         public DbSet<OvertimeApprovalHistory> OvertimeApprovalHistories { get; set; }
         public DbSet<OvertimeWeeklySummary> OvertimeWeeklySummaries { get; set; }
 
+        // Training & Development (Phase 1: masters + trainee registration) - see Domain/Entities/TrainingMasters.cs, Trainee.cs.
+        public DbSet<TrainingCategory> TrainingCategories { get; set; }
+        public DbSet<TrainingType> TrainingTypes { get; set; }
+        public DbSet<TrainingSkill> TrainingSkills { get; set; }
+        public DbSet<TrainingLocation> TrainingLocations { get; set; }
+        public DbSet<TrainingTrainer> TrainingTrainers { get; set; }
+        public DbSet<TrainingAuditLog> TrainingAuditLogs { get; set; }
+        public DbSet<Trainee> Trainees { get; set; }
+        public DbSet<TraineeEducation> TraineeEducations { get; set; }
+        public DbSet<TraineeDocument> TraineeDocuments { get; set; }
+        public DbSet<TraineeStatusHistory> TraineeStatusHistories { get; set; }
+        public DbSet<TraineeUserMapping> TraineeUserMappings { get; set; }
+        public DbSet<TraineeEnrollmentRequest> TraineeEnrollmentRequests { get; set; }
+        public DbSet<TrainingCompletion> TrainingCompletions { get; set; }
+        public DbSet<TrainingCertificate> TrainingCertificates { get; set; }
+        public DbSet<TrainingConversion> TrainingConversions { get; set; }
+        public DbSet<EmployeeProfileChangeRequest> EmployeeProfileChangeRequests { get; set; }
+        public DbSet<EmployeeProfileChangeItem> EmployeeProfileChangeItems { get; set; }
+        public DbSet<PerfGoal> PerfGoals { get; set; }
+        public DbSet<PerfGoalUpdate> PerfGoalUpdates { get; set; }
+        public DbSet<AppraisalCycle> AppraisalCycles { get; set; }
+        public DbSet<PerfAppraisal> PerfAppraisals { get; set; }
+        public DbSet<PerfSkill> PerfSkills { get; set; }
+        public DbSet<PerfEmployeeSkill> PerfEmployeeSkills { get; set; }
+        public DbSet<PerfFeedback360> PerfFeedback360s { get; set; }
+        public DbSet<TrainingNomination> TrainingNominations { get; set; }
+        // Training Phase 2: planning
+        public DbSet<TrainingProgram> TrainingPrograms { get; set; }
+        public DbSet<TrainingProgramSkill> TrainingProgramSkills { get; set; }
+        public DbSet<TrainingBatch> TrainingBatches { get; set; }
+        public DbSet<TrainingBatchTrainee> TrainingBatchTrainees { get; set; }
+        public DbSet<TrainingSession> TrainingSessions { get; set; }
+
+        // Training Phase 3: operations
+        public DbSet<TrainingAttendance> TrainingAttendances { get; set; }
+        public DbSet<TrainingMaterial> TrainingMaterials { get; set; }
+        public DbSet<TrainingAssessment> TrainingAssessments { get; set; }
+        public DbSet<TrainingAssessmentResult> TrainingAssessmentResults { get; set; }
+        public DbSet<TrainingFeedback> TrainingFeedbacks { get; set; }
+
+        // Training Phase 4: trainee stipend
+        public DbSet<TraineeStipendAssignment> TraineeStipendAssignments { get; set; }
+        public DbSet<TraineeStipendRun> TraineeStipendRuns { get; set; }
+        public DbSet<TraineeStipendRunLine> TraineeStipendRunLines { get; set; }
+
         // Comp Off candidates ("System-detected, HR-approved") - created only
         // by CompOffDetectionService, reviewed (Approve/Reject) by HR - see
         // Domain/Entities/CompOffCandidate.cs / CompOffService.
@@ -1713,6 +1758,122 @@ namespace Infrastructure
                     .HasDatabaseName("IX_DatabaseBackupHistories_Tenant_Status_CompletedAt");
             });
 
+
+            // =====================================================
+            // TRAINING & DEVELOPMENT (Phase 1)
+            // Codes are unique per tenant among non-deleted rows; money / percentages have explicit precision.
+            // =====================================================
+            modelBuilder.Entity<TrainingCategory>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingType>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingSkill>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingLocation>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingTrainer>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingTrainer>().HasIndex(x => x.EmployeeId);
+            modelBuilder.Entity<TrainingTrainer>().Property(x => x.ExperienceYears).HasPrecision(5, 2);
+            modelBuilder.Entity<TrainingTrainer>().Property(x => x.HourlyRate).HasPrecision(18, 2);
+            modelBuilder.Entity<TrainingAuditLog>().HasIndex(x => new { x.TenantId, x.EntityType, x.EntityId, x.ActionOn });
+
+            modelBuilder.Entity<Trainee>().HasIndex(x => new { x.TenantId, x.TraineeCode }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TraineeUserMapping>().HasIndex(x => x.UserId).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TraineeUserMapping>().HasIndex(x => new { x.TenantId, x.TraineeId });
+            modelBuilder.Entity<TraineeEnrollmentRequest>().HasIndex(x => new { x.TenantId, x.TraineeId, x.TrainingBatchId });
+            modelBuilder.Entity<TraineeEnrollmentRequest>().HasIndex(x => new { x.TenantId, x.Status });
+            modelBuilder.Entity<Trainee>().HasIndex(x => new { x.TenantId, x.Status });
+            modelBuilder.Entity<Trainee>().HasIndex(x => new { x.TenantId, x.BranchId, x.Status });
+            modelBuilder.Entity<Trainee>().HasIndex(x => x.TrainingCategoryId);
+            modelBuilder.Entity<Trainee>().HasIndex(x => x.AssignedTrainerId);
+            modelBuilder.Entity<TraineeEducation>().Property(x => x.Percentage).HasPrecision(5, 2);
+            modelBuilder.Entity<TraineeEducation>().HasIndex(x => x.TraineeId);
+            modelBuilder.Entity<TraineeDocument>().HasIndex(x => x.TraineeId);
+            modelBuilder.Entity<TraineeStatusHistory>().HasIndex(x => new { x.TraineeId, x.ChangedOn });
+
+
+            // ---- Training Phase 2: planning
+            modelBuilder.Entity<TrainingProgram>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingProgram>().HasIndex(x => x.TrainingCategoryId);
+            modelBuilder.Entity<TrainingProgram>().Property(x => x.TotalHours).HasPrecision(9, 2);
+            modelBuilder.Entity<TrainingProgram>().Property(x => x.PassPercentage).HasPrecision(5, 2);
+            modelBuilder.Entity<TrainingProgram>().Property(x => x.MinAttendancePercentage).HasPrecision(5, 2);
+            modelBuilder.Entity<TrainingProgramSkill>().HasIndex(x => new { x.TrainingProgramId, x.TrainingSkillId });
+            modelBuilder.Entity<TrainingBatch>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingBatch>().HasIndex(x => new { x.TenantId, x.BranchId, x.Status });
+            modelBuilder.Entity<TrainingBatch>().HasIndex(x => x.TrainingProgramId);
+            modelBuilder.Entity<TrainingBatchTrainee>().HasIndex(x => new { x.TrainingBatchId, x.TraineeId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingBatchTrainee>().HasIndex(x => x.TraineeId);
+            modelBuilder.Entity<TrainingSession>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingSession>().HasIndex(x => new { x.TenantId, x.SessionDate });
+            modelBuilder.Entity<TrainingSession>().HasIndex(x => new { x.TrainerId, x.SessionDate });
+            modelBuilder.Entity<TrainingSession>().HasIndex(x => new { x.TrainingLocationId, x.SessionDate });
+
+            // ---- Training Phase 3: operations
+            modelBuilder.Entity<TrainingAttendance>().HasIndex(x => new { x.TrainingSessionId, x.TraineeId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingAttendance>().HasIndex(x => x.TraineeId);
+            modelBuilder.Entity<TrainingMaterial>().HasIndex(x => new { x.TenantId, x.TrainingProgramId });
+            modelBuilder.Entity<TrainingMaterial>().HasIndex(x => x.TrainingBatchId);
+            modelBuilder.Entity<TrainingAssessment>().HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingAssessment>().HasIndex(x => new { x.TrainingBatchId, x.AssessmentDate });
+            modelBuilder.Entity<TrainingAssessment>().Property(x => x.MaxMarks).HasPrecision(9, 2);
+            modelBuilder.Entity<TrainingAssessment>().Property(x => x.PassMarks).HasPrecision(9, 2);
+            modelBuilder.Entity<TrainingAssessmentResult>().HasIndex(x => new { x.TrainingAssessmentId, x.TraineeId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingAssessmentResult>().HasIndex(x => x.TraineeId);
+            modelBuilder.Entity<TrainingAssessmentResult>().Property(x => x.MarksObtained).HasPrecision(9, 2);
+            modelBuilder.Entity<TrainingFeedback>().HasIndex(x => new { x.TrainingBatchId, x.TraineeId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingFeedback>().HasIndex(x => x.TraineeId);
+
+            // ---- Training Phase 4: trainee stipend
+            modelBuilder.Entity<TraineeStipendAssignment>().HasIndex(x => new { x.TenantId, x.TraineeId, x.EffectiveFrom });
+            modelBuilder.Entity<TraineeStipendAssignment>().Property(x => x.Amount).HasPrecision(18, 2);
+            modelBuilder.Entity<TraineeStipendRun>().HasIndex(x => new { x.TenantId, x.RunNumber }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TraineeStipendRun>().HasIndex(x => new { x.TenantId, x.PeriodYear, x.PeriodMonth });
+            foreach (var p in new[] { "TotalGross", "TotalDeductions", "TotalNet" }) modelBuilder.Entity<TraineeStipendRun>().Property(p).HasPrecision(18, 2);
+
+            // Training Phase 5 - completion / certificates / conversion
+            modelBuilder.Entity<TrainingCompletion>().HasIndex(x => new { x.TenantId, x.TrainingBatchId, x.TraineeId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingCompletion>().Property(x => x.AttendancePercentage).HasPrecision(5, 2);
+            modelBuilder.Entity<TrainingCompletion>().HasOne(x => x.Trainee).WithMany().HasForeignKey(x => x.TraineeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingCompletion>().HasOne(x => x.TrainingBatch).WithMany().HasForeignKey(x => x.TrainingBatchId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingCertificate>().HasIndex(x => new { x.TenantId, x.CertificateNumber }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingCertificate>().HasIndex(x => x.VerificationCode).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingCertificate>().HasOne(x => x.Trainee).WithMany().HasForeignKey(x => x.TraineeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingCertificate>().HasOne(x => x.TrainingCompletion).WithMany().HasForeignKey(x => x.TrainingCompletionId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<EmployeeProfileChangeRequest>().HasIndex(x => new { x.TenantId, x.RequestNo }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<EmployeeProfileChangeRequest>().HasIndex(x => new { x.EmployeeId, x.Status });
+            modelBuilder.Entity<EmployeeProfileChangeRequest>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<EmployeeProfileChangeItem>().HasOne(x => x.Request).WithMany(x => x.Items).HasForeignKey(x => x.RequestId).OnDelete(DeleteBehavior.Restrict);
+
+            // ---- ESS performance: goals/KRA, appraisal, skills, 360, training nominations ----
+            modelBuilder.Entity<PerfGoal>().HasIndex(x => new { x.EmployeeId, x.Status });
+            modelBuilder.Entity<PerfGoal>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PerfGoal>().Property(x => x.Weightage).HasPrecision(5, 2);
+            modelBuilder.Entity<PerfGoalUpdate>().HasOne(x => x.Goal).WithMany(x => x.Updates).HasForeignKey(x => x.GoalId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<AppraisalCycle>().HasIndex(x => new { x.TenantId, x.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<PerfAppraisal>().HasIndex(x => new { x.CycleId, x.EmployeeId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<PerfAppraisal>().HasIndex(x => new { x.ManagerEmployeeId, x.Status });
+            modelBuilder.Entity<PerfAppraisal>().HasOne(x => x.Cycle).WithMany().HasForeignKey(x => x.CycleId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PerfAppraisal>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PerfSkill>().HasIndex(x => new { x.TenantId, x.Name }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<PerfEmployeeSkill>().HasIndex(x => new { x.EmployeeId, x.SkillId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<PerfEmployeeSkill>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PerfEmployeeSkill>().HasOne(x => x.Skill).WithMany().HasForeignKey(x => x.SkillId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PerfFeedback360>().HasIndex(x => new { x.ReviewerEmployeeId, x.IsSubmitted });
+            modelBuilder.Entity<PerfFeedback360>().HasIndex(x => new { x.SubjectEmployeeId, x.IsSubmitted });
+            modelBuilder.Entity<PerfFeedback360>().HasOne(x => x.Subject).WithMany().HasForeignKey(x => x.SubjectEmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<PerfFeedback360>().HasOne(x => x.Reviewer).WithMany().HasForeignKey(x => x.ReviewerEmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingNomination>().HasIndex(x => new { x.TrainingBatchId, x.EmployeeId, x.Status });
+            modelBuilder.Entity<TrainingNomination>().HasOne(x => x.TrainingBatch).WithMany().HasForeignKey(x => x.TrainingBatchId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingNomination>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingConversion>().HasIndex(x => x.TraineeId);
+            modelBuilder.Entity<TrainingConversion>().HasIndex(x => x.EmployeeId).IsUnique().HasFilter("[IsDeleted] = 0 AND [EmployeeId] IS NOT NULL AND [Status] = 'Converted'");
+            modelBuilder.Entity<TrainingConversion>().HasOne(x => x.Trainee).WithMany().HasForeignKey(x => x.TraineeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingConversion>().HasOne(x => x.Employee).WithMany().HasForeignKey(x => x.EmployeeId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingConversion>().HasOne(x => x.Branch).WithMany().HasForeignKey(x => x.BranchId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingConversion>().HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TrainingConversion>().HasOne(x => x.Designation).WithMany().HasForeignKey(x => x.DesignationId).OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<TraineeStipendRunLine>().HasIndex(x => new { x.TenantId, x.TraineeId, x.PeriodYear, x.PeriodMonth }).IsUnique().HasFilter("[IsDeleted] = 0 AND [Counted] = 1");
+            modelBuilder.Entity<TraineeStipendRunLine>().HasIndex(x => x.RunId);
+            modelBuilder.Entity<TraineeStipendRunLine>().HasIndex(x => x.AssignmentId);
+            foreach (var p in new[] { "Rate", "GrossAmount", "DeductionAmount", "NetAmount" }) modelBuilder.Entity<TraineeStipendRunLine>().Property(p).HasPrecision(18, 2);
+            foreach (var p in new[] { "PeriodDays", "PayableDays", "AbsentDays", "Hours" }) modelBuilder.Entity<TraineeStipendRunLine>().Property(p).HasPrecision(9, 2);
 
             // =====================================================
             // 🔥 GLOBAL FIX (VERY IMPORTANT)

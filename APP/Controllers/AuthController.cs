@@ -162,6 +162,9 @@ namespace APP.Controllers
                 if (SessionHelper.IsAdminRole(response.Data.RoleName))
                     return RedirectToAction("Index", "Dashboard");
 
+                if (SessionHelper.IsTraineeRole(response.Data.RoleName))
+                    return RedirectToAction("Dashboard", "TraineePortal");
+
                 return RedirectToAction("Index", "EmployeeDashboard");
             }
             catch (ApiException ex)

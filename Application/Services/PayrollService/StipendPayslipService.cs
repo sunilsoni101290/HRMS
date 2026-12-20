@@ -77,7 +77,10 @@ namespace Application.Services.PayrollService
             if (st?.TdsApplicable == true) notes.Add("TDS is applicable as per Income Tax rules, if any.");
             notes.Add("This is a system generated payslip and does not require a signature.");
 
-            string address = string.Join(", ", new[] { co?.Address, co?.Pincode }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            // Letterhead follows the employee's branch when it has an address of its own, otherwise the company address.
+            var addrSrc = emp.Branch != null && !string.IsNullOrWhiteSpace(emp.Branch.Address)
+                ? new[] { emp.Branch.Address, emp.Branch.Pincode } : new[] { co?.Address, co?.Pincode };
+            string address = string.Join(", ", addrSrc.Where(x => !string.IsNullOrWhiteSpace(x)));
             return new StipendPayslipDto
             {
                 DetailId = d.Id, PayslipNumber = rec?.PayslipNumber ?? "", RunNumber = run.RunNumber, RunStatus = StipendProcessingStatus.Text(run.Status),

@@ -1,0 +1,112 @@
+@using APP.Models.UI
+@model APP.Models.TraineeIndexVm
+@{
+    var r = Model.Result; var q = Model.Query; var sum = r.Summary; var L = Model.Lookups;
+    bool sm = Model.StatusMode;
+    string act = sm ? "Status" : "Index";
+    ViewData["Title"] = sm ? "Trainee Status Management" : "Trainee List";
+    ViewData["Crumbs"] = new[] { "Trainee Management", sm ? "Status Management" : "Trainee List" };
+    int pages = Math.Max(1, (int)Math.Ceiling(r.TotalCount / (double)Math.Max(1, r.PageSize)));
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "-";
+    string Pg(int p) => Url.Action(act, new { q.Search, q.CategoryId, q.BranchId, q.DepartmentId, q.Status, q.LegalClassification,
+        JoiningFrom = q.JoiningFrom?.ToString("yyyy-MM-dd"), JoiningTo = q.JoiningTo?.ToString("yyyy-MM-dd"), Page = p, PageSize = r.PageSize })!;
+    var header = new IndexHeaderModel
+    {
+        Title = sm ? "Trainee Status Management" : "Trainee List",
+        Subtitle = sm ? "Move trainees through their lifecycle. Each change is validated and recorded in the status history."
+                      : "Interns, apprentices, industrial trainees and other trainees. Trainees are independent of Employee Master.",
+        Icon = "bi bi-people",
+        Actions =
+        {
+            new IndexAction { Text = "Export Excel", Url = Url.Action("Export", new { q.Search, q.CategoryId, q.BranchId, q.DepartmentId, q.Status, q.LegalClassification, JoiningFrom = q.JoiningFrom?.ToString("yyyy-MM-dd"), JoiningTo = q.JoiningTo?.ToString("yyyy-MM-dd") })!, Icon = "icon-file-excel", Visible = Model.CanExport },
+            new IndexAction { Text = "Enrollment Requests", Url = Url.Action("Index", "TraineeEnrollmentRequests")!, Icon = "icon-clipboard3", Visible = Model.CanEdit && !sm },
+            new IndexAction { Text = "Portal Access", Url = Url.Action("Index", "TraineeAccess")!, Icon = "icon-user-lock", Visible = Model.CanEdit && !sm },
+            new IndexAction { Text = "Register Trainee", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = Model.CanRegister }
+        }
+    };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+
+    <div class="training-summary-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-users4"></i></div><div><div class="num">@sum.Total</div><div class="lbl">Total Trainees</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-user-plus"></i></div><div><div class="num">@sum.Registered</div><div class="lbl">Registered</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-graduation2"></i></div><div><div class="num">@sum.InTraining</div><div class="lbl">In Training</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-checkmark-circle"></i></div><div><div class="num">@sum.Completed</div><div class="lbl">Completed</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-cross-circle"></i></div><div><div class="num">@sum.Discontinued</div><div class="lbl">Discontinued</div></div></div>
+    </div>
+
+    <form method="get" asp-action="@act" class="training-filter-panel">
+        <input type="hidden" name="PageSize" value="@r.PageSize" />
+        <div class="tf-grid">
+            <div><label>Search</label><input name="Search" class="form-control" value="@q.Search" placeholder="Code, name, mobile, email" /></div>
+            <div><label>Category</label>
+                <select name="CategoryId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>
+                    @foreach (var c in L.Categories) { <option value="@c.Id" selected="@(q.CategoryId == c.Id)">@c.Name</option> }</select></div>
+            <div><label>Branch</label>
+                <select name="BranchId" class="form-control js-searchable" data-search-type="branches" data-placeholder="All branches">
+                    @if (!string.IsNullOrEmpty(q.BranchId)) { <option value="@q.BranchId" selected>@q.BranchId</option> }</select></div>
+            <div><label>Department</label>
+                <select name="DepartmentId" class="form-control js-searchable" data-search-type="departments" data-placeholder="All departments">
+                    @if (!string.IsNullOrEmpty(q.DepartmentId)) { <option value="@q.DepartmentId" selected>@q.DepartmentId</option> }</select></div>
+            <div><label>Status</label>
+                <select name="Status" class="form-control no-search"><option value="">All</option>
+                    @foreach (var s in Domain.Entities.TraineeStatus.All) { <option value="@s" selected="@(q.Status == s)">@s</option> }</select></div>
+            <div><label>Legal classification</label>
+                <select name="LegalClassification" class="form-control no-search"><option value="">All</option>
+                    @foreach (var s in Application.DTOs.Training.TrainingOptions.LegalClassifications) { <option value="@s" selected="@(q.LegalClassification == s)">@s</option> }</select></div>
+            <div><label>Joining from</label><input name="JoiningFrom" type="date" class="form-control" value="@(q.JoiningFrom?.ToString("yyyy-MM-dd"))" /></div>
+            <div><label>Joining to</label><input name="JoiningTo" type="date" class="form-control" value="@(q.JoiningTo?.ToString("yyyy-MM-dd"))" /></div>
+            <div class="tf-actions"><button type="submit" class="btn btn-primary">Search</button><a asp-action="@act" class="btn btn-default">Clear Filter</a></div>
+        </div>
+    </form>
+
+    <div class="training-table-container">
+        <div class="tt-scroll"><table class="ei-table">
+            <thead><tr>
+                <th style="width:60px">Sr. No.</th><th>Trainee Code</th><th>Name</th><th>Category</th><th>Branch / Department</th>
+                <th>Trainer</th><th>Joining</th><th>Expected End</th><th>Status</th><th class="act">Actions</th>
+            </tr></thead>
+            <tbody>
+                @{ int sr = (r.Page - 1) * r.PageSize + 1; }
+                @foreach (var t in r.Items)
+                {
+                    <tr>
+                        <td>@(sr++)</td>
+                        <td><span class="ei-code">@t.TraineeCode</span></td>
+                        <td><a asp-action="Profile" asp-route-id="@t.Id" class="text-semibold">@t.FullName</a><div class="text-muted small">@t.Mobile</div></td>
+                        <td>@t.CategoryName<div class="text-muted small">@t.LegalClassification</div></td>
+                        <td>@t.BranchName<div class="text-muted small">@t.DepartmentName</div></td>
+                        <td>@t.TrainerName</td>
+                        <td>@Dt(t.JoiningDate)</td>
+                        <td>@Dt(t.ExpectedEndDate)</td>
+                        <td><partial name="_TraineeBadge" model="t.Status" /></td>
+                        <td class="act">
+                            <a asp-action="Profile" asp-route-id="@t.Id" class="btn btn-default" title="View"><i class="icon-eye"></i></a>
+                            @if (Model.CanEdit && !sm) { <a asp-action="Edit" asp-route-id="@t.Id" class="btn btn-default" title="Edit"><i class="icon-pencil7"></i></a> }
+                            @if (Model.CanChangeStatus && sm) { <button type="button" class="btn btn-primary js-change-status" style="width:auto;padding:0 10px" data-id="@t.Id" data-name="@t.FullName" data-status="@t.Status">Change Status</button> }
+                        </td>
+                    </tr>
+                }
+                @if (!r.Items.Any()) { <tr><td colspan="10" class="tt-empty">No trainees found.</td></tr> }
+            </tbody>
+        </table></div>
+        <div class="training-pager">
+            <span>Showing @(r.TotalCount == 0 ? 0 : (r.Page - 1) * r.PageSize + 1) - @Math.Min(r.Page * r.PageSize, r.TotalCount) of @r.TotalCount records</span>
+            <span class="tg-nav">
+                <span>Rows <select class="form-control no-search js-page-size">@foreach (var n in new[] { 10, 25, 50, 100 }) { <option value="@n" selected="@(r.PageSize == n)">@n</option> }</select></span>
+                @if (r.Page > 1) { <a class="btn btn-default btn-xs" href="@Pg(r.Page - 1)">&laquo; Prev</a> }
+                <b>Page @r.Page of @pages</b>
+                @if (r.Page < pages) { <a class="btn btn-default btn-xs" href="@Pg(r.Page + 1)">Next &raquo;</a> }
+            </span>
+        </div>
+    </div>
+</div>
+@if (sm && Model.CanChangeStatus) { <partial name="_StatusModal" model='"status"' /> }
+@section Scripts {
+    <script src="~/js/trainee-status.js" asp-append-version="true"></script>
+    <script src="~/js/training-ui.js" asp-append-version="true"></script>
+}

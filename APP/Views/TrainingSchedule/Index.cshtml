@@ -1,0 +1,77 @@
+@using APP.Models.UI
+@model APP.Models.ScheduleIndexVm
+@{
+    var r = Model.Result; var q = Model.Query; var sum = r.Summary;
+    ViewData["Title"] = "Training Schedule"; ViewData["Crumbs"] = new[] { "Training Planning", "Schedule" };
+    int pages = Math.Max(1, (int)Math.Ceiling(r.TotalCount / (double)Math.Max(1, r.PageSize)));
+    string Pg(int p) => Url.Action("Index", new { q.Search, q.BatchId, q.TrainerId, q.LocationId, q.BranchId, q.Status, From = q.From?.ToString("yyyy-MM-dd"), To = q.To?.ToString("yyyy-MM-dd"), Page = p, PageSize = r.PageSize })!;
+    var header = new IndexHeaderModel { Title = "Training Schedule", Icon = "bi bi-calendar-week",
+        Subtitle = "Sessions of every batch. A trainer or location cannot be double-booked.",
+        Actions = {
+            new IndexAction { Text = "Export Excel", Url = Url.Action("Export", new { q.Search, q.BatchId, q.TrainerId, q.LocationId, q.BranchId, q.Status, From = q.From?.ToString("yyyy-MM-dd"), To = q.To?.ToString("yyyy-MM-dd") })!, Icon = "icon-file-excel", Visible = Model.CanExport },
+            new IndexAction { Text = "Schedule Session", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = Model.CanAdd } } };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    <div class="training-summary-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-calendar52"></i></div><div><div class="num">@sum.Total</div><div class="lbl">Total Sessions</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-alarm"></i></div><div><div class="num">@sum.Today</div><div class="lbl">Today</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-calendar3"></i></div><div><div class="num">@sum.Scheduled</div><div class="lbl">Scheduled</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-checkmark-circle"></i></div><div><div class="num">@sum.Completed</div><div class="lbl">Completed</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-cross-circle"></i></div><div><div class="num">@sum.Cancelled</div><div class="lbl">Cancelled</div></div></div>
+    </div>
+    <form method="get" asp-action="Index" class="training-filter-panel">
+        <input type="hidden" name="PageSize" value="@r.PageSize" />
+        <div class="tf-grid">
+            <div><label>Search</label><input name="Search" class="form-control" value="@q.Search" placeholder="Session, title, batch" /></div>
+            <div><label>Batch</label><select name="BatchId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>
+                @foreach (var c in Model.Planning.Batches) { <option value="@c.Id" selected="@(q.BatchId == c.Id)">@c.Code - @c.Name</option> }</select></div>
+            <div><label>Branch</label><select name="BranchId" class="form-control js-searchable" data-search-type="branches" data-placeholder="All branches">
+                @if (!string.IsNullOrEmpty(q.BranchId)) { <option value="@q.BranchId" selected>@q.BranchId</option> }</select></div>
+            <div><label>Trainer</label><select name="TrainerId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>
+                @foreach (var c in Model.Lookups.Trainers) { <option value="@c.Id" selected="@(q.TrainerId == c.Id)">@c.Name</option> }</select></div>
+            <div><label>Location</label><select name="LocationId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>
+                @foreach (var c in Model.Lookups.Locations) { <option value="@c.Id" selected="@(q.LocationId == c.Id)">@c.Name</option> }</select></div>
+            <div><label>Status</label><select name="Status" class="form-control no-search"><option value="">All</option>
+                @foreach (var s in Domain.Entities.TrainingSessionStatus.All) { <option selected="@(q.Status == s)">@s</option> }</select></div>
+            <div><label>From</label><input name="From" type="date" class="form-control" value="@(q.From?.ToString("yyyy-MM-dd"))" /></div>
+            <div><label>To</label><input name="To" type="date" class="form-control" value="@(q.To?.ToString("yyyy-MM-dd"))" /></div>
+            <div class="tf-actions"><button type="submit" class="btn btn-primary">Search</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+        </div>
+    </form>
+    <div class="training-table-container">
+        <div class="tt-scroll"><table class="ei-table">
+            <thead><tr><th style="width:60px">Sr. No.</th><th>Session</th><th>Batch</th><th>Date</th><th>Time</th><th>Trainer</th><th>Location</th><th>Status</th><th class="act">Actions</th></tr></thead>
+            <tbody>
+                @{ int sr = (r.Page - 1) * r.PageSize + 1; }
+                @foreach (var s in r.Items)
+                {
+                    <tr>
+                        <td>@(sr++)</td>
+                        <td><a asp-action="Details" asp-route-id="@s.Id" class="text-semibold">@s.Title</a><div><span class="ei-code">@s.Code</span></div></td>
+                        <td><a asp-controller="TrainingBatch" asp-action="Details" asp-route-id="@s.BatchId">@s.BatchCode</a><div class="text-muted small">@s.BatchName</div></td>
+                        <td>@s.SessionDate.ToString("dd-MMM-yyyy")</td><td>@s.StartTime - @s.EndTime</td><td>@s.TrainerName</td><td>@s.LocationName</td>
+                        <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="s.Status" /></td>
+                        <td class="act">
+                            <a asp-action="Details" asp-route-id="@s.Id" class="btn btn-default" title="View"><i class="icon-eye"></i></a>
+                            @if (Model.CanEdit && s.Status == "Scheduled") { <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-default" title="Edit"><i class="icon-pencil7"></i></a> }
+                        </td>
+                    </tr>
+                }
+                @if (!r.Items.Any()) { <tr><td colspan="9" class="tt-empty">No sessions found.</td></tr> }
+            </tbody>
+        </table></div>
+        <div class="training-pager">
+            <span>Showing @(r.TotalCount == 0 ? 0 : (r.Page - 1) * r.PageSize + 1) - @Math.Min(r.Page * r.PageSize, r.TotalCount) of @r.TotalCount records</span>
+            <span class="tg-nav">
+                <span>Rows <select class="form-control no-search js-page-size">@foreach (var n in new[] { 10, 25, 50, 100 }) { <option value="@n" selected="@(r.PageSize == n)">@n</option> }</select></span>
+                @if (r.Page > 1) { <a class="btn btn-default btn-xs" href="@Pg(r.Page - 1)">&laquo; Prev</a> }
+                <b>Page @r.Page of @pages</b>
+                @if (r.Page < pages) { <a class="btn btn-default btn-xs" href="@Pg(r.Page + 1)">Next &raquo;</a> }
+            </span>
+        </div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

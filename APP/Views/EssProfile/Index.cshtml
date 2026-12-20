@@ -1,0 +1,112 @@
+@using Application.DTOs.Ess
+@model EssProfileDto
+@{
+    ViewData["Title"] = "My Profile";
+    var s = Model.Summary;
+    string Show(string? v) => string.IsNullOrWhiteSpace(v) ? "-" : v;
+    var initials = s == null ? "?" : string.Concat(s.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head">
+        <div><h4><i class="icon-user"></i> My Profile</h4><p>Your employment record. Personal and contact details can be changed by request - HR approves before anything is updated.</p></div>
+        <div class="ess-actions">
+            <a class="btn btn-default" asp-action="MyRequests"><i class="icon-list2 position-left"></i>My Change Requests@(Model.PendingRequests > 0 ? $" ({Model.PendingRequests} pending)" : "")</a>
+        </div>
+    </div>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+    @if (!Model.HasEmployee || s == null)
+    {
+        <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div>
+    }
+    else
+    {
+        <div class="ess-card">
+            <div class="ess-hero">
+                <div class="ess-avatar">@initials</div>
+                <div style="flex:1;min-width:220px">
+                    <h3>@s.FullName</h3>
+                    <div class="ess-chips">
+                        <span class="ess-chip">@s.EmployeeCode</span>
+                        @if (!string.IsNullOrEmpty(s.Designation)) { <span class="ess-chip">@s.Designation</span> }
+                        @if (!string.IsNullOrEmpty(s.Department)) { <span class="ess-chip">@s.Department</span> }
+                        <span class="ess-chip">@s.Status</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="ess-grid two">
+            <div class="ess-card">
+                <header><h5>Employment</h5></header>
+                <div class="body"><dl class="ess-kv">
+                    <dt>Employee Code</dt><dd>@s.EmployeeCode</dd>
+                    <dt>Designation</dt><dd>@Show(s.Designation)</dd>
+                    <dt>Department</dt><dd>@Show(s.Department)</dd>
+                    <dt>Company</dt><dd>@Show(s.Company)</dd>
+                    <dt>Branch</dt><dd>@Show(s.Location)</dd>
+                    <dt>Reporting Manager</dt><dd>@Show(s.ReportingManager)</dd>
+                    <dt>Date of Joining</dt><dd>@s.JoiningDate.ToString("dd MMM yyyy")</dd>
+                    <dt>Employment Type</dt><dd>@Show(s.EmploymentType)</dd>
+                    <dt>Tenure</dt><dd>@Show(s.Tenure)</dd>
+                </dl></div>
+            </div>
+
+            <div class="ess-card">
+                <header><h5>Identity (masked)</h5></header>
+                <div class="body">
+                    @if (Model.Kyc.Count == 0) { <div class="ess-empty">No identity details on file.</div> }
+                    else
+                    {
+                        <dl class="ess-kv">
+                            @foreach (var k in Model.Kyc)
+                            {
+                                <dt>@k.Label</dt><dd>@(k.Present ? k.Masked : "-") <small class="text-muted">&middot; @k.Verification</small></dd>
+                            }
+                        </dl>
+                    }
+                    <p class="text-muted" style="margin:10px 0 0;font-size:12px">Full numbers are never shown here. To correct them, raise a request with HR.</p>
+                </div>
+            </div>
+
+            <div class="ess-card">
+                <header><h5>Personal Details</h5>
+                    @if (Model.PendingPersonal) { <span class="ess-badge pending">Change pending</span> }
+                    else { <a class="btn btn-default btn-xs" asp-action="NewRequest" asp-route-category="Personal"><i class="icon-pencil7 position-left"></i>Request change</a> }
+                </header>
+                <div class="body"><dl class="ess-kv">
+                    <dt>Father's Name</dt><dd>@Show(Model.Personal.FatherName)</dd>
+                    <dt>Mother's Name</dt><dd>@Show(Model.Personal.MotherName)</dd>
+                    <dt>Category</dt><dd>@Show(Model.Personal.Category)</dd>
+                    <dt>Blood Group</dt><dd>@Show(Model.Personal.BloodGroup)</dd>
+                    <dt>Religion</dt><dd>@Show(Model.Personal.Religion)</dd>
+                    <dt>Languages</dt><dd>@Show(Model.Personal.Languages)</dd>
+                </dl></div>
+            </div>
+
+            <div class="ess-card">
+                <header><h5>Contact &amp; Address</h5>
+                    @if (Model.PendingContact) { <span class="ess-badge pending">Change pending</span> }
+                    else { <a class="btn btn-default btn-xs" asp-action="NewRequest" asp-route-category="Contact"><i class="icon-pencil7 position-left"></i>Request change</a> }
+                </header>
+                <div class="body"><dl class="ess-kv">
+                    <dt>Alternate Mobile</dt><dd>@Show(Model.Contact.AlternateMobile)</dd>
+                    <dt>Personal Email</dt><dd>@Show(Model.Contact.PersonalEmail)</dd>
+                    <dt>Current Address</dt><dd>@Show(Model.Contact.CurrentAddress)</dd>
+                    <dt>Permanent Address</dt><dd>@Show(Model.Contact.PermanentAddress)</dd>
+                    <dt>City / State</dt><dd>@Show(Model.Contact.City) / @Show(Model.Contact.State)</dd>
+                </dl></div>
+            </div>
+        </div>
+
+        <div class="ess-card">
+            <header><h5>My Documents</h5><a class="btn btn-default btn-xs" asp-controller="EmployeeDocument" asp-action="MyDocuments"><i class="icon-file-text2 position-left"></i>Open documents</a></header>
+            <div class="body">
+                <span class="ess-chip">@Model.DocumentCount document@(Model.DocumentCount == 1 ? "" : "s") on file</span>
+                @if (Model.DocumentsExpiring > 0) { <span class="ess-badge pending" style="margin-left:8px">@Model.DocumentsExpiring expired / expiring within 30 days</span> }
+            </div>
+        </div>
+    }
+</div>

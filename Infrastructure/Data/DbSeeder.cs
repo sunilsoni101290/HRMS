@@ -1608,6 +1608,151 @@ namespace Infrastructure.Data
                 AppFeatureConstants.PAYROLL, "bi bi-receipt", AppFeatureType.Transaction, 75,
                 isMenu: false, canPrint: true);
 
+            // ---------------- TRAINING & DEVELOPMENT (Phase 1: masters + trainee registration) ----------------
+            // Later phases add Planning, Operations, Assessment, Stipend (reuses the existing Stipend module), Completion and Reports.
+            Def("Training & Development", AppFeatureConstants.TRAINING, "", "",
+                null, "bi bi-mortarboard-fill", AppFeatureType.Transaction, 125);
+
+            // Dashboard (Phase 6). Stipend figures on it are additionally gated by the Trainee Stipend Processing View permission.
+            Def("Training Dashboard", AppFeatureConstants.TRAINING_DASHBOARD,
+                AppFeatureConstants.TRAINING_DASHBOARD_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING, "bi bi-speedometer2", AppFeatureType.Transaction, 0);
+
+            Def("Masters", AppFeatureConstants.TRAINING_MASTERS, "", "",
+                AppFeatureConstants.TRAINING, "bi bi-database", AppFeatureType.Master, 1);
+            Def("Training Category", AppFeatureConstants.TRAINING_CATEGORY,
+                AppFeatureConstants.TRAINING_MASTERS_CONTROLLER, AppFeatureConstants.TRAINING_CATEGORY_ACTION,
+                AppFeatureConstants.TRAINING_MASTERS, "bi bi-tags", AppFeatureType.Master, 1,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+            Def("Training Type", AppFeatureConstants.TRAINING_TYPE,
+                AppFeatureConstants.TRAINING_MASTERS_CONTROLLER, AppFeatureConstants.TRAINING_TYPE_ACTION,
+                AppFeatureConstants.TRAINING_MASTERS, "bi bi-diagram-3", AppFeatureType.Master, 2,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+            Def("Training Skills Master", AppFeatureConstants.TRAINING_SKILL,
+                AppFeatureConstants.TRAINING_MASTERS_CONTROLLER, AppFeatureConstants.TRAINING_SKILL_ACTION,
+                AppFeatureConstants.TRAINING_MASTERS, "bi bi-lightbulb", AppFeatureType.Master, 3,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+            Def("Trainer Master", AppFeatureConstants.TRAINING_TRAINER,
+                AppFeatureConstants.TRAINING_MASTERS_CONTROLLER, AppFeatureConstants.TRAINING_TRAINER_ACTION,
+                AppFeatureConstants.TRAINING_MASTERS, "bi bi-person-video3", AppFeatureType.Master, 4,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+            Def("Training Location", AppFeatureConstants.TRAINING_LOCATION,
+                AppFeatureConstants.TRAINING_MASTERS_CONTROLLER, AppFeatureConstants.TRAINING_LOCATION_ACTION,
+                AppFeatureConstants.TRAINING_MASTERS, "bi bi-geo-alt", AppFeatureType.Master, 5,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+
+            Def("Trainee Management", AppFeatureConstants.TRAINEE_MANAGEMENT, "", "",
+                AppFeatureConstants.TRAINING, "bi bi-people", AppFeatureType.Transaction, 2);
+            // Create = register a trainee. Documents (upload / download / delete) have their own restricted permission.
+            Def("Trainee Registration", AppFeatureConstants.TRAINEE_REGISTRATION,
+                AppFeatureConstants.TRAINEE_CONTROLLER, AppFeatureConstants.TRAINEE_REGISTRATION_ACTION,
+                AppFeatureConstants.TRAINEE_MANAGEMENT, "bi bi-person-plus", AppFeatureType.Transaction, 1,
+                canAdd: true);
+            // View = list + profile; Edit = edit profile; Delete = delete (Registered / Discontinued only); Export = Excel.
+            Def("Trainee List", AppFeatureConstants.TRAINEE_LIST,
+                AppFeatureConstants.TRAINEE_CONTROLLER, AppFeatureConstants.TRAINEE_LIST_ACTION,
+                AppFeatureConstants.TRAINEE_MANAGEMENT, "bi bi-list-ul", AppFeatureType.Transaction, 2,
+                canEdit: true, canDelete: true, canExport: true);
+            // Edit = change a trainee's status (history is kept).
+            Def("Trainee Status Management", AppFeatureConstants.TRAINEE_STATUS,
+                AppFeatureConstants.TRAINEE_CONTROLLER, AppFeatureConstants.TRAINEE_STATUS_ACTION,
+                AppFeatureConstants.TRAINEE_MANAGEMENT, "bi bi-arrow-repeat", AppFeatureType.Transaction, 3,
+                canEdit: true);
+            // Not a menu item - restricts access to sensitive trainee documents. View = download, Add = upload.
+            Def("Trainee Documents", AppFeatureConstants.TRAINEE_DOCUMENTS,
+                AppFeatureConstants.TRAINEE_CONTROLLER, AppFeatureConstants.TRAINEE_LIST_ACTION,
+                AppFeatureConstants.TRAINEE_MANAGEMENT, "bi bi-folder2-open", AppFeatureType.Transaction, 4,
+                isMenu: false, canAdd: true, canDelete: true);
+
+            // Training Planning (Phase 2). Programs / Batches / Schedule each have their own feature so access is granted separately.
+            Def("Training Planning", AppFeatureConstants.TRAINING_PLANNING, "", "",
+                AppFeatureConstants.TRAINING, "bi bi-calendar-check", AppFeatureType.Transaction, 3);
+            Def("Training Programs", AppFeatureConstants.TRAINING_PROGRAM,
+                AppFeatureConstants.TRAINING_PROGRAM_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_PLANNING, "bi bi-journal-bookmark", AppFeatureType.Transaction, 1,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+            Def("Training Batches", AppFeatureConstants.TRAINING_BATCH,
+                AppFeatureConstants.TRAINING_BATCH_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_PLANNING, "bi bi-collection", AppFeatureType.Transaction, 2,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+            Def("Training Schedule", AppFeatureConstants.TRAINING_SCHEDULE,
+                AppFeatureConstants.TRAINING_SCHEDULE_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_PLANNING, "bi bi-calendar-week", AppFeatureType.Transaction, 3,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+
+            // Training Operations + Assessment (Phase 3). Attendance marking is gated by Edit; each area has its own feature.
+            Def("Training Operations", AppFeatureConstants.TRAINING_OPERATIONS, "", "",
+                AppFeatureConstants.TRAINING, "bi bi-activity", AppFeatureType.Transaction, 4);
+            Def("Attendance", AppFeatureConstants.TRAINING_ATTENDANCE,
+                AppFeatureConstants.TRAINING_ATTENDANCE_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_OPERATIONS, "bi bi-calendar-check", AppFeatureType.Transaction, 1,
+                canEdit: true, canExport: true);
+            Def("Training Materials", AppFeatureConstants.TRAINING_MATERIAL,
+                AppFeatureConstants.TRAINING_MATERIAL_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_OPERATIONS, "bi bi-folder2-open", AppFeatureType.Transaction, 2,
+                canAdd: true, canEdit: true, canDelete: true);
+            Def("Training Feedback", AppFeatureConstants.TRAINING_FEEDBACK,
+                AppFeatureConstants.TRAINING_FEEDBACK_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_OPERATIONS, "bi bi-chat-square-heart", AppFeatureType.Transaction, 3,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+            Def("Assessment & Evaluation", AppFeatureConstants.TRAINING_EVALUATION, "", "",
+                AppFeatureConstants.TRAINING, "bi bi-clipboard-check", AppFeatureType.Transaction, 5);
+            Def("Assessments", AppFeatureConstants.TRAINING_ASSESSMENT,
+                AppFeatureConstants.TRAINING_ASSESSMENT_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_EVALUATION, "bi bi-clipboard2-data", AppFeatureType.Transaction, 1,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+
+            // Trainee stipend (Phase 4). Approve = approve a run and mark it paid. Restrict these to HR / payroll roles.
+            Def("Stipend Management", AppFeatureConstants.TRAINING_STIPEND, "", "",
+                AppFeatureConstants.TRAINING, "bi bi-cash-coin", AppFeatureType.Transaction, 6);
+            Def("Trainee Stipend Assignment", AppFeatureConstants.TRAINING_STIPEND_ASSIGNMENT,
+                AppFeatureConstants.TRAINING_STIPEND_ASSIGNMENT_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_STIPEND, "bi bi-person-check", AppFeatureType.Transaction, 1,
+                canAdd: true, canEdit: true, canDelete: true, canExport: true);
+            Def("Trainee Stipend Processing", AppFeatureConstants.TRAINING_STIPEND_RUN,
+                AppFeatureConstants.TRAINING_STIPEND_RUN_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_STIPEND, "bi bi-calculator", AppFeatureType.Transaction, 2,
+                canAdd: true, canEdit: true, canApprove: true);
+
+            // Completion & Certification (Phase 5). Approve = HR completion decision / certificate cancel+reissue / employee link.
+            Def("Completion & Certification", AppFeatureConstants.TRAINING_COMPLETION_GROUP, "", "",
+                AppFeatureConstants.TRAINING, "bi bi-award", AppFeatureType.Transaction, 7);
+            Def("Training Completion", AppFeatureConstants.TRAINING_COMPLETION,
+                AppFeatureConstants.TRAINING_COMPLETION_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_COMPLETION_GROUP, "bi bi-clipboard-check", AppFeatureType.Transaction, 1,
+                canEdit: true, canApprove: true);
+            Def("Certificate Generation", AppFeatureConstants.TRAINING_CERTIFICATE,
+                AppFeatureConstants.TRAINING_CERTIFICATE_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_COMPLETION_GROUP, "bi bi-patch-check", AppFeatureType.Transaction, 2,
+                canAdd: true, canApprove: true, canExport: true);
+            Def("Certificate Verification", AppFeatureConstants.TRAINING_CERT_VERIFY,
+                AppFeatureConstants.TRAINING_CERT_VERIFY_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_COMPLETION_GROUP, "bi bi-shield-check", AppFeatureType.Transaction, 3);
+            Def("Employee Conversion", AppFeatureConstants.TRAINING_CONVERSION,
+                AppFeatureConstants.TRAINING_CONVERSION_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_COMPLETION_GROUP, "bi bi-person-up", AppFeatureType.Transaction, 4,
+                canAdd: true, canApprove: true);
+
+            // Reports (Phase 6). Stipend / cost reports also need the Trainee Stipend Processing View permission.
+            Def("Reports", AppFeatureConstants.TRAINING_REPORTS_GROUP, "", "",
+                AppFeatureConstants.TRAINING, "bi bi-bar-chart-line", AppFeatureType.Transaction, 8);
+            Def("Training Reports", AppFeatureConstants.TRAINING_REPORTS,
+                AppFeatureConstants.TRAINING_REPORTS_CONTROLLER, "Index",
+                AppFeatureConstants.TRAINING_REPORTS_GROUP, "bi bi-file-earmark-bar-graph", AppFeatureType.Transaction, 1,
+                canExport: true);
+
+            // ---------------- ESS: profile change requests (HR approval queue, under Employee Management) ----------------
+            Def("Profile Change Requests", AppFeatureConstants.PROFILE_CHANGE_REQUESTS,
+                AppFeatureConstants.PROFILE_CHANGE_REQUESTS_CONTROLLER, "Index",
+                AppFeatureConstants.EMPLOYEE_MANAGEMENT, "bi bi-person-lines-fill", AppFeatureType.Transaction, 46,
+                canApprove: true);
+
+            // ---------------- ESS: performance administration (appraisal cycles, skills, 360), under Employee Management ----------------
+            Def("Performance Admin", AppFeatureConstants.PERFORMANCE_ADMIN,
+                AppFeatureConstants.PERFORMANCE_ADMIN_CONTROLLER, "Cycles",
+                AppFeatureConstants.EMPLOYEE_MANAGEMENT, "bi bi-graph-up-arrow", AppFeatureType.Transaction, 47,
+                canApprove: true);
+
             // ---------------- ASSET MANAGEMENT ----------------
             Def("Asset Management", AppFeatureConstants.ASSET_MANAGEMENT, "", "",
                 null, "bi bi-box-seam-fill", AppFeatureType.Transaction, 80);

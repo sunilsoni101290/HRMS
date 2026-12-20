@@ -1,0 +1,16 @@
+@using Application.DTOs.Performance
+@model Feedback360TaskDto
+@{ ViewData["Title"] = "Give feedback"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>Feedback for @Model.SubjectName</h4><p>You are giving feedback as: @Model.Relationship. Your name is not shown to @Model.SubjectName.</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    <form asp-action="Feedback360Submit" method="post" class="ess-card" data-once="1"><div class="body">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <div class="form-group"><label>Overall rating (1-5)</label><select name="rating" class="form-control" style="width:120px" required><option value="">Select</option>@for (var i = 1; i <= 5; i++) { <option value="@i">@i</option> }</select></div>
+        <div class="form-group"><label>Strengths</label><textarea name="strengths" class="form-control" rows="3" maxlength="1500"></textarea></div>
+        <div class="form-group"><label>Areas to improve</label><textarea name="improvements" class="form-control" rows="3" maxlength="1500"></textarea></div>
+        <button class="btn bg-primary" data-confirm="Submit this feedback? You cannot change it afterwards.">Submit</button> <a class="btn btn-default" asp-action="Feedback360">Back</a>
+    </div></form>
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

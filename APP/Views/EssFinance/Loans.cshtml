@@ -1,0 +1,30 @@
+@using Application.DTOs.Ess
+@model EssLoansDto
+@{
+    ViewData["Title"] = "Loans & Advances";
+    string M(decimal? v) => v.HasValue ? "₹ " + v.Value.ToString("N0") : "—";
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-piggy-bank"></i> Loans &amp; Advances</h4><p>Your requests, outstanding balance and next EMI.</p></div>
+        <div class="ess-actions"><a class="btn bg-primary" asp-controller="EmployeeLoan" asp-action="Create">Apply loan</a> <a class="btn btn-default" asp-controller="EmployeeAdvance" asp-action="Create">Request advance</a></div></div>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else
+    {
+        <p><strong>Total outstanding:</strong> ₹ @Model.OutstandingTotal.ToString("N0")</p>
+        <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Type</th><th>Kind</th><th>Amount</th><th>Instalments</th><th>Status</th><th>Outstanding</th><th>Next due</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                 var ctl = r.Kind == "Loan" ? "EmployeeLoan" : "EmployeeAdvance"; 
+                <tr><td>@r.Type</td><td>@r.Kind</td><td>@M(r.Amount)</td><td>@r.Installments</td><td>@r.Status</td><td>@M(r.Outstanding)</td>
+                    <td>@(r.NextDueDate.HasValue ? r.NextDueDate.Value.ToString("dd MMM yyyy") + " (" + M(r.NextDueAmount) + ")" : "—")</td>
+                    <td><a class="btn btn-xs btn-default" asp-controller="@ctl" asp-action="Details" asp-route-id="@r.Id">Details</a></td></tr>
+            }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="8" class="ess-empty">You have no loans or advances.</td></tr> }
+            </tbody></table></div></div>
+    }
+</div>

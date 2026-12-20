@@ -1,0 +1,88 @@
+﻿@using APP.Helpers
+@{
+    Layout = null;
+    var fullName = SessionHelper.GetActiveFullName;
+    if (string.IsNullOrWhiteSpace(fullName)) fullName = "Trainee";
+    var initials = string.Concat(fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpperInvariant(x[0])));
+    var ctl = (ViewContext.RouteData.Values["controller"]?.ToString() ?? "").ToLowerInvariant();
+    var act = (ViewContext.RouteData.Values["action"]?.ToString() ?? "").ToLowerInvariant();
+    bool IsDash = ctl == "traineeportal" && act == "dashboard";
+    bool IsProfile = ctl == "traineeportalprofile";
+    bool IsEnroll = ctl == "traineeportalenrollment";
+
+    // Dashboard, My Profile and Training Enrollment are live. The remaining entries are shown disabled with the phase that delivers them.
+    (string Label, string Icon, string? Soon)[] later =
+    {
+        ("My Learning", "bi-mortarboard", "Phase 3"),
+        ("Attendance", "bi-calendar-check", "Phase 3"),
+        ("Assessments", "bi-ui-checks", "Phase 5"),
+        ("Assignments", "bi-pencil-square", "Phase 4"),
+        ("Feedback", "bi-chat-square-heart", "Phase 6"),
+        ("Certification", "bi-award", "Phase 6"),
+        ("Stipend & Payslip", "bi-wallet2", "Phase 7"),
+        ("Notifications", "bi-bell", "Phase 7"),
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" sizes="32x32" href="~/images/favicon_io/favicon-32x32.png" />
+    <title>@(ViewData["Title"] ?? "Trainee Portal") | PROSAEC TOTAL HRMS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/global_assets/css/icons/icomoon/styles.css" rel="stylesheet" />
+    <link href="~/assets/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/assets/css/core.min.css" rel="stylesheet" />
+    <link href="~/assets/css/components.min.css" rel="stylesheet" />
+    <link href="~/css/trainee-portal.css" rel="stylesheet" asp-append-version="true" />
+    @RenderSection("Styles", false)
+</head>
+<body class="tp-body">
+    <header class="tp-header">
+        <button type="button" class="tp-burger" id="tpBurger" aria-label="Toggle menu"><i class="bi bi-list"></i></button>
+        <a class="tp-brand" asp-controller="TraineePortal" asp-action="Dashboard">
+            <span class="tp-logo"><img src="~/images/PT-01.png" alt="Company logo" /></span>
+            <span class="tp-brand-t"><b>PROSAEC TOTAL</b><small>HRMS</small></span>
+        </a>
+        <div class="tp-title">Trainee Self Service Portal</div>
+        <div class="tp-spacer"></div>
+        <div class="dropdown tp-user">
+            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+                <span class="tp-avatar">@initials</span>
+                <span class="tp-uname"><b>@fullName</b><small>Trainee</small></span>
+                <i class="bi bi-chevron-down"></i>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-right">
+                <li><a asp-controller="Auth" asp-action="ChangePassword"><i class="icon-lock"></i> Change Password</a></li>
+                <li class="divider"></li>
+                <li><a asp-controller="Auth" asp-action="Logout"><i class="icon-switch2"></i> Logout</a></li>
+            </ul>
+        </div>
+    </header>
+
+    <aside class="tp-side" id="tpSide">
+        <nav>
+            <a class="tp-nav @(IsDash ? "active" : "")" asp-controller="TraineePortal" asp-action="Dashboard"><i class="bi bi-house-door-fill"></i><span>Dashboard</span></a>
+            <a class="tp-nav @(IsProfile ? "active" : "")" asp-controller="TraineePortalProfile" asp-action="Index"><i class="bi bi-person"></i><span>My Profile</span></a>
+            <a class="tp-nav @(IsEnroll ? "active" : "")" asp-controller="TraineePortalEnrollment" asp-action="Index"><i class="bi bi-journal-plus"></i><span>Training Enrollment</span></a>
+            @foreach (var l in later)
+            {
+                <span class="tp-nav disabled" title="Available in @l.Soon"><i class="bi @l.Icon"></i><span>@l.Label</span><em>@l.Soon</em></span>
+            }
+        </nav>
+    </aside>
+
+    <main class="tp-main">
+        @await Html.PartialAsync("_AlertMessage")
+        @RenderBody()
+    </main>
+
+    <script src="~/global_assets/js/core/libraries/jquery.min.js"></script>
+    <script src="~/global_assets/js/core/libraries/bootstrap.min.js"></script>
+    <script>document.getElementById('tpBurger').addEventListener('click', function () { document.getElementById('tpSide').classList.toggle('open'); });</script>
+    @RenderSection("Scripts", false)
+</body>
+</html>

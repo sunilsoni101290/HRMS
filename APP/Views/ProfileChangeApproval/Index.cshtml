@@ -1,0 +1,40 @@
+@using APP.Models
+@model ProfileChangeListVm
+@{ ViewData["Title"] = "Profile Change Requests"; var pg = Model.Page; int pages = Math.Max(1, (int)Math.Ceiling(pg.Total / (double)Math.Max(1, pg.PageSize))); }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-user-check"></i> Profile Change Requests</h4><p>Employee requests to update personal and contact details. Approving applies the change to the profile and records it in the profile audit trail.</p></div></div>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="ess-card">
+        <form method="get" class="ess-filter">
+            <div class="form-group"><label>Status</label>
+                <select name="Status" class="form-control no-search"><option value="">All</option>
+                    @foreach (var st in Domain.Entities.ProfileChangeStatus.All) { <option value="@st" selected="@(Model.Q.Status == st)">@st</option> }
+                </select></div>
+            <div class="form-group"><label>Section</label>
+                <select name="Category" class="form-control no-search"><option value="">All</option>
+                    @foreach (var c in Domain.Entities.ProfileChangeCategory.All) { <option value="@c" selected="@(Model.Q.Category == c)">@c</option> }
+                </select></div>
+            <div class="form-group"><label>Search</label><input name="Search" value="@Model.Q.Search" class="form-control" placeholder="Request no / employee" /></div>
+            <button class="btn btn-default" type="submit">Filter</button>
+        </form>
+        <div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Request No</th><th>Employee</th><th>Department</th><th>Section</th><th>Fields</th><th>Submitted</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in pg.Items)
+            {
+                <tr><td>@r.RequestNo</td><td>@r.EmployeeName <small class="text-muted">(@r.EmployeeCode)</small></td><td>@(r.Department ?? "-")</td><td>@r.Category</td><td>@r.FieldCount</td>
+                    <td>@r.SubmittedOn.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td><td><span class="ess-badge @r.Status.ToLowerInvariant()">@r.Status</span></td>
+                    <td><a class="btn btn-default btn-xs" asp-action="Details" asp-route-id="@r.Id">@(r.Status == "Pending" ? "Review" : "View")</a></td></tr>
+            }
+            @if (pg.Items.Count == 0) { <tr><td colspan="8" class="ess-empty">No requests match the filter.</td></tr> }
+            </tbody></table></div>
+        <div class="ess-pager"><span>@pg.Total request@(pg.Total == 1 ? "" : "s")</span>
+            <span>
+                @if (pg.Page > 1) { <a class="btn btn-default btn-xs" asp-action="Index" asp-route-Status="@Model.Q.Status" asp-route-Category="@Model.Q.Category" asp-route-Search="@Model.Q.Search" asp-route-Page="@(pg.Page - 1)">Prev</a> }
+                Page @pg.Page of @pages
+                @if (pg.Page < pages) { <a class="btn btn-default btn-xs" asp-action="Index" asp-route-Status="@Model.Q.Status" asp-route-Category="@Model.Q.Category" asp-route-Search="@Model.Q.Search" asp-route-Page="@(pg.Page + 1)">Next</a> }
+            </span></div>
+    </div>
+</div>

@@ -1,0 +1,46 @@
+@using APP.Models.UI
+@model APP.Models.FeedbackFormVm
+@{
+    var f = Model.F; bool edit = Model.IsEdit;
+    ViewData["Title"] = edit ? "Edit Feedback" : "Add Feedback"; ViewData["Crumbs"] = new[] { "Training Operations", "Feedback", edit ? "Edit" : "Add" };
+    var header = new IndexHeaderModel { Title = ViewData["Title"]!.ToString()!, Icon = "bi bi-chat-square-heart", Subtitle = edit ? "Batch and trainee cannot be changed." : "Choose the batch, then the trainee (only enrolled trainees without feedback are listed)." };
+    void Rating(string name, string label, int val)
+    {
+        <div class="training-form-group"><label class="training-form-label">@label <span class="req">*</span></label>
+            <div class="training-radio-row">@for (int i = 1; i <= 5; i++) { <label><input type="radio" name="@name" value="@i" checked="@(val == i)" required />@i</label> }</div></div>
+    }
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @if (!edit)
+    {
+        <form method="get" asp-action="Create" class="training-filter-panel"><div class="tf-grid">
+            <div><label>Batch</label><select name="batchId" class="form-control js-searchable" data-placeholder="Select batch"><option value="">Select batch</option>
+                @foreach (var c in Model.Ops.Batches) { <option value="@c.Id" selected="@(f.TrainingBatchId == c.Id)">@c.Name</option> }</select></div>
+            <div class="tf-actions"><button type="submit" class="btn btn-primary">Load Trainees</button></div></div></form>
+    }
+    @if (edit || !string.IsNullOrEmpty(f.TrainingBatchId))
+    {
+    <form method="post" asp-action="Save" novalidate class="training-form-container">
+        <input type="hidden" name="Id" value="@f.Id" /><input type="hidden" name="TrainingBatchId" value="@f.TrainingBatchId" />
+        <div class="training-form-header"><div class="tfh-title"><i class="bi bi-chat-square-heart"></i>@(edit ? "Edit Feedback" : "New Feedback")</div><a asp-action="Index" class="btn btn-default tfh-close" title="Close"><i class="icon-cross2"></i></a></div>
+        <div class="training-form-body"><div class="training-form-section"><h5><i class="bi bi-star"></i>Ratings (1 = poor, 5 = excellent)</h5><div class="training-form-grid">
+            <div class="training-form-group span-2"><label class="training-form-label">Trainee <span class="req">*</span></label>
+                @if (edit) { <input type="hidden" name="TraineeId" value="@f.TraineeId" /><input class="form-control training-form-control" value="@f.TraineeCode - @f.TraineeName (@f.BatchName)" disabled /> }
+                else { <select name="TraineeId" class="form-control training-form-control js-searchable" required data-placeholder="Select trainee"><option value="">Select</option>
+                    @foreach (var t in Model.Trainees) { <option value="@t.Id" selected="@(f.TraineeId == t.Id)">@t.TraineeCode - @t.FullName</option> }</select>
+                    @if (!Model.Trainees.Any()) { <div class="text-muted small">No enrolled trainee without feedback in this batch (or the batch has not started).</div> } }</div>
+            @{ Rating("ContentRating", "Content", f.ContentRating); Rating("TrainerRating", "Trainer", f.TrainerRating); Rating("FacilityRating", "Facility", f.FacilityRating); Rating("OverallRating", "Overall", f.OverallRating); }
+            <div class="training-form-group"><label class="training-form-label">Would recommend</label>
+                <select name="WouldRecommend" class="form-control training-form-control no-search"><option value="">Not answered</option><option value="true" selected="@(f.WouldRecommend == true)">Yes</option><option value="false" selected="@(f.WouldRecommend == false)">No</option></select></div>
+            <div class="training-form-group span-all"><label class="training-form-label">Comments</label><textarea name="Comments" class="form-control training-form-control" rows="3" maxlength="1000">@f.Comments</textarea></div>
+        </div></div></div>
+        <div class="training-action-footer"><a asp-action="Index" class="btn btn-default">Cancel</a><button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>@(edit ? "Update Feedback" : "Save Feedback")</button></div>
+        @Html.AntiForgeryToken()
+    </form>
+    }
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

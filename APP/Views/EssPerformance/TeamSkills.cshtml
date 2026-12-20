@@ -1,0 +1,29 @@
+@using Application.DTOs.Performance
+@model List<TeamSkillsDto>
+@{ ViewData["Title"] = "Team skills"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>Team skills</h4><p>Rate your direct reports (1-5). Your rating is shown as "Manager".</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    @foreach (var m in Model)
+    {
+        <div class="ess-card"><header><h5>@m.EmployeeName</h5></header><div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Skill</th><th>Category</th><th>Rate</th></tr></thead>
+            <tbody>
+            @foreach (var s in m.Skills)
+            {
+                <tr><td>@s.Name</td><td>@s.Category</td><td>
+                    <form asp-action="TeamSkillSave" method="post" style="display:flex;gap:6px;align-items:center" data-once="1">
+                        <input type="hidden" name="employeeId" value="@m.EmployeeId" /><input type="hidden" name="skillId" value="@s.SkillId" />
+                        <select name="current" class="form-control input-xs" style="width:80px">@for (var i = 1; i <= 5; i++) { <option value="@i" selected="@(s.Current == i)">@i</option> }</select>
+                        <select name="target" class="form-control input-xs" style="width:90px"><option value="">Target</option>@for (var i = 1; i <= 5; i++) { <option value="@i" selected="@(s.Target == i)">@i</option> }</select>
+                        <span class="text-muted" style="min-width:70px">@(s.Source == "" ? "Not rated" : s.Source)</span>
+                        <button class="btn btn-xs bg-primary">Save</button>
+                    </form></td></tr>
+            }
+            </tbody></table></div></div>
+    }
+    @if (Model.Count == 0) { <div class="ess-empty">You have no direct reports.</div> }
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

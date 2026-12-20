@@ -1,0 +1,81 @@
+@model APP.Models.TraineeStipendRunDetailVm
+@{
+    var r = Model.R; ViewData["Title"] = "Stipend Run"; ViewData["Crumbs"] = new[] { "Stipend Management", "Processing", r.RunNumber ?? "" };
+    bool draft = r.Status == "Draft", approved = r.Status == "Approved";
+    var months = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
+    var warnings = (TempData["Warnings"] as string)?.Split('|', StringSplitOptions.RemoveEmptyEntries) ?? Array.Empty<string>();
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="stipendPage">
+    <ul class="training-breadcrumb" style="justify-content:flex-end;margin:0 0 8px"><li>Training &amp; Development</li><li>Stipend Management</li><li>@r.RunNumber</li></ul>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @if (warnings.Length > 0) { <div class="alert alert-warning"><b>Review:</b><ul style="margin:6px 0 0 18px">@foreach (var w in warnings) { <li>@w</li> }</ul></div> }
+    <div class="training-detail-header"><div><div class="td-name">@r.RunNumber <span class="td-code">@months[r.PeriodMonth - 1] @r.PeriodYear</span> <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="r.Status ?? string.Empty" /></div>
+        <div class="td-sub">@r.PeriodFrom.ToString("dd-MMM-yyyy") to @r.PeriodTo.ToString("dd-MMM-yyyy")@(string.IsNullOrEmpty(r.Remarks) ? "" : " · " + r.Remarks)</div></div>
+        <div class="td-actions">
+            <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8 position-left"></i>Back</a>
+            <a asp-action="Export" asp-route-id="@r.Id" class="btn btn-default"><i class="icon-file-excel position-left"></i>Export</a>
+            @if (Model.CanEdit && draft) { <form method="post" asp-action="Recalculate" asp-route-id="@r.Id" style="display:inline"><button class="btn btn-default"><i class="icon-reload-alt position-left"></i>Recalculate</button>@Html.AntiForgeryToken()</form> }
+            @if (Model.CanApprove && draft) { <button type="button" class="btn btn-success js-run-action" data-modal="#approveModal">Approve</button> }
+            @if (Model.CanApprove && approved) { <button type="button" class="btn btn-success js-run-action" data-modal="#payModal">Mark Paid</button> }
+            @if (Model.CanEdit && (draft || approved)) { <button type="button" class="btn btn-default text-danger js-run-action" data-modal="#cancelRunModal">Cancel Run</button> }
+        </div></div>
+    <div class="training-summary-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-users4"></i></div><div><div class="num">@r.TotalTrainees</div><div class="lbl">Trainees</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-cash3"></i></div><div><div class="num">@r.TotalGross.ToString("N2")</div><div class="lbl">Gross</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-minus-circle2"></i></div><div><div class="num">@r.TotalDeductions.ToString("N2")</div><div class="lbl">Deductions</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-coins"></i></div><div><div class="num">@r.TotalNet.ToString("N2")</div><div class="lbl">Net payable</div></div></div>
+    </div>
+    @if (r.Status == "Paid") { <div class="alert alert-info">Paid on @r.PaidOn?.ToString("dd-MMM-yyyy")@(string.IsNullOrEmpty(r.PaymentReference) ? "" : " · Ref " + r.PaymentReference). Approved by @r.ApprovedBy.</div> }
+    @if (r.Status == "Cancelled") { <div class="alert alert-warning">Cancelled: @r.CancelReason</div> }
+    <ul class="training-tabs"><li class="active"><a data-tab="#tab-lines">Trainees (@r.Lines.Count)</a></li><li><a data-tab="#tab-history">History</a></li></ul>
+    <div class="training-tab-pane flush active" id="tab-lines"><div class="training-table-container" style="border:0;margin:0;border-radius:0"><div class="tt-scroll"><table class="ei-table">
+        <thead><tr><th style="width:60px">Sr. No.</th><th>Trainee</th><th>Structure / Rate</th><th class="num">Payable days</th><th class="num">Absent</th><th class="num">Hours</th><th class="num">Gross</th><th class="num">Deduction</th><th class="num">Net</th><th>Payment</th><th class="act">Actions</th></tr></thead>
+        <tbody>
+            @{ int sr = 1; }
+            @foreach (var l in r.Lines)
+            {
+                <tr class="@(l.Excluded ? "text-muted" : "")"><td>@(sr++)</td><td>@l.TraineeName<div><span class="ei-code">@l.TraineeCode</span></div>@if (l.Excluded) { <div class="text-danger small">Excluded: @l.ExcludeReason</div> }</td>
+                    <td>@l.StructureCode<div class="text-muted small">@l.RateText</div><div class="text-muted small">@l.Breakdown</div></td>
+                    <td class="num">@l.PayableDays.ToString("0.##")</td><td class="num">@l.AbsentDays.ToString("0.##")</td><td class="num">@l.Hours.ToString("0.##")</td>
+                    <td class="num">@l.GrossAmount.ToString("N2")</td><td class="num">@l.DeductionAmount.ToString("N2")@if (!string.IsNullOrEmpty(l.DeductionRemarks)) { <div class="text-muted small">@l.DeductionRemarks</div> }</td>
+                    <td class="num"><b>@(l.Excluded ? "-" : l.NetAmount.ToString("N2"))</b></td>
+                    <td>@(l.Excluded ? "-" : l.PaymentStatus)</td>
+                    <td class="act">@if (Model.CanEdit && draft) { <button type="button" class="btn btn-default js-line-edit" title="Edit line" data-id="@l.Id" data-name="@l.TraineeName" data-ded="@l.DeductionAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-dedrem="@l.DeductionRemarks" data-excl="@(l.Excluded ? "1" : "0")" data-exrem="@l.ExcludeReason" data-rem="@l.Remarks" data-can="@(l.CanDeduct ? "1" : "0")" data-gross="@l.GrossAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)"><i class="icon-pencil7"></i></button> }</td></tr>
+            }
+            @if (!r.Lines.Any()) { <tr><td colspan="11" class="tt-empty">No lines visible for your branch scope.</td></tr> }
+        </tbody></table></div></div></div>
+    <div class="training-tab-pane" id="tab-history"><ul class="training-timeline">
+        @foreach (var h in Model.History) { <li><b>@h.Title</b> <span class="text-muted">- @h.By, @h.On.ToString("dd-MMM-yyyy HH:mm")</span><div>@h.Detail</div></li> }
+        @if (!Model.History.Any()) { <li class="text-muted">No history yet.</li> }
+    </ul></div>
+
+    <div class="modal fade" id="lineModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="UpdateLine"><input type="hidden" name="id" value="@r.Id" /><input type="hidden" name="lineId" id="lnId" />
+            <div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Edit line - <span id="lnName"></span></h5></div>
+            <div class="modal-body">
+                <div id="lnDedBox"><div class="training-form-group"><label class="training-form-label">Deduction amount <span class="text-muted" id="lnGross"></span></label><input type="number" step="0.01" min="0" name="deductionAmount" id="lnDed" class="form-control training-form-control" value="0" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Deduction remarks</label><input name="deductionRemarks" id="lnDedRem" class="form-control training-form-control" maxlength="300" /></div></div>
+                <div id="lnNoDed" class="text-muted small" style="display:none">This trainee's stipend structure does not allow deductions.</div>
+                <div class="training-form-group"><label><input type="checkbox" name="excluded" id="lnExcl" value="true" /> Exclude from this run</label></div>
+                <div class="training-form-group"><label class="training-form-label">Exclude reason</label><input name="excludeReason" id="lnExRem" class="form-control training-form-control" maxlength="300" /></div>
+                <div class="training-form-group"><label class="training-form-label">Remarks</label><input name="remarks" id="lnRem" class="form-control training-form-control" maxlength="500" /></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-primary">Save</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+    <div class="modal fade" id="approveModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="Approve" asp-route-id="@r.Id"><div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Approve run @r.RunNumber</h5></div>
+            <div class="modal-body"><p>Net payable <b>@r.TotalNet.ToString("N2")</b> for @r.TotalTrainees trainee(s). Lines cannot be changed after approval.</p><div class="training-form-group"><label class="training-form-label">Remarks</label><textarea name="remarks" class="form-control training-form-control" rows="2" maxlength="500"></textarea></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-success">Approve</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+    <div class="modal fade" id="payModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="Pay" asp-route-id="@r.Id"><div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Mark run @r.RunNumber as paid</h5></div>
+            <div class="modal-body"><div class="training-form-group"><label class="training-form-label">Payment date <span class="req">*</span></label><input type="date" name="paidOn" class="form-control training-form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@DateTime.Today.ToString("yyyy-MM-dd")" required /></div>
+                <div class="training-form-group"><label class="training-form-label">Payment reference</label><input name="paymentReference" class="form-control training-form-control" maxlength="100" /></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-success">Mark Paid</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+    <div class="modal fade" id="cancelRunModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="CancelRun" asp-route-id="@r.Id"><div class="modal-header bg-danger"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Cancel run @r.RunNumber</h5></div>
+            <div class="modal-body"><div class="training-form-group"><label class="training-form-label">Reason <span class="req">*</span></label><textarea name="remarks" class="form-control training-form-control" rows="3" maxlength="500" required></textarea></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-danger">Cancel Run</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script><script src="~/js/training-stipend.js" asp-append-version="true"></script> }

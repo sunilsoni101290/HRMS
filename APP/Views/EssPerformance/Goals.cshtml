@@ -1,0 +1,39 @@
+@using Application.DTOs.Performance
+@model MyGoalsDto
+@{ ViewData["Title"] = "Goals & KRA"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>Goals &amp; KRA</h4><p>KRA weightage in use: @Model.KraWeightageUsed.ToString("0.##")% of 100%.</p></div>
+        <div class="ess-actions"><a class="btn bg-primary" asp-action="GoalEdit">New goal / KRA</a></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else
+    {
+        <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Title</th><th>Type</th><th>Weight</th><th>Due</th><th>Progress</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var g in Model.Goals)
+            {
+                <tr>
+                    <td><strong>@g.Title</strong>@if (!string.IsNullOrEmpty(g.Target)) { <div class="text-muted" style="font-size:12px">Target: @g.Target</div> }@if (!string.IsNullOrEmpty(g.DecisionRemarks)) { <div class="text-muted" style="font-size:12px">Manager: @g.DecisionRemarks</div> }</td>
+                    <td>@g.Type</td><td>@(g.Type == "KRA" ? g.Weightage.ToString("0.##") + "%" : "—")</td><td>@g.DueDate.ToString("dd MMM yyyy")</td><td>@g.Progress%</td><td>@g.Status</td>
+                    <td style="white-space:nowrap">
+                        @if (g.CanEdit) { <a class="btn btn-xs btn-default" asp-action="GoalEdit" asp-route-id="@g.Id">Edit</a> }
+                        @if (g.CanSubmit) { <form asp-action="GoalSubmit" method="post" style="display:inline" data-once="1"><input type="hidden" name="id" value="@g.Id" /><button class="btn btn-xs bg-primary">Submit</button></form> }
+                        @if (g.CanUpdateProgress)
+                        {
+                            <form asp-action="GoalProgress" method="post" style="display:inline-flex;gap:4px" data-once="1">
+                                <input type="hidden" name="id" value="@g.Id" />
+                                <input type="number" name="progress" min="@g.Progress" max="100" value="@g.Progress" class="form-control input-xs" style="width:70px" />
+                                <button class="btn btn-xs bg-primary">Update</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (Model.Goals.Count == 0) { <tr><td colspan="7" class="ess-empty">No goals yet. Create your first goal or KRA.</td></tr> }
+            </tbody></table></div></div>
+    }
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

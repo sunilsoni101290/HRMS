@@ -1,0 +1,33 @@
+@using Application.DTOs.Performance
+@model MySkillsDto
+@{ ViewData["Title"] = "My Skills"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>My Skills</h4><p>Rate your own level (1 = beginner, 5 = expert) and set a target. Your manager can also rate you.</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else
+    {
+        <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Skill</th><th>Category</th><th>Current</th><th>Target</th><th>Rated by</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var s in Model.Skills)
+            {
+                <tr>
+                    <td>@s.Name</td><td>@s.Category</td>
+                    <td colspan="4">
+                        <form asp-action="SkillSave" method="post" style="display:flex;gap:6px;align-items:center" data-once="1">
+                            <input type="hidden" name="skillId" value="@s.SkillId" />
+                            <select name="current" class="form-control input-xs" style="width:80px">@for (var i = 1; i <= 5; i++) { <option value="@i" selected="@(s.Current == i)">@i</option> }</select>
+                            <select name="target" class="form-control input-xs" style="width:90px"><option value="">Target</option>@for (var i = 1; i <= 5; i++) { <option value="@i" selected="@(s.Target == i)">@i</option> }</select>
+                            <span class="text-muted" style="min-width:70px">@(s.Source == "" ? "Not rated" : s.Source)</span>
+                            <button class="btn btn-xs bg-primary">Save</button>
+                        </form>
+                    </td></tr>
+            }
+            @if (Model.Skills.Count == 0) { <tr><td colspan="6" class="ess-empty">HR has not defined any skills yet.</td></tr> }
+            </tbody></table></div></div>
+    }
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

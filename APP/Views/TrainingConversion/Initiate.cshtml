@@ -1,0 +1,36 @@
+@using APP.Models.UI
+@model APP.Models.TrainingConversionFormVm
+@{
+    var c = Model.C; bool picked = !string.IsNullOrEmpty(Model.SelectedTraineeId) && !string.IsNullOrEmpty(c.TraineeName);
+    ViewData["Title"] = "Initiate Conversion"; ViewData["Crumbs"] = new[] { "Completion & Certification", "Employee Conversion", "Initiate" };
+    var header = new IndexHeaderModel { Title = "Initiate Employee Conversion", Icon = "bi bi-person-up", Subtitle = "Verify the trainee profile, then set the target branch, department, designation and joining date." };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="completionPage">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="get" asp-action="Initiate" class="training-filter-panel"><div class="tf-grid">
+        <div><label>Completed trainee</label><select name="traineeId" class="form-control training-form-control js-searchable js-submit-on-change" data-placeholder="Select trainee"><option value="">Select trainee</option>
+            @foreach (var t in Model.Trainees) { <option value="@t.Id" selected="@(Model.SelectedTraineeId == t.Id)">@t.FullName (@t.TraineeCode)</option> }</select></div>
+    </div></form>
+    @if (picked)
+    {
+        <div class="training-detail-header"><div><div class="td-name">@c.TraineeName <span class="td-code">@c.TraineeCode</span></div>
+            <div class="td-sub">@c.Mobile @(string.IsNullOrEmpty(c.Email) ? "" : "· " + c.Email) · Education records: @c.EducationCount · Documents: @c.DocumentCount</div></div></div>
+        <form method="post" asp-action="Initiate" novalidate class="training-form-container">
+            <input type="hidden" name="TraineeId" value="@c.TraineeId" />
+        <div class="training-form-body"><div class="training-form-section"><h5><i class="bi bi-info-circle"></i>Target Employment</h5><div class="training-form-grid">
+                <div class="training-form-group"><label class="training-form-label">Branch <span class="req">*</span></label><select name="BranchId" class="form-control training-form-control js-searchable" data-search-type="branches" data-placeholder="Select branch" required>@if (!string.IsNullOrEmpty(c.BranchId)) { <option value="@c.BranchId" selected>@c.BranchName</option> } else { <option value="">Select</option> }</select></div>
+                <div class="training-form-group"><label class="training-form-label">Department <span class="req">*</span></label><select name="DepartmentId" class="form-control training-form-control js-searchable" data-search-type="departments" data-placeholder="Select department" required>@if (!string.IsNullOrEmpty(c.DepartmentId)) { <option value="@c.DepartmentId" selected>@c.DepartmentName</option> } else { <option value="">Select</option> }</select></div>
+                <div class="training-form-group"><label class="training-form-label">Designation <span class="req">*</span></label><select name="DesignationId" class="form-control training-form-control js-searchable" data-search-type="designations" data-placeholder="Select designation" required>@if (!string.IsNullOrEmpty(c.DesignationId)) { <option value="@c.DesignationId" selected>@c.DesignationName</option> } else { <option value="">Select</option> }</select></div>
+                <div class="training-form-group"><label class="training-form-label">Joining date <span class="req">*</span></label><input type="date" name="ProposedJoiningDate" class="form-control training-form-control" value="@(c.ProposedJoiningDate?.ToString("yyyy-MM-dd"))" required /></div>
+                <div class="training-form-group"><label class="training-form-label">Start probation after joining</label><select name="InitiateProbation" class="form-control training-form-control no-search"><option value="false">No</option><option value="true">Yes</option></select></div>
+                <div class="training-form-group"><label class="training-form-label">Remarks</label><textarea name="Remarks" class="form-control training-form-control" rows="2" maxlength="500"></textarea></div>
+        </div></div></div>
+        <div class="training-action-footer"><a asp-action="Index" class="btn btn-default">Cancel</a><button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>Initiate</button></div>
+            @Html.AntiForgeryToken()
+        </form>
+    }
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script><script src="~/js/training-completion.js" asp-append-version="true"></script> }

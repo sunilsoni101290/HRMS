@@ -1,0 +1,52 @@
+@using APP.Models.UI
+@model APP.Models.ProgramFormVm
+@{
+    var p = Model.P; bool edit = Model.IsEdit;
+    ViewData["Title"] = edit ? "Edit Training Program" : "Add Training Program";
+    ViewData["Crumbs"] = new[] { "Training Planning", "Programs", edit ? "Edit" : "Add" };
+    var header = new IndexHeaderModel { Title = edit ? "Edit Training Program" : "Add Training Program", Icon = "bi bi-journal-bookmark",
+        Subtitle = "A program defines what is taught. Trainees are grouped into batches that run a program." };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="post" asp-action="Save" novalidate class="training-form-container">
+        <input type="hidden" name="Id" value="@p.Id" />
+        <div class="training-form-header">
+            <div class="tfh-title"><i class="bi bi-journal-bookmark"></i>@(edit ? "Edit Program" : "New Program")
+                @if (edit) { <span class="tfh-code">@p.Code</span><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="p.Status ?? string.Empty" /> } else { <span class="tfh-code">Code: auto-generated</span> }</div>
+            <a asp-action="Index" class="btn btn-default tfh-close" title="Close"><i class="icon-cross2"></i></a>
+        </div>
+        <div class="training-form-body">
+            <div class="training-form-section"><h5><i class="bi bi-info-circle"></i>Program Details</h5><div class="training-form-grid">
+                <div class="training-form-group span-2"><label class="training-form-label">Program name <span class="req">*</span></label><input name="Name" class="form-control training-form-control" value="@p.Name" maxlength="200" required /></div>
+                <div class="training-form-group"><label class="training-form-label">Status</label>
+                    <select name="Status" class="form-control training-form-control no-search">@foreach (var s in Domain.Entities.TrainingProgramStatus.All) { <option selected="@((p.Status ?? "Active") == s)">@s</option> }</select></div>
+                <div class="training-form-group"><label class="training-form-label">Training category <span class="req">*</span></label>
+                    <select name="TrainingCategoryId" class="form-control training-form-control js-searchable" required data-placeholder="Select category"><option value="">Select</option>
+                        @foreach (var c in Model.Lookups.Categories) { <option value="@c.Id" selected="@(p.TrainingCategoryId == c.Id)">@c.Name</option> }</select></div>
+                <div class="training-form-group"><label class="training-form-label">Training type</label>
+                    <select name="TrainingTypeId" class="form-control training-form-control js-searchable" data-placeholder="Select type"><option value="">Select</option>
+                        @foreach (var c in Model.Lookups.Types) { <option value="@c.Id" selected="@(p.TrainingTypeId == c.Id)">@c.Name</option> }</select></div>
+                <div class="training-form-group"><label class="training-form-label">Pass percentage</label><input name="PassPercentage" type="number" min="0" max="100" step="0.01" class="form-control training-form-control" value="@p.PassPercentage" /></div>
+                <div class="training-form-group"><label class="training-form-label">Minimum attendance % (completion)</label><input name="MinAttendancePercentage" type="number" min="0" max="100" step="0.01" class="form-control training-form-control" value="@p.MinAttendancePercentage" /></div>
+                <div class="training-form-group"><label class="training-form-label">Practical assessment required</label><select name="RequirePractical" class="form-control training-form-control no-search"><option value="false" selected="@(!p.RequirePractical)">No</option><option value="true" selected="@p.RequirePractical">Yes</option></select></div>
+                <div class="training-form-group"><label class="training-form-label">Duration (days)</label><input name="DurationDays" type="number" min="0" class="form-control training-form-control" value="@p.DurationDays" /></div>
+                <div class="training-form-group"><label class="training-form-label">Total hours</label><input name="TotalHours" type="number" min="0" step="0.5" class="form-control training-form-control" value="@p.TotalHours" /></div>
+                <div class="training-form-group"><label class="training-form-label">Skills developed <small class="text-muted">(Ctrl+click for several)</small></label>
+                    <select name="SkillIds" multiple class="form-control training-form-control no-search">@foreach (var s in Model.Planning.Skills) { <option value="@s.Id" selected="@p.SkillIds.Contains(s.Id)">@s.Name</option> }</select></div>
+                <div class="training-form-group span-all"><label class="training-form-label">Description</label><textarea name="Description" rows="2" class="form-control training-form-control" maxlength="1000">@p.Description</textarea></div>
+                <div class="training-form-group span-all"><label class="training-form-label">Objectives</label><textarea name="Objectives" rows="2" class="form-control training-form-control" maxlength="1000">@p.Objectives</textarea></div>
+            </div></div>
+        </div>
+        <div class="training-action-footer">
+            <button type="button" class="btn btn-default js-clear-form taf-left"><i class="icon-reload-alt position-left"></i>Clear</button>
+            <a asp-action="Index" class="btn btn-default">Cancel</a>
+            <button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>@(edit ? "Update Program" : "Save Program")</button>
+        </div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

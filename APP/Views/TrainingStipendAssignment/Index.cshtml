@@ -1,0 +1,69 @@
+@using APP.Models.UI
+@model APP.Models.TraineeStipendAssignmentIndexVm
+@{
+    var r = Model.Result; var q = Model.Query; var sum = r.Summary;
+    ViewData["Title"] = "Trainee Stipend Assignment"; ViewData["Crumbs"] = new[] { "Stipend Management", "Assignment" };
+    int pages = Math.Max(1, (int)Math.Ceiling(r.TotalCount / (double)Math.Max(1, r.PageSize)));
+    string Dt(DateTime? d) => d?.ToString("dd-MMM-yyyy") ?? "Open";
+    string Pg(int p) => Url.Action("Index", new { q.Search, q.Status, q.TraineeId, Page = p, PageSize = r.PageSize })!;
+    var header = new IndexHeaderModel { Title = "Trainee Stipend Assignment", Icon = "bi bi-person-check",
+        Subtitle = "Assign an approved stipend structure (from Payroll > Stipend Salary Structure) to a trainee. The rate is copied at assignment time.",
+        Actions = {
+            new IndexAction { Text = "Export Excel", Url = Url.Action("Export", new { q.Search, q.Status, q.TraineeId })!, Icon = "icon-file-excel", Visible = Model.CanExport },
+            new IndexAction { Text = "Assign Stipend", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = Model.CanAdd } } };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="stipendPage">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="training-summary-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-cash3"></i></div><div><div class="num">@sum.Total</div><div class="lbl">Total</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-checkmark-circle"></i></div><div><div class="num">@sum.Active</div><div class="lbl">Active</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-calendar3"></i></div><div><div class="num">@sum.Upcoming</div><div class="lbl">Upcoming</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-flag7"></i></div><div><div class="num">@sum.Ended</div><div class="lbl">Ended</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-cross-circle"></i></div><div><div class="num">@sum.Cancelled</div><div class="lbl">Cancelled</div></div></div>
+    </div>
+    <form method="get" asp-action="Index" class="training-filter-panel"><input type="hidden" name="PageSize" value="@r.PageSize" /><div class="tf-grid">
+        <div><label>Search</label><input name="Search" class="form-control" value="@q.Search" placeholder="Trainee code, name or structure" /></div>
+        <div><label>Status</label><select name="Status" class="form-control no-search"><option value="">All</option>
+            @foreach (var s in new[] { "Active", "Upcoming", "Ended", "Cancelled" }) { <option selected="@(q.Status == s)">@s</option> }</select></div>
+        <div class="tf-actions"><button type="submit" class="btn btn-primary">Search</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+    </div></form>
+    <div class="training-table-container"><div class="tt-scroll"><table class="ei-table">
+        <thead><tr><th style="width:60px">Sr. No.</th><th>Trainee</th><th>Structure</th><th>Rate</th><th>Effective</th><th>Payment</th><th>Status</th><th class="act">Actions</th></tr></thead>
+        <tbody>
+            @{ int sr = (r.Page - 1) * r.PageSize + 1; }
+            @foreach (var a in r.Items)
+            {
+                <tr><td>@(sr++)</td><td><a asp-controller="Trainee" asp-action="Profile" asp-route-id="@a.TraineeId">@a.TraineeName</a><div><span class="ei-code">@a.TraineeCode</span></div></td>
+                    <td>@a.StructureName<div class="text-muted small">@a.StructureCode v@a.StructureVersion</div></td><td>@a.RateText</td>
+                    <td>@Dt(a.EffectiveFrom)<div class="text-muted small">to @Dt(a.EffectiveTo)</div></td><td>@a.PaymentMethod</td>
+                    <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="a.Status ?? string.Empty" />@if (!string.IsNullOrEmpty(a.CancelReason)) { <div class="text-muted small">@a.CancelReason</div> }</td>
+                    <td class="act">
+                        @if (Model.CanEdit && a.Unused && a.Status != "Cancelled") { <a asp-action="Edit" asp-route-id="@a.Id" class="btn btn-default" title="Edit"><i class="icon-pencil7"></i></a> }
+                        @if (Model.CanEdit && a.Status is "Active" or "Upcoming") { <button type="button" class="btn btn-default js-stp-end" data-id="@a.Id" data-name="@a.TraineeName" data-from="@a.EffectiveFrom?.ToString("yyyy-MM-dd")" title="End assignment"><i class="icon-calendar52"></i></button> }
+                        @if (Model.CanDelete && a.Unused && a.Status != "Cancelled") { <button type="button" class="btn btn-default text-danger js-stp-cancel" data-id="@a.Id" data-name="@a.TraineeName" title="Cancel assignment"><i class="icon-cross2"></i></button> }
+                    </td></tr>
+            }
+            @if (!r.Items.Any()) { <tr><td colspan="8" class="tt-empty">No stipend assignments found.</td></tr> }
+        </tbody></table></div>
+        <div class="training-pager"><span>Showing @(r.TotalCount == 0 ? 0 : (r.Page - 1) * r.PageSize + 1) - @Math.Min(r.Page * r.PageSize, r.TotalCount) of @r.TotalCount records</span>
+            <span class="tg-nav"><span>Rows <select class="form-control no-search js-page-size">@foreach (var n in new[] { 10, 25, 50, 100 }) { <option value="@n" selected="@(r.PageSize == n)">@n</option> }</select></span>
+                @if (r.Page > 1) { <a class="btn btn-default btn-xs" href="@Pg(r.Page - 1)">&laquo; Prev</a> }<b>Page @r.Page of @pages</b>
+                @if (r.Page < pages) { <a class="btn btn-default btn-xs" href="@Pg(r.Page + 1)">Next &raquo;</a> }</span></div>
+    </div>
+    <div class="modal fade" id="endModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="End"><input type="hidden" name="id" id="endId" />
+            <div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">End stipend - <span id="endName"></span></h5></div>
+            <div class="modal-body"><div class="training-form-group"><label class="training-form-label">End date <span class="req">*</span></label><input type="date" name="effectiveTo" id="endDate" class="form-control training-form-control" required /></div>
+                <div class="training-form-group"><label class="training-form-label">Remarks</label><textarea name="remarks" class="form-control training-form-control" rows="2" maxlength="500"></textarea></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-primary">End Assignment</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+    <div class="modal fade" id="cancelModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="Cancel"><input type="hidden" name="id" id="cancelId" />
+            <div class="modal-header bg-danger"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Cancel stipend - <span id="cancelName"></span></h5></div>
+            <div class="modal-body"><div class="training-form-group"><label class="training-form-label">Reason <span class="req">*</span></label><textarea name="remarks" class="form-control training-form-control" rows="3" maxlength="500" required></textarea></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-danger">Cancel Assignment</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script><script src="~/js/training-stipend.js" asp-append-version="true"></script> }

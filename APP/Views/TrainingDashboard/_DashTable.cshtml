@@ -1,0 +1,13 @@
+@model APP.Models.DashTableVm
+<div class="training-dash-box"><h5>@Model.Title</h5>
+    @if (!Model.Rows.Any()) { <div class="tt-empty">@Model.Empty</div> }
+    else
+    {
+        <ul class="tdb-list">
+            @foreach (var r in Model.Rows)
+            {
+                <li><div class="m"><b>@r.Title</b>@if (!string.IsNullOrEmpty(r.Sub)) { <span class="s"> · @r.Sub</span> }@if (!string.IsNullOrEmpty(r.Meta)) { <div class="x">@r.Meta</div> }</div>@if (r.On.HasValue) { <div class="d">@r.On.Value.ToString("dd-MMM-yy")</div> }</li>
+            }
+        </ul>
+    }
+</div>

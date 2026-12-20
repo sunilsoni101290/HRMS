@@ -1,0 +1,23 @@
+@model Application.DTOs.Training.CertificateDto
+@{ ViewData["Title"] = "Certificate " + Model.CertificateNumber; var verifyUrl = Url.Action("Index", "TrainingCertificateVerify", new { code = Model.VerificationCode }, Context.Request.Scheme); }
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="completionPage">
+    <div class="no-print" style="text-align:right;margin-bottom:8px">
+        <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8 position-left"></i>Back</a>
+        <button type="button" class="btn btn-primary js-print"><i class="icon-printer position-left"></i>Print / Save as PDF</button>
+    </div>
+    @if (Model.Status == "Cancelled") { <div class="alert alert-danger no-print">This certificate is cancelled@(string.IsNullOrEmpty(Model.CancelReason) ? "." : ": " + Model.CancelReason)</div> }
+    <div class="training-cert-sheet">
+        <h1>CERTIFICATE OF COMPLETION</h1>
+        <div>This is to certify that</div>
+        <div class="cs-name">@Model.TraineeName</div>
+        <div>(Trainee ID: @Model.TraineeCode) has successfully completed the training program</div>
+        <h3 style="margin:14px 0">@Model.ProgramName</h3>
+        <div>Batch: @Model.BatchName · @Model.TrainingFrom.ToString("dd MMM yyyy") to @Model.TrainingTo.ToString("dd MMM yyyy")</div>
+        @if (!string.IsNullOrEmpty(Model.Grade)) { <div style="margin-top:8px">Grade: <b>@Model.Grade</b></div> }
+        <div style="margin-top:8px">Date of completion: <b>@Model.CompletionDate.ToString("dd MMM yyyy")</b></div>
+        <div class="cs-sign"><div>@(string.IsNullOrEmpty(Model.TrainerName) ? "Trainer" : Model.TrainerName)<br /><small>Trainer</small></div><div>@(string.IsNullOrEmpty(Model.AuthorizedSignatory) ? "Authorized Signatory" : Model.AuthorizedSignatory)<br /><small>Authorized Signatory</small></div></div>
+        <div class="cs-meta"><div>Certificate No: <b>@Model.CertificateNumber</b><br />Issued: @Model.IssuedOn.ToString("dd MMM yyyy")</div><div style="text-align:right">Verification code: <b>@Model.VerificationCode</b><br />Verify at: @verifyUrl</div></div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script><script src="~/js/training-completion.js" asp-append-version="true"></script> }

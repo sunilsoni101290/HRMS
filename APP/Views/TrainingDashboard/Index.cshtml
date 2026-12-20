@@ -1,0 +1,69 @@
+@using APP.Models.UI
+@using Application.DTOs.Training
+@model APP.Models.TrainingDashboardVm
+@{
+    var d = Model.D;
+    ViewData["Title"] = "Training Dashboard"; ViewData["Crumbs"] = new[] { "Dashboard" };
+    var header = new IndexHeaderModel { Title = "Training Dashboard", Icon = "bi bi-speedometer2", Subtitle = "Live figures from the database, limited to the branches you can access. Generated " + d.GeneratedOn.ToString("dd-MMM-yyyy HH:mm") };
+    string Fmt(decimal v) => v.ToString("N0");
+}
+@functions {
+    public static decimal MaxOf(List<DashChartPoint> p) => p.Count == 0 ? 1 : Math.Max(1, p.Max(x => Math.Max(x.Value, x.Value2)));
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="training-summary-cards training-dash-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-users4"></i></div><div><div class="num">@d.TotalTrainees</div><div class="lbl">Total Trainees</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-user-check"></i></div><div><div class="num">@d.ActiveTrainees</div><div class="lbl">Active Trainees</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-graduation2"></i></div><div><div class="num">@d.CompletedTrainees</div><div class="lbl">Completed</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-user-minus"></i></div><div><div class="num">@d.DiscontinuedTrainees</div><div class="lbl">Discontinued</div></div></div>
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-books"></i></div><div><div class="num">@d.TotalPrograms</div><div class="lbl">Programs</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-play4"></i></div><div><div class="num">@d.ActiveBatches</div><div class="lbl">Active Batches</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-calendar3"></i></div><div><div class="num">@d.UpcomingBatches</div><div class="lbl">Upcoming Training</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-clipboard3"></i></div><div><div class="num">@d.PendingAssessments</div><div class="lbl">Pending Assessments</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-certificate"></i></div><div><div class="num">@d.CertificatesPending</div><div class="lbl">Certificates Pending</div></div></div>
+        @if (d.StipendVisible) { <div class="ei-card ei-stat"><div class="ico"><i class="icon-cash3"></i></div><div><div class="num">Rs @Fmt(d.MonthlyStipendExpense ?? 0)</div><div class="lbl">Stipend this month</div></div></div> }
+    </div>
+
+    <div class="training-dash-grid">
+        <div class="training-dash-box"><h5>Monthly Training Statistics <small>registered / completed</small></h5>
+            @{ var mx = MaxOf(d.MonthlyStats); }
+            <div class="tdb-cols">@foreach (var p in d.MonthlyStats) { <div class="tdb-col"><div class="tdb-pair"><span class="bar a" style="height:@(Math.Round(p.Value * 100 / mx))%" title="Registered @p.Value"></span><span class="bar b" style="height:@(Math.Round(p.Value2 * 100 / mx))%" title="Completed @p.Value2"></span></div><div class="tdb-lbl">@p.Label</div><div class="tdb-val">@p.Value / @p.Value2</div></div> }</div></div>
+        @if (d.StipendVisible)
+        {
+            <div class="training-dash-box"><h5>Training Expense Analysis <small>approved + paid stipend, Rs</small></h5>
+                @{ var ex = MaxOf(d.Expense); }
+                <div class="tdb-cols">@foreach (var p in d.Expense) { <div class="tdb-col"><div class="tdb-pair"><span class="bar a" style="height:@(Math.Round(p.Value * 100 / ex))%" title="@Fmt(p.Value)"></span></div><div class="tdb-lbl">@p.Label</div><div class="tdb-val">@Fmt(p.Value)</div></div> }</div></div>
+        }
+        <div class="training-dash-box"><h5>Department-wise Training <small>trainees</small></h5>
+            @{ var dm = MaxOf(d.DepartmentWise); }
+            @foreach (var p in d.DepartmentWise) { <div class="tdb-hrow"><span class="l">@p.Label</span><span class="t"><span class="f" style="width:@(Math.Round(p.Value * 100 / dm))%"></span></span><span class="v">@p.Value</span></div> }
+            @if (!d.DepartmentWise.Any()) { <div class="tt-empty">No data.</div> }</div>
+        <div class="training-dash-box"><h5>Batch-wise Progress <small>sessions completed</small></h5>
+            @foreach (var p in d.BatchProgress) { <div class="tdb-hrow"><span class="l">@p.Label</span><span class="t"><span class="f ok" style="width:@(Math.Round(p.Value))%"></span></span><span class="v">@p.Value.ToString("0")%</span></div> }
+            @if (!d.BatchProgress.Any()) { <div class="tt-empty">No ongoing or planned batches.</div> }</div>
+        <div class="training-dash-box"><h5>Training Completion Rate</h5>
+            @{ var cm = MaxOf(d.CompletionRate); var ctot = Math.Max(1, d.CompletionRate.Sum(x => x.Value)); }
+            @foreach (var p in d.CompletionRate) { <div class="tdb-hrow"><span class="l">@p.Label</span><span class="t"><span class="f" style="width:@(Math.Round(p.Value * 100 / cm))%"></span></span><span class="v">@p.Value (@(Math.Round(p.Value * 100 / ctot))%)</span></div> }</div>
+        <div class="training-dash-box"><h5>Attendance <small>marks, last 6 months</small></h5>
+            @{ var am = MaxOf(d.Attendance); var atot = Math.Max(1, d.Attendance.Sum(x => x.Value)); }
+            @foreach (var p in d.Attendance) { <div class="tdb-hrow"><span class="l">@p.Label</span><span class="t"><span class="f @(p.Label == "Absent" ? "off" : "ok")" style="width:@(Math.Round(p.Value * 100 / am))%"></span></span><span class="v">@p.Value (@(Math.Round(p.Value * 100 / atot))%)</span></div> }
+            @if (!d.Attendance.Any()) { <div class="tt-empty">No attendance marked.</div> }</div>
+        <div class="training-dash-box"><h5>Assessment Pass / Fail</h5>
+            @{ var pm = MaxOf(d.PassFail); }
+            @foreach (var p in d.PassFail) { <div class="tdb-hrow"><span class="l">@p.Label</span><span class="t"><span class="f @(p.Label == "Pass" ? "ok" : "off")" style="width:@(Math.Round(p.Value * 100 / pm))%"></span></span><span class="v">@p.Value</span></div> }</div>
+    </div>
+
+    <div class="training-dash-grid">
+        @await Html.PartialAsync("_DashTable", new APP.Models.DashTableVm { Title = "Today's Training Sessions", Rows = d.TodaySessions, Empty = "No sessions today." })
+        @await Html.PartialAsync("_DashTable", new APP.Models.DashTableVm { Title = "Upcoming Training", Rows = d.UpcomingTraining, Empty = "No upcoming batches." })
+        @await Html.PartialAsync("_DashTable", new APP.Models.DashTableVm { Title = "Recent Trainee Registrations", Rows = d.RecentTrainees, Empty = "No trainees yet." })
+        @await Html.PartialAsync("_DashTable", new APP.Models.DashTableVm { Title = "Pending Approvals", Rows = d.PendingApprovals, Empty = "Nothing pending." })
+        @await Html.PartialAsync("_DashTable", new APP.Models.DashTableVm { Title = "Pending Assessments", Rows = d.PendingAssessmentRows, Empty = "No scheduled assessments." })
+        @await Html.PartialAsync("_DashTable", new APP.Models.DashTableVm { Title = "Certificates to be Issued", Rows = d.CertificatesToIssue, Empty = "No certificates pending." })
+    </div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

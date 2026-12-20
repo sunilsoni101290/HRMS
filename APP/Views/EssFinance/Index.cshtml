@@ -1,0 +1,38 @@
+@using Application.DTOs.Ess
+@model EssFinanceOverviewDto
+@{
+    ViewData["Title"] = "Payroll & Finance";
+    string M(decimal v) => v.ToString("N0");
+    string Mn(int m) => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(m);
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-wallet"></i> Payroll &amp; Finance</h4><p>Your salary, payslips, tax and loans in one place.</p></div></div>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee)
+    {
+        <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div>
+    }
+    else
+    {
+        <div class="ess-grid">
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Monthly gross</div><div style="font-size:24px;font-weight:600">@(Model.HasSalaryStructure ? "₹ " + M(Model.MonthlyGross) : "—")</div></div></div>
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Annual CTC (gross)</div><div style="font-size:24px;font-weight:600">@(Model.HasSalaryStructure ? "₹ " + M(Model.AnnualCtc) : "—")</div></div></div>
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Tax declaration @Model.FinancialYear</div><div style="font-size:20px;font-weight:600">@Model.TaxStatus</div></div></div>
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Loan / advance outstanding</div><div style="font-size:24px;font-weight:600">₹ @M(Model.OutstandingTotal)</div><div class="text-muted" style="font-size:12px">@Model.OpenLoans loan(s), @Model.OpenAdvances advance(s) open</div></div></div>
+        </div>
+        <div class="ess-card">
+            <header><h5>Latest payslip</h5></header>
+            <div class="body">
+            @if (Model.LatestPayslip == null) { <div class="ess-empty">No payroll has been processed for you this year yet.</div> }
+            else
+            {
+                var p = Model.LatestPayslip;
+                <p><strong>@Mn(p.Month) @p.Year</strong> &middot; @(p.Unlocked ? "Available" : (p.RequestStatus ?? "Not requested"))</p>
+                <a class="btn btn-default" asp-action="Payslips" asp-route-year="@p.Year">View payslips</a>
+            }
+            </div>
+        </div>
+    }
+</div>

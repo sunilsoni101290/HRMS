@@ -8,7 +8,10 @@
     // In/Out, My Profile, Documents, Tasks...) visually dumps the employee
     // back into the Admin/HR shell instead of staying inside their own
     // Employee Dashboard portal.
+    // A Trainee Self Service login gets its own portal chrome.
     Layout = SessionHelper.IsAdminRole()
         ? "_LayoutMain"
-        : "~/Views/Shared/EmployeeLayout/_EmployeeLayout.cshtml";
+        : SessionHelper.IsTraineeRole()
+            ? "~/Views/Shared/TraineeLayout/_TraineeLayout.cshtml"
+            : "~/Views/Shared/EmployeeLayout/_EmployeeLayout.cshtml";
 }

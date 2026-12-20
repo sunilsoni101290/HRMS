@@ -105,6 +105,7 @@ namespace Application.DTOs.Payroll
         public string Id { get; set; }
         public string? EmployeeId { get; set; }
         public string? EmployeeName { get; set; }
+        public string? EmployeeCode { get; set; }
         public DateTime EffectiveFrom { get; set; }
         public decimal TotalEarnings { get; set; }
         public decimal TotalDeductions { get; set; }

@@ -1,0 +1,51 @@
+@using APP.Models.UI
+@model APP.Models.ScheduleFormVm
+@{
+    var s = Model.S; bool edit = Model.IsEdit;
+    ViewData["Title"] = edit ? "Edit Training Session" : "Schedule Training Session";
+    ViewData["Crumbs"] = new[] { "Training Planning", "Schedule", edit ? "Edit" : "Add" };
+    var header = new IndexHeaderModel { Title = edit ? "Edit Training Session" : "Schedule Training Session", Icon = "bi bi-calendar-week",
+        Subtitle = "Trainer and location default to the batch's; the session must fall within the batch dates." };
+    string D(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "";
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="post" asp-action="Save" novalidate class="training-form-container">
+        <input type="hidden" name="Id" value="@s.Id" />
+        <div class="training-form-header">
+            <div class="tfh-title"><i class="bi bi-calendar-week"></i>@(edit ? "Edit Session" : "New Session")
+                @if (edit) { <span class="tfh-code">@s.Code</span><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="s.Status ?? string.Empty" /> } else { <span class="tfh-code">Code: auto-generated</span> }</div>
+            <a asp-action="Index" class="btn btn-default tfh-close" title="Close"><i class="icon-cross2"></i></a>
+        </div>
+        <div class="training-form-body">
+            <div class="training-form-section"><h5><i class="bi bi-info-circle"></i>Session Details</h5><div class="training-form-grid">
+                <div class="training-form-group"><label class="training-form-label">Batch <span class="req">*</span></label>
+                    <select name="TrainingBatchId" class="form-control training-form-control js-searchable" required data-placeholder="Select batch" @(edit ? "style=pointer-events:none" : "")><option value="">Select</option>
+                        @foreach (var c in Model.Planning.Batches) { <option value="@c.Id" selected="@(s.TrainingBatchId == c.Id)">@c.Code - @c.Name</option> }
+                        @if (!string.IsNullOrEmpty(s.TrainingBatchId) && !Model.Planning.Batches.Any(x => x.Id == s.TrainingBatchId)) { <option value="@s.TrainingBatchId" selected>@s.BatchCode - @s.BatchName</option> }</select></div>
+                <div class="training-form-group span-2"><label class="training-form-label">Session title <span class="req">*</span></label><input name="Title" class="form-control training-form-control" value="@s.Title" maxlength="200" required /></div>
+                <div class="training-form-group"><label class="training-form-label">Date <span class="req">*</span></label><input name="SessionDate" type="date" class="form-control training-form-control" value="@D(s.SessionDate)" required /></div>
+                <div class="training-form-group"><label class="training-form-label">Start time <span class="req">*</span></label><input name="StartTime" type="time" class="form-control training-form-control" value="@s.StartTime" required /></div>
+                <div class="training-form-group"><label class="training-form-label">End time <span class="req">*</span></label><input name="EndTime" type="time" class="form-control training-form-control" value="@s.EndTime" required /></div>
+                <div class="training-form-group"><label class="training-form-label">Trainer</label>
+                    <select name="TrainerId" class="form-control training-form-control js-searchable" data-placeholder="Batch trainer"><option value="">Batch default</option>
+                        @foreach (var c in Model.Lookups.Trainers) { <option value="@c.Id" selected="@(s.TrainerId == c.Id)">@c.Name</option> }</select></div>
+                <div class="training-form-group"><label class="training-form-label">Location</label>
+                    <select name="TrainingLocationId" class="form-control training-form-control js-searchable" data-placeholder="Batch location"><option value="">Batch default</option>
+                        @foreach (var c in Model.Lookups.Locations) { <option value="@c.Id" selected="@(s.TrainingLocationId == c.Id)">@c.Name</option> }</select></div>
+                <div class="training-form-group span-all"><label class="training-form-label">Topic / agenda</label><input name="Topic" class="form-control training-form-control" value="@s.Topic" maxlength="500" /></div>
+                <div class="training-form-group span-all"><label class="training-form-label">Remarks</label><input name="Remarks" class="form-control training-form-control" value="@s.Remarks" maxlength="500" /></div>
+            </div></div>
+        </div>
+        <div class="training-action-footer">
+            <button type="button" class="btn btn-default js-clear-form taf-left"><i class="icon-reload-alt position-left"></i>Clear</button>
+            <a asp-action="Index" class="btn btn-default">Cancel</a>
+            <button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>@(edit ? "Update Session" : "Schedule Session")</button>
+        </div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

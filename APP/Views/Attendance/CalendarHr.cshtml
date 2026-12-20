@@ -1,0 +1,87 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
+@{
+    ViewData["Title"] = "Attendance Calendar";
+    string? targetId = ViewBag.TargetEmployeeId as string;
+    bool isOwn = ViewBag.IsOwnCalendar is bool b && b;
+    var employees = ViewBag.EmployeeList as SelectList;
+    string readOnlyFlag = isOwn ? "0" : "1";
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/ess-attendance.css" asp-append-version="true" />
+<form method="get" asp-controller="Attendance" asp-action="Calendar" class="eac-emp" id="eac-emp-form">
+    <label for="eac-emp">Employee</label>
+    <select id="eac-emp" name="employeeId" class="form-control" onchange="this.form.submit()">
+        <option value="">-- Select employee --</option>
+        @if (employees != null)
+        {
+            foreach (var e in employees)
+            {
+                if (e.Value == targetId) { <option value="@e.Value" selected="selected">@e.Text</option> }
+                else { <option value="@e.Value">@e.Text</option> }
+            }
+        }
+    </select>
+    @if (!string.IsNullOrEmpty(targetId) && !isOwn) { <span class="eac-hint">HR view &middot; read-only</span> }
+</form>
+@if (string.IsNullOrEmpty(targetId))
+{
+    <div class="ess-card"><div class="body"><div class="ess-empty">Select an employee to view the attendance calendar.</div></div></div>
+    return;
+}
+<div class="ess-page eac-page" id="eac" data-employee="@targetId" data-readonly="@readOnlyFlag"
+     data-url="@Url.Action("CalendarData", "Attendance")" data-trend="@Url.Action("TrendData", "Attendance")"
+     data-regularize="@Url.Action("Create", "AttendanceRegularization")" data-punch="@Url.Action("Create", "Attendance")">
+    <div class="eac-kpis" id="eac-kpis" aria-busy="true" aria-live="polite">
+        <div class="eac-kpi eac-skel"></div><div class="eac-kpi eac-skel"></div><div class="eac-kpi eac-skel"></div><div class="eac-kpi eac-skel"></div>
+        <div class="eac-kpi eac-skel"></div><div class="eac-kpi eac-skel"></div><div class="eac-kpi eac-skel"></div><div class="eac-kpi eac-skel"></div>
+    </div>
+
+    <div class="eac-toolbar">
+        <div class="eac-nav">
+            <input type="month" id="eac-month" class="form-control" aria-label="Month and year" />
+            <button type="button" class="btn btn-default eac-ico" id="eac-prev" aria-label="Previous month" title="Previous month">&lsaquo;</button>
+            <button type="button" class="btn btn-default eac-today" id="eac-today" title="Go to today">Today</button>
+            <button type="button" class="btn btn-default eac-ico" id="eac-next" aria-label="Next month" title="Next month">&rsaquo;</button>
+        </div>
+        <div class="btn-group eac-views" role="group" aria-label="Calendar view">
+            <button type="button" class="btn btn-default active" data-view="month">Monthly</button>
+            <button type="button" class="btn btn-default" data-view="week">Weekly</button>
+            <button type="button" class="btn btn-default" data-view="day">Daily</button>
+        </div>
+        <select id="eac-status" class="form-control eac-status" aria-label="Filter by status">
+            <option value="">All Status</option>
+            <option value="present">Present</option>
+            <option value="absent">Absent</option>
+            <option value="half">Half Day</option>
+            <option value="leave">Leave</option>
+            <option value="weekoff">Weekly Off</option>
+            <option value="holiday">Holiday</option>
+            <option value="wfh">Work From Home</option>
+            <option value="ot">Overtime</option>
+            <option value="late">Late Arrival</option>
+            <option value="missing">Missing Punch</option>
+            <option value="pending">Pending Regularization</option>
+        </select>
+        <div class="eac-tools">
+            <button type="button" class="btn btn-default" id="eac-export"><i class="icon-download position-left" aria-hidden="true"></i>Export</button>
+            <button type="button" class="btn btn-default" id="eac-print"><i class="icon-printer position-left" aria-hidden="true"></i>Print</button>
+        </div>
+    </div>
+    <div class="alert alert-danger eac-error" id="eac-error" role="alert" hidden></div>
+
+    <div class="eac-legend" id="eac-legend" aria-label="Attendance legend"></div>
+
+    <div class="eac-body">
+        <section class="ess-card eac-cal">
+            <header><h5 id="eac-title">Calendar</h5><span class="eac-hint">Click a date for details &middot; arrow keys move between days</span></header>
+            <div class="body" id="eac-grid" aria-busy="true"><div class="eac-skel eac-skel-grid"></div></div>
+        </section>
+        <aside class="eac-side">
+            <section class="ess-card"><header><h5>Attendance Insights</h5><span class="eac-hint" id="eac-ins-month"></span></header><div class="body" id="eac-insights"><div class="eac-skel eac-skel-block"></div></div></section>
+            <section class="ess-card eac-trendcard"><header><h5>Attendance Trend (Last 6 Months)</h5></header><div class="body" id="eac-trend"><div class="eac-skel eac-skel-block"></div></div></section>
+        </aside>
+        <section class="ess-card eac-detail" id="eac-detail"><header><h5>Attendance Details</h5></header><div class="body"><div class="ess-empty">Select a day to see its details.</div></div></section>
+    </div>
+
+</div>
+@section Scripts { <script src="~/js/ess-attendance.js" asp-append-version="true"></script> }

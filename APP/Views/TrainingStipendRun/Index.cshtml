@@ -1,0 +1,57 @@
+@using APP.Models.UI
+@model APP.Models.TraineeStipendRunIndexVm
+@{
+    var r = Model.Result; var q = Model.Query; var sum = r.Summary;
+    ViewData["Title"] = "Trainee Stipend Processing"; ViewData["Crumbs"] = new[] { "Stipend Management", "Processing" };
+    int pages = Math.Max(1, (int)Math.Ceiling(r.TotalCount / (double)Math.Max(1, r.PageSize)));
+    string Pg(int p) => Url.Action("Index", new { q.Year, q.Month, q.Status, Page = p, PageSize = r.PageSize })!;
+    var header = new IndexHeaderModel { Title = "Trainee Stipend Processing", Icon = "bi bi-calculator", Subtitle = "Monthly runs for trainees with an active stipend assignment. Draft > Approved > Paid. Attendance comes from training attendance." };
+    var months = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="stipendPage">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="training-summary-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-calculator2"></i></div><div><div class="num">@sum.Total</div><div class="lbl">Runs</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-pencil7"></i></div><div><div class="num">@sum.Draft</div><div class="lbl">Draft</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-checkmark3"></i></div><div><div class="num">@sum.Approved</div><div class="lbl">Approved</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-cash3"></i></div><div><div class="num">@sum.Paid</div><div class="lbl">Paid (Rs @sum.PaidNet.ToString("N0"))</div></div></div>
+    </div>
+    @if (Model.CanAdd)
+    {
+        <form method="post" asp-action="Create" class="training-filter-panel"><div class="tf-grid">
+            <div><label>Month</label><select name="month" class="form-control no-search">@for (int m = 1; m <= 12; m++) { <option value="@m" selected="@(m == DateTime.Today.Month)">@months[m - 1]</option> }</select></div>
+            <div><label>Year</label><input name="year" type="number" min="2000" max="2100" class="form-control" value="@DateTime.Today.Year" /></div>
+            <div><label>Remarks</label><input name="remarks" class="form-control" maxlength="500" /></div>
+            <div class="tf-actions"><button type="submit" class="btn btn-primary"><i class="icon-calculator position-left"></i>Create Run</button></div>
+        </div>@Html.AntiForgeryToken()</form>
+    }
+    <form method="get" asp-action="Index" class="training-filter-panel"><input type="hidden" name="PageSize" value="@r.PageSize" /><div class="tf-grid">
+        <div><label>Year</label><input name="Year" type="number" class="form-control" value="@q.Year" /></div>
+        <div><label>Month</label><select name="Month" class="form-control no-search"><option value="">All</option>@for (int m = 1; m <= 12; m++) { <option value="@m" selected="@(q.Month == m)">@months[m - 1]</option> }</select></div>
+        <div><label>Status</label><select name="Status" class="form-control no-search"><option value="">All</option>@foreach (var s in Domain.Entities.TraineeStipendRunStatus.All) { <option selected="@(q.Status == s)">@s</option> }</select></div>
+        <div class="tf-actions"><button type="submit" class="btn btn-primary">Search</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+    </div></form>
+    <div class="training-table-container"><div class="tt-scroll"><table class="ei-table">
+        <thead><tr><th style="width:60px">Sr. No.</th><th>Run</th><th>Period</th><th class="num">Trainees</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net</th><th>Status</th><th class="act">Actions</th></tr></thead>
+        <tbody>
+            @{ int sr = (r.Page - 1) * r.PageSize + 1; }
+            @foreach (var x in r.Items)
+            {
+                <tr><td>@(sr++)</td><td><a asp-action="Details" asp-route-id="@x.Id" class="text-semibold">@x.RunNumber</a></td><td>@months[x.PeriodMonth - 1] @x.PeriodYear</td>
+                    <td class="num">@x.TotalTrainees</td><td class="num">@x.TotalGross.ToString("N2")</td><td class="num">@x.TotalDeductions.ToString("N2")</td><td class="num">@x.TotalNet.ToString("N2")</td>
+                    <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="x.Status ?? string.Empty" /></td>
+                    <td class="act"><a asp-action="Details" asp-route-id="@x.Id" class="btn btn-default" title="Open"><i class="icon-eye"></i></a></td></tr>
+            }
+            @if (!r.Items.Any()) { <tr><td colspan="9" class="tt-empty">No stipend runs found.</td></tr> }
+        </tbody></table></div>
+        <div class="training-pager"><span>Showing @(r.TotalCount == 0 ? 0 : (r.Page - 1) * r.PageSize + 1) - @Math.Min(r.Page * r.PageSize, r.TotalCount) of @r.TotalCount records</span>
+            <span class="tg-nav"><span>Rows <select class="form-control no-search js-page-size">@foreach (var n in new[] { 10, 25, 50, 100 }) { <option value="@n" selected="@(r.PageSize == n)">@n</option> }</select></span>
+                @if (r.Page > 1) { <a class="btn btn-default btn-xs" href="@Pg(r.Page - 1)">&laquo; Prev</a> }<b>Page @r.Page of @pages</b>
+                @if (r.Page < pages) { <a class="btn btn-default btn-xs" href="@Pg(r.Page + 1)">Next &raquo;</a> }</span></div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

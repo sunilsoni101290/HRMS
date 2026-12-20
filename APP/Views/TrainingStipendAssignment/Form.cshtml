@@ -1,0 +1,35 @@
+@using APP.Models.UI
+@model APP.Models.TraineeStipendAssignmentFormVm
+@{
+    var a = Model.A; bool edit = Model.IsEdit;
+    ViewData["Title"] = edit ? "Edit Stipend Assignment" : "Assign Stipend"; ViewData["Crumbs"] = new[] { "Stipend Management", "Assignment", edit ? "Edit" : "Assign" };
+    var header = new IndexHeaderModel { Title = ViewData["Title"]!.ToString()!, Icon = "bi bi-person-check", Subtitle = "Only approved structures are listed. The rate and method are taken from the structure and cannot be typed here." };
+    string D(DateTime? d) => d?.ToString("yyyy-MM-dd") ?? "";
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="post" asp-action="Save" novalidate class="training-form-container">
+        <input type="hidden" name="Id" value="@a.Id" />
+        <div class="training-form-header"><div class="tfh-title"><i class="bi bi-person-check"></i>@(edit ? "Edit Assignment" : "New Assignment")</div><a asp-action="Index" class="btn btn-default tfh-close" title="Close"><i class="icon-cross2"></i></a></div>
+        <div class="training-form-body"><div class="training-form-section"><h5><i class="bi bi-info-circle"></i>Assignment Details</h5><div class="training-form-grid">
+            <div class="training-form-group span-2"><label class="training-form-label">Trainee <span class="req">*</span></label>
+                <select name="TraineeId" class="form-control training-form-control js-searchable" required data-placeholder="Select trainee"><option value="">Select</option>
+                    @foreach (var t in Model.Lookups.Trainees) { <option value="@t.Id" selected="@(a.TraineeId == t.Id)">@t.TraineeCode - @t.FullName (@t.Status)</option> }
+                    @if (edit && !Model.Lookups.Trainees.Any(x => x.Id == a.TraineeId)) { <option value="@a.TraineeId" selected>@a.TraineeCode - @a.TraineeName</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Stipend structure <span class="req">*</span></label>
+                <select name="StructureId" class="form-control training-form-control js-searchable" required data-placeholder="Select structure"><option value="">Select</option>
+                    @foreach (var s in Model.Lookups.Structures) { <option value="@s.Id" selected="@(a.StructureId == s.Id)">@s.Name</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Effective from <span class="req">*</span></label><input name="EffectiveFrom" type="date" class="form-control training-form-control" value="@D(a.EffectiveFrom)" required /></div>
+            <div class="training-form-group"><label class="training-form-label">Effective to</label><input name="EffectiveTo" type="date" class="form-control training-form-control" value="@D(a.EffectiveTo)" /></div>
+            <div class="training-form-group"><label class="training-form-label">Payment method <span class="req">*</span></label>
+                <select name="PaymentMethod" class="form-control training-form-control no-search">@foreach (var m in new[] { "BankTransfer", "Cash", "Cheque", "UPI" }) { <option selected="@(a.PaymentMethod == m)">@m</option> }</select></div>
+            <div class="training-form-group span-all"><label class="training-form-label">Remarks</label><input name="Remarks" class="form-control training-form-control" value="@a.Remarks" maxlength="500" /></div>
+        </div></div></div>
+        <div class="training-action-footer"><a asp-action="Index" class="btn btn-default">Cancel</a><button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>@(edit ? "Update" : "Assign Stipend")</button></div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

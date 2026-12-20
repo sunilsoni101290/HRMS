@@ -77,6 +77,10 @@ namespace APP.Attributes
             "Dashboard",
             "Department",
             "Designation",
+            // ESS profile-change APPROVAL queue is HR only (the employee-facing EssProfile controller stays open to self-service).
+            "ProfileChangeApproval",
+            // HR side of performance (cycles, skill master, 360 requests); employees use EssPerformance.
+            "PerformanceAdmin",
             "EmployeeBiometricMapping",
             "EmployeeShiftMapping",
             // eSSL eTimeTrackLite1 direct-SQL attendance integration -
@@ -266,6 +270,18 @@ namespace APP.Attributes
                 },
             };
 
+        // Controllers a Trainee Self Service login may reach. TraineePortal* = the portal itself (later phases add more
+        // TraineePortal-prefixed controllers); Auth is limited to the actions below.
+        private static readonly HashSet<string> TraineeAllowedControllers = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "TraineePortal", "Auth", "Error", "Home"
+        };
+
+        private static readonly HashSet<string> TraineeAllowedAuthActions = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Login", "Logout", "ChangePassword", "ForgotPassword", "ResetPassword", "AccessDenied"
+        };
+
         public Task OnAuthorizationAsync(AuthorizationFilterContext context)
         {
             var session = context.HttpContext.Session;
@@ -284,6 +300,17 @@ namespace APP.Attributes
 
             var controller = context.RouteData.Values["controller"]?.ToString() ?? "";
             var action = context.RouteData.Values["action"]?.ToString() ?? "";
+
+            // Trainee Self Service login: allow-list (deny everything that is not the trainee portal or basic account pages),
+            // so a trainee can never open an HR / ESS / admin page by typing its URL.
+            if (SessionHelper.IsTraineeRole())
+            {
+                if (!TraineeAllowedControllers.Contains(controller) && !controller.StartsWith("TraineePortal", StringComparison.OrdinalIgnoreCase))
+                    context.Result = new RedirectToActionResult("Dashboard", "TraineePortal", null);
+                else if (string.Equals(controller, "Auth", StringComparison.OrdinalIgnoreCase) && !TraineeAllowedAuthActions.Contains(action))
+                    context.Result = new RedirectToActionResult("Dashboard", "TraineePortal", null);
+                return Task.CompletedTask;
+            }
 
             bool blocked =
                 AdminOnlyControllers.Contains(controller) ||

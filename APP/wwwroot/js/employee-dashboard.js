@@ -72,6 +72,30 @@
         return '<svg class="ed-bars" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Attendance trend">' + out + '</svg>';
     }
 
+    /* ---------- KPI strip (ESS) ---------- */
+    function renderKpis(card, d) {
+        var k = d.kpis;
+        if (!k || !d.profile.hasEmployee) { card.hidden = true; return; }
+        function money(v) { return '\u20b9' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 }); }
+        function tile(icon, cls, label, value, sub, url) {
+            var inner = '<span class="kpi-ic">' + ic(icon) + '</span><span class="kpi-b"><span class="kpi-l">' + esc(label) +
+                '</span><strong class="kpi-v">' + value + '</strong><span class="kpi-s">' + esc(sub) + '</span></span>';
+            return url ? '<a class="kpi ' + cls + '" href="' + esc(url) + '">' + inner + '</a>' : '<div class="kpi ' + cls + '">' + inner + '</div>';
+        }
+        var html =
+            tile('percent', 'k-blue', 'Attendance', k.attendancePercent + '%', 'This month', k.attendanceUrl) +
+            tile('calendar-check', 'k-green', 'Present Days', k.presentDays + '<small> / ' + k.workingDays + '</small>', 'Working days so far', k.attendanceUrl) +
+            tile('calendar-days', 'k-teal', 'Leave Balance', Number(k.leaveBalance).toString(), 'Days available', k.leaveUrl) +
+            tile('wallet', 'k-violet', 'Net Salary', k.netSalary == null ? '\u2014' : money(k.netSalary),
+                k.netSalary == null ? 'Request payslip to view' : k.netSalaryMonth, k.payslipUrl) +
+            tile('clipboard-list', 'k-orange', 'Pending Requests', String(k.pendingRequests), 'Awaiting approval', k.requestsUrl) +
+            tile('list-checks', 'k-pink', 'Pending Tasks', String(k.pendingTasks), 'Assigned to me', k.tasksUrl) +
+            tile('graduation-cap', 'k-slate', 'Upcoming Training', String(k.upcomingTraining || 0), (k.upcomingTraining ? 'Nominated batches' : 'No nominations yet'), k.trainingUrl);
+        card.setAttribute('aria-busy', 'false');
+        card.innerHTML = html;
+        if (window.lucide) { lucide.createIcons(); }
+    }
+
     /* ---------- core renderers ---------- */
     function renderBanner(card, d) {
         var p = d.profile;
@@ -279,6 +303,7 @@
     var WIDGETS = [
         { id: 'banner', group: 'core', render: renderBanner },
         { id: 'quick', group: 'core', render: renderQuick, bare: true },
+        { id: 'kpis', group: 'core', render: renderKpis, bare: true },
         { id: 'attendance', group: 'core', render: renderAttendance },
         { id: 'leave', group: 'core', render: renderLeave },
         { id: 'payroll', group: 'core', render: renderPayroll },

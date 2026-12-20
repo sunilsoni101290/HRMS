@@ -1,0 +1,51 @@
+@using Application.DTOs.Ess
+@model EssGrowthDto
+@{
+    ViewData["Title"] = "Performance & Development";
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-graduation2"></i> Performance &amp; Development</h4><p>Feedback shared with you and your training record.</p></div></div>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else
+    {
+        <div class="ess-card">
+            <header><h5>Feedback @(Model.AverageRating.HasValue ? "(average rating " + Model.AverageRating.Value.ToString("0.0") + ")" : "")</h5></header>
+            <div class="body">
+            @foreach (var f in Model.Feedback)
+            {
+                <div style="border-bottom:1px solid #eee;padding:8px 0">
+                    <strong>@f.Category</strong> &middot; @f.Date.ToString("dd MMM yyyy")@if (f.Rating.HasValue) { <text> &middot; Rating @f.Rating</text> }
+                    @if (!string.IsNullOrWhiteSpace(f.Strengths)) { <div><span class="text-muted">Strengths:</span> @f.Strengths</div> }
+                    @if (!string.IsNullOrWhiteSpace(f.AreasOfImprovement)) { <div><span class="text-muted">To improve:</span> @f.AreasOfImprovement</div> }
+                    @if (!string.IsNullOrWhiteSpace(f.Comments)) { <div>@f.Comments</div> }
+                </div>
+            }
+            @if (Model.Feedback.Count == 0) { <div class="ess-empty">No feedback has been shared with you yet.</div> }
+            </div>
+        </div>
+        <div class="ess-card">
+            <header><h5>Training record</h5></header>
+            <div class="ess-scroll"><table class="ess-table">
+                <thead><tr><th>Programme</th><th>Batch</th><th>Period</th><th>Result</th><th>Attendance</th><th>Assessments</th></tr></thead>
+                <tbody>
+                @foreach (var t in Model.Training)
+                {
+                    <tr><td>@t.Program</td><td>@t.Batch</td><td>@t.From.ToString("dd MMM yyyy") – @t.To.ToString("dd MMM yyyy")</td><td>@t.CompletionStatus</td><td>@t.AttendancePercentage.ToString("0.#")%</td><td>@t.AssessmentsPassed / @t.AssessmentsTotal</td></tr>
+                }
+                @if (Model.Training.Count == 0) { <tr><td colspan="6" class="ess-empty">No training record is linked to your employee profile.</td></tr> }
+                </tbody></table></div>
+        </div>
+        @if (Model.Certificates.Count > 0)
+        {
+            <div class="ess-card">
+                <header><h5>Certificates</h5></header>
+                <div class="ess-scroll"><table class="ess-table">
+                    <thead><tr><th>Certificate no.</th><th>Programme</th><th>Completed</th><th>Grade</th><th>Status</th></tr></thead>
+                    <tbody>@foreach (var c in Model.Certificates) { <tr><td>@c.Number</td><td>@c.Program</td><td>@c.CompletionDate.ToString("dd MMM yyyy")</td><td>@c.Grade</td><td>@c.Status</td></tr> }</tbody></table></div>
+            </div>
+        }
+        <p class="text-muted">Goals, appraisal cycles and skill matrices are not part of this system yet, so they are not shown here.</p>
+    }
+</div>

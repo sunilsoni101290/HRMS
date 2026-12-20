@@ -48,6 +48,11 @@
         <span class="sk" style="width:130px;height:44px"></span>
     </section>
 
+    <!-- KPI strip: attendance %, present days, leave balance, net salary, pending requests, pending tasks, training -->
+    <section class="ed-kpis s12" data-widget="kpis" aria-busy="true">
+        @for (var i = 0; i < 7; i++) { <span class="sk" style="height:84px"></span> }
+    </section>
+
     <!-- 4-6. Priority widgets: attendance, leave, payroll -->
     @{ Card("attendance", "s4", "fingerprint", "Today's Attendance"); }
     @{ Card("leave", "s4", "calendar-check-2", "Leave Balance"); }

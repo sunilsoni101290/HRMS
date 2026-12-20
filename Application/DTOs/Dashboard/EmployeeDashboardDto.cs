@@ -36,6 +36,10 @@ namespace Application.DTOs.Dashboard
         public string? PayrollRequestStatus { get; set; }
         public int PendingTaskCount { get; set; }
         public int PendingLeaveCount { get; set; }
+        // All own requests still awaiting approval (leave, regularization, WFH, on-duty, short leave, payslip). Own records only.
+        public int PendingRequestCount { get; set; }
+        /// <summary>Approved training nominations for batches that have not ended yet.</summary>
+        public int UpcomingTrainingCount { get; set; }
         public int UnreadNotificationCount { get; set; }
 
         // Widgets

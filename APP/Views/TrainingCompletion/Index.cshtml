@@ -1,0 +1,78 @@
+@using APP.Models.UI
+@model APP.Models.TrainingCompletionIndexVm
+@{
+    var b = Model.Batch;
+    ViewData["Title"] = "Training Completion"; ViewData["Crumbs"] = new[] { "Completion & Certification", "Training Completion" };
+    var header = new IndexHeaderModel { Title = "Training Completion", Icon = "bi bi-clipboard-check",
+        Subtitle = "Evaluate a batch against the program's completion rules, record the trainer sign-off, then take the HR decision." };
+    string Tc(bool met, string text) => $"<span class=\"tc {(met ? "met" : "")}\">{text}</span>";
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="completionPage">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="get" asp-action="Index" class="training-filter-panel"><div class="tf-grid">
+        <div><label>Batch</label><select name="batchId" class="form-control js-searchable" data-placeholder="Select batch"><option value="">Select batch</option>
+            @foreach (var c in Model.Lookups.Batches) { <option value="@c.Id" selected="@(Model.BatchId == c.Id)">@c.Name</option> }</select></div>
+        <div class="tf-actions"><button type="submit" class="btn btn-primary">Show</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+    </div></form>
+    @if (b == null) { <div class="training-table-container"><div class="tt-empty" style="padding:28px;text-align:center">Select a batch to evaluate its trainees.</div></div> }
+    else
+    {
+        <div class="training-detail-header"><div><div class="td-name">@b.BatchName <span class="td-code">@b.BatchCode</span> <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="b.BatchStatus" /></div>
+            <div class="td-sub">@b.ProgramName · Minimum attendance: @(b.MinAttendancePercentage.HasValue ? b.MinAttendancePercentage.Value.ToString("0.##") + "%" : "not set") · Practical required: @(b.RequirePractical ? "Yes" : "No")</div></div>
+            <div class="td-actions">
+                @if (Model.CanEdit) { <form method="post" asp-action="Evaluate" style="display:inline"><input type="hidden" name="batchId" value="@b.BatchId" /><button class="btn btn-primary"><i class="icon-reload-alt position-left"></i>Evaluate Criteria</button>@Html.AntiForgeryToken()</form> }
+            </div></div>
+        <div class="training-table-container"><div class="tt-scroll"><table class="ei-table">
+            <thead><tr><th style="width:60px">Sr. No.</th><th>Trainee</th><th class="num">Attendance</th><th class="num">Sessions</th><th class="num">Assessments</th><th>Criteria</th><th>Trainer</th><th>Status</th><th class="act">Actions</th></tr></thead>
+            <tbody>
+                @{ int sr = 1; }
+                @foreach (var r in b.Rows)
+                {
+                    bool open = r.Status is "In Progress" or "Extended" or "On Hold";
+                    <tr><td>@(sr++)</td><td>@r.TraineeName<div><span class="ei-code">@r.TraineeCode</span> <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="r.TraineeStatus" /></div></td>
+                        <td class="num">@r.AttendancePercentage.ToString("0.##")%</td><td class="num">@(r.SessionsAttended + " / " + r.SessionsHeld + (r.PendingSessions > 0 ? " (" + r.PendingSessions + " pending)" : ""))</td>
+                        <td class="num">@r.AssessmentsPassed / @r.AssessmentsTotal</td>
+                        <td>@if (string.IsNullOrEmpty(r.Id)) { <span class="text-muted">Not evaluated</span> } else { <span class="training-criteria">@Html.Raw(Tc(r.AttendanceMet, "Attendance"))@Html.Raw(Tc(r.SessionsMet, "Sessions"))@Html.Raw(Tc(r.AssessmentMet, "Assessment"))@Html.Raw(Tc(r.PracticalMet, "Practical"))</span> }</td>
+                        <td>@(r.TrainerApproved ? "Approved" : "Pending")</td>
+                        <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="r.Status" />@if (r.CompletionDate.HasValue) { <div class="text-muted small">@r.CompletionDate.Value.ToString("dd-MMM-yyyy")@(string.IsNullOrEmpty(r.Grade) ? "" : " · " + r.Grade)</div> }</td>
+                        <td class="act">
+                            @if (!string.IsNullOrEmpty(r.Id) && open && Model.CanEdit)
+                            { <button type="button" class="btn btn-default js-open" data-modal="#trainerModal" data-id="@r.Id" data-name="@r.TraineeName" title="Trainer evaluation"><i class="icon-user-check"></i></button> }
+                            @if (!string.IsNullOrEmpty(r.Id) && open && Model.CanApprove)
+                            { <button type="button" class="btn btn-default js-open" data-modal="#decideModal" data-id="@r.Id" data-name="@r.TraineeName" title="HR decision"><i class="icon-checkmark3"></i></button> }
+                            @if (!string.IsNullOrEmpty(r.Id) && r.Status == "Completed" && !r.HasCertificate && Model.CanIssue)
+                            { <button type="button" class="btn btn-default js-open" data-modal="#issueModal" data-id="@r.Id" data-name="@r.TraineeName" title="Issue certificate"><i class="icon-certificate"></i></button> }
+                        </td></tr>
+                }
+                @if (!b.Rows.Any()) { <tr><td colspan="9" class="tt-empty">No enrolled trainees in this batch.</td></tr> }
+            </tbody></table></div></div>
+
+        <div class="modal fade" id="trainerModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+            <form method="post" asp-action="Trainer"><input type="hidden" name="batchId" value="@b.BatchId" /><input type="hidden" name="id" class="js-id" />
+                <div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Trainer evaluation - <span class="js-name"></span></h5></div>
+                <div class="modal-body"><div class="training-form-group"><label class="training-form-label">Evaluation</label>
+                    <select name="approved" class="form-control training-form-control no-search"><option value="true">Approve</option><option value="false">Withdraw approval</option></select></div>
+                    <div class="training-form-group"><label class="training-form-label">Remarks</label><textarea name="remarks" class="form-control training-form-control js-remarks" rows="2" maxlength="500"></textarea></div></div>
+                <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-primary">Save</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+        <div class="modal fade" id="decideModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+            <form method="post" asp-action="Decide"><input type="hidden" name="batchId" value="@b.BatchId" /><input type="hidden" name="id" class="js-id" />
+                <div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">HR decision - <span class="js-name"></span></h5></div>
+                <div class="modal-body">
+                    <div class="training-form-group"><label class="training-form-label">Decision <span class="req">*</span></label>
+                        <select name="decision" class="form-control training-form-control no-search" required>@foreach (var d in Domain.Entities.TrainingCompletionStatus.Decisions) { <option>@d</option> }</select></div>
+                    <div class="training-form-group"><label class="training-form-label">Completion date (for Completed)</label><input type="date" name="completionDate" class="form-control training-form-control" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Grade (optional)</label><input name="grade" class="form-control training-form-control js-grade" maxlength="30" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Remarks (required unless Completed)</label><textarea name="remarks" class="form-control training-form-control js-remarks" rows="2" maxlength="500"></textarea></div></div>
+                <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-success">Record Decision</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+        <div class="modal fade" id="issueModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+            <form method="post" asp-controller="TrainingCertificate" asp-action="Issue"><input type="hidden" name="batchId" value="@b.BatchId" /><input type="hidden" name="completionId" class="js-id" />
+                <div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Issue certificate - <span class="js-name"></span></h5></div>
+                <div class="modal-body"><div class="training-form-group"><label class="training-form-label">Authorized signatory</label><input name="authorizedSignatory" class="form-control training-form-control" maxlength="150" /></div></div>
+                <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-success">Issue</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+    }
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script><script src="~/js/training-completion.js" asp-append-version="true"></script> }

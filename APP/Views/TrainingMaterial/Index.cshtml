@@ -1,0 +1,52 @@
+@using APP.Models.UI
+@model APP.Models.MaterialIndexVm
+@{
+    var r = Model.Result; var q = Model.Query;
+    ViewData["Title"] = "Training Materials"; ViewData["Crumbs"] = new[] { "Training Operations", "Materials" };
+    int pages = Math.Max(1, (int)Math.Ceiling(r.TotalCount / (double)Math.Max(1, r.PageSize)));
+    string Pg(int p) => Url.Action("Index", new { q.Search, q.ProgramId, q.BatchId, q.Type, Page = p, PageSize = r.PageSize })!;
+    var header = new IndexHeaderModel { Title = "Training Materials", Icon = "bi bi-folder2-open", Subtitle = "Learning material per program (optionally limited to one batch): uploaded files or links.",
+        Actions = { new IndexAction { Text = "Add Material", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = Model.CanAdd } } };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="get" asp-action="Index" class="training-filter-panel"><input type="hidden" name="PageSize" value="@r.PageSize" /><div class="tf-grid">
+        <div><label>Search</label><input name="Search" class="form-control" value="@q.Search" placeholder="Title or file name" /></div>
+        <div><label>Program</label><select name="ProgramId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>
+            @foreach (var c in Model.Ops.Programs) { <option value="@c.Id" selected="@(q.ProgramId == c.Id)">@c.Name</option> }</select></div>
+        <div><label>Batch</label><select name="BatchId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>
+            @foreach (var c in Model.Ops.Batches) { <option value="@c.Id" selected="@(q.BatchId == c.Id)">@c.Name</option> }</select></div>
+        <div><label>Type</label><select name="Type" class="form-control no-search"><option value="">All</option>
+            @foreach (var t in Domain.Entities.TrainingOpsOptions.MaterialTypes) { <option selected="@(q.Type == t)">@t</option> }</select></div>
+        <div class="tf-actions"><button type="submit" class="btn btn-primary">Search</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+    </div></form>
+    <div class="training-table-container"><div class="tt-scroll"><table class="ei-table">
+        <thead><tr><th style="width:60px">Sr. No.</th><th>Title</th><th>Type</th><th>Program</th><th>Batch</th><th>File / Link</th><th>Uploaded</th><th class="act">Actions</th></tr></thead>
+        <tbody>
+            @{ int sr = (r.Page - 1) * r.PageSize + 1; }
+            @foreach (var m in r.Items)
+            {
+                <tr><td>@(sr++)</td><td class="text-semibold">@m.Title<div class="text-muted small">@m.Description</div></td>
+                    <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="m.MaterialType ?? string.Empty" /></td>
+                    <td>@m.ProgramName</td><td>@(string.IsNullOrEmpty(m.BatchName) ? "All batches" : m.BatchName)</td>
+                    <td>@if (m.HasFile) { <span>@m.FileName</span><div class="text-muted small">@(Math.Max(1, m.FileSize / 1024)) KB</div> } else { <span class="text-muted">Link</span> }</td>
+                    <td>@m.UploadedOn?.ToString("dd-MMM-yyyy")<div class="text-muted small">@m.UploadedBy</div></td>
+                    <td class="act">
+                        <a asp-action="Download" asp-route-id="@m.Id" class="btn btn-default" title="@(m.HasFile ? "Download" : "Open link")" target="@(m.HasFile ? null : "_blank")" rel="@(m.HasFile ? null : "noopener")"><i class="@(m.HasFile ? "icon-download4" : "icon-link")"></i></a>
+                        @if (Model.CanEdit) { <a asp-action="Edit" asp-route-id="@m.Id" class="btn btn-default" title="Edit"><i class="icon-pencil7"></i></a> }
+                        @if (Model.CanDelete) { <form method="post" asp-action="Delete" asp-route-id="@m.Id" style="display:inline" onsubmit="return confirm('Delete this material?');"><button class="btn btn-default text-danger" title="Delete"><i class="icon-trash"></i></button>@Html.AntiForgeryToken()</form> }
+                    </td></tr>
+            }
+            @if (!r.Items.Any()) { <tr><td colspan="8" class="tt-empty">No materials found.</td></tr> }
+        </tbody></table></div>
+        <div class="training-pager"><span>Showing @(r.TotalCount == 0 ? 0 : (r.Page - 1) * r.PageSize + 1) - @Math.Min(r.Page * r.PageSize, r.TotalCount) of @r.TotalCount records</span>
+            <span class="tg-nav"><span>Rows <select class="form-control no-search js-page-size">@foreach (var n in new[] { 10, 25, 50, 100 }) { <option value="@n" selected="@(r.PageSize == n)">@n</option> }</select></span>
+                @if (r.Page > 1) { <a class="btn btn-default btn-xs" href="@Pg(r.Page - 1)">&laquo; Prev</a> }<b>Page @r.Page of @pages</b>
+                @if (r.Page < pages) { <a class="btn btn-default btn-xs" href="@Pg(r.Page + 1)">Next &raquo;</a> }</span></div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

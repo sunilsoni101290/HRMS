@@ -1,0 +1,42 @@
+@using Application.DTOs.Ess
+@model EssTaxDto
+@{
+    ViewData["Title"] = "Tax";
+    string M(decimal v) => "₹ " + v.ToString("N0");
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-calculator2"></i> Tax @Model.FinancialYear</h4><p>Declaration status and your TDS projection.</p></div>
+        <div class="ess-actions"><a class="btn bg-primary" asp-controller="TaxDeclaration" asp-action="MyDeclaration">@(Model.DeclarationId == null ? "Start declaration" : "Open declaration")</a></div></div>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else if (Model.FinancialYearId == null) { <div class="alert alert-info">No current financial year is configured.</div> }
+    else
+    {
+        <div class="ess-card"><header><h5>Declaration &amp; investment proof</h5></header><div class="body">
+            <p>Status: <strong>@(Model.DeclarationStatus ?? "Not started")</strong>@if (Model.Regime != null) { <text> &middot; Regime: <strong>@Model.Regime</strong></text> }</p>
+            @if (Model.SubmittedOn.HasValue) { <p class="text-muted">Submitted @Model.SubmittedOn.Value.ToString("dd MMM yyyy")</p> }
+            @if (Model.VerifiedOn.HasValue) { <p class="text-muted">Verified @Model.VerifiedOn.Value.ToString("dd MMM yyyy")</p> }
+            @if (!string.IsNullOrWhiteSpace(Model.VerifierRemarks)) { <p><strong>HR remarks:</strong> @Model.VerifierRemarks</p> }
+            <p class="text-muted">Investment details and proofs are entered inside the declaration.</p>
+        </div></div>
+        <div class="ess-card"><header><h5>TDS projection</h5></header><div class="body">
+        @if (Model.Computation == null) { <div class="ess-empty">HR has not computed your tax for this year yet.</div> }
+        else
+        {
+            var c = Model.Computation;
+            <div class="ess-grid">
+                <div><span class="text-muted">Regime</span><br /><strong>@c.Regime</strong></div>
+                <div><span class="text-muted">Annual gross</span><br /><strong>@M(c.AnnualGross)</strong></div>
+                <div><span class="text-muted">Taxable income</span><br /><strong>@M(c.TaxableIncome)</strong></div>
+                <div><span class="text-muted">Annual tax</span><br /><strong>@M(c.AnnualTax)</strong></div>
+                <div><span class="text-muted">TDS deducted so far</span><br /><strong>@M(c.TdsTillDate)</strong></div>
+                <div><span class="text-muted">Monthly TDS (remaining)</span><br /><strong>@M(c.MonthlyTds)</strong></div>
+            </div>
+            <p class="text-muted" style="margin-top:8px">Computed on @c.ComputedOn.ToString("dd MMM yyyy").</p>
+        }
+        </div></div>
+        <div class="ess-card"><header><h5>Form 16</h5></header><div class="body"><div class="ess-empty">Form 16 is not generated inside the application yet. Please contact HR/Finance for your certificate.</div></div></div>
+    }
+</div>

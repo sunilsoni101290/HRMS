@@ -1,0 +1,33 @@
+@using Application.DTOs.Performance
+@model List<NominationDto>
+@{ ViewData["Title"] = "Training nominations"; var batches = (List<BatchOptionDto>)ViewBag.Batches; var team = (List<TeamSkillsDto>)ViewBag.Team; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>Training nominations</h4><p>Requests from your team, and nominating your reports.</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    <div class="ess-card"><header><h5>Requests waiting for a decision</h5></header><div class="ess-scroll"><table class="ess-table">
+        <thead><tr><th>Employee</th><th>Batch</th><th>Dates</th><th>Reason</th><th>Decision</th></tr></thead>
+        <tbody>
+        @foreach (var n in Model)
+        {
+            <tr><td>@n.EmployeeName</td><td>@n.BatchName</td><td>@n.StartDate.ToString("dd MMM yyyy")</td><td>@n.Remarks</td>
+                <td><form asp-action="NominationDecide" method="post" style="display:flex;gap:4px" data-once="1">
+                    <input type="hidden" name="id" value="@n.Id" /><input name="remarks" class="form-control input-xs" placeholder="Remarks (needed to reject)" maxlength="500" />
+                    <button name="approve" value="true" class="btn btn-xs bg-success">Approve</button><button name="approve" value="false" class="btn btn-xs bg-danger">Reject</button>
+                </form></td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="5" class="ess-empty">No pending requests.</td></tr> }
+        </tbody></table></div></div>
+    @if (team.Count > 0 && batches.Count > 0)
+    {
+        <div class="ess-card"><header><h5>Nominate a team member</h5></header><div class="body">
+            <form asp-action="NominateReport" method="post" style="display:flex;gap:6px;flex-wrap:wrap" data-once="1">
+                <select name="employeeId" class="form-control" style="width:240px" required><option value="">Employee</option>@foreach (var t in team) { <option value="@t.EmployeeId">@t.EmployeeName</option> }</select>
+                <select name="batchId" class="form-control" style="width:300px" required><option value="">Batch</option>@foreach (var b in batches) { <option value="@b.Id">@b.Name (@b.StartDate.ToString("dd MMM yyyy"))</option> }</select>
+                <input name="remarks" class="form-control" style="width:240px" placeholder="Remarks" maxlength="500" />
+                <button class="btn bg-primary">Nominate</button>
+            </form></div></div>
+    }
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

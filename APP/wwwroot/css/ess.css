@@ -1,0 +1,37 @@
+/* Employee Self Service - shared page styles (profile, requests, approvals). Used by every ESS screen. */
+.ess-page{display:flex;flex-direction:column;gap:16px}
+.ess-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ess-head h4{margin:0;font-size:20px;font-weight:600;color:#0f172a;display:flex;align-items:center;gap:8px}
+.ess-head p{margin:2px 0 0;color:#64748b;font-size:13px}
+.ess-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ess-card{background:#fff;border:1px solid #e6eaf2;border-radius:12px;overflow:hidden}
+.ess-card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid #eef1f6}
+.ess-card>header h5{margin:0;font-size:14px;font-weight:600;color:#0f172a}
+.ess-card>.body{padding:14px 16px}
+.ess-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ess-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ess-hero{display:flex;gap:16px;align-items:center;padding:18px 20px;flex-wrap:wrap}
+.ess-avatar{width:68px;height:68px;border-radius:50%;background:#e0f2fe;color:#0369a1;display:grid;place-items:center;font-size:24px;font-weight:600}
+.ess-hero h3{margin:0;font-size:20px}
+.ess-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.ess-chip{background:#f1f5f9;color:#334155;border-radius:999px;padding:3px 10px;font-size:12px}
+.ess-kv{display:grid;grid-template-columns:150px 1fr;gap:8px 12px;margin:0}
+.ess-kv dt{color:#64748b;font-weight:500;font-size:12.5px}
+.ess-kv dd{margin:0;color:#0f172a;font-size:13px;word-break:break-word;white-space:pre-line}
+.ess-badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:500}
+.ess-badge.pending{background:#fef3c7;color:#92400e}.ess-badge.approved{background:#dcfce7;color:#166534}
+.ess-badge.rejected{background:#fee2e2;color:#991b1b}.ess-badge.cancelled{background:#e2e8f0;color:#475569}
+.ess-table{width:100%;border-collapse:collapse}
+.ess-table th{background:#f8fafc;color:#475569;font-size:12px;text-align:left;padding:9px 12px;white-space:nowrap}
+.ess-table td{padding:9px 12px;border-top:1px solid #eef1f6;font-size:13px;vertical-align:top}
+.ess-table .old{color:#94a3b8;text-decoration:line-through}.ess-table .new{color:#0f172a;font-weight:500}
+.ess-scroll{overflow-x:auto}
+.ess-filter{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;padding:12px 16px}
+.ess-filter .form-group{margin:0}
+.ess-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+.ess-form-grid .full{grid-column:1/-1}
+.ess-note{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:10px;padding:10px 14px;font-size:13px}
+.ess-empty{padding:28px;text-align:center;color:#94a3b8}
+.ess-pager{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-top:1px solid #eef1f6;font-size:12.5px;color:#64748b}
+@media (max-width:1100px){.ess-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:700px){.ess-grid,.ess-grid.two,.ess-form-grid{grid-template-columns:1fr}.ess-kv{grid-template-columns:120px 1fr}}

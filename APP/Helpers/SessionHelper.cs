@@ -41,6 +41,13 @@
         // self-service users are restricted to a small allowlist of pages
         // (see EssRestrictionAttribute) - an unrecognized role must fail closed
         // (most restricted), not open (most privileged).
+        // Trainee Self Service Portal login (role code TRAINEE, name "Trainee"). Never an admin role.
+        public static bool IsTraineeRole(string? roleName = null)
+        {
+            var r = (roleName ?? GetActiveRoleName ?? "").Trim().ToLowerInvariant();
+            return r == "trainee";
+        }
+
         public static bool IsAdminRole(string? roleName = null)
         {
             var r = (roleName ?? GetActiveRoleName ?? "").Trim().ToLowerInvariant();
