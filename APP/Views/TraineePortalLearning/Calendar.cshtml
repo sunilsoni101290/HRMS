@@ -1,0 +1,48 @@
+﻿@model Application.DTOs.Training.LearningCalendarDto
+@{
+    ViewData["Title"] = "Session Calendar";
+    var first = new DateTime(Model.Year, Model.Month, 1);
+    int offset = ((int)first.DayOfWeek + 6) % 7;
+    int days = DateTime.DaysInMonth(Model.Year, Model.Month);
+    var prev = first.AddMonths(-1); var next = first.AddMonths(1);
+    string T(TimeSpan t) => DateTime.Today.Add(t).ToString("hh:mm tt");
+    var today = DateTime.Today;
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>Session Calendar</h3><p>All sessions of the batches you are enrolled in.</p></div>
+    <div style="margin-left:auto"><a asp-controller="TraineePortalLearning" asp-action="Index" class="btn btn-default">My Learning</a></div></div>
+
+<div class="tp-card">
+    <div class="tp3-nav">
+        <a class="btn btn-default btn-xs" asp-action="Calendar" asp-route-year="@prev.Year" asp-route-month="@prev.Month"><i class="bi bi-chevron-left"></i></a>
+        <h4>@first.ToString("MMMM yyyy")</h4>
+        <a class="btn btn-default btn-xs" asp-action="Calendar" asp-route-year="@next.Year" asp-route-month="@next.Month"><i class="bi bi-chevron-right"></i></a>
+        <a class="btn btn-default btn-xs" asp-action="Calendar">Today</a>
+    </div>
+    <table class="tp3-cal">
+        <thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead>
+        <tbody>
+        @for (int row = 0; row < 6; row++)
+        {
+            if (row * 7 - offset + 1 > days) { break; }
+            <tr>
+            @for (int col = 0; col < 7; col++)
+            {
+                int day = row * 7 + col - offset + 1;
+                if (day < 1 || day > days) { <td class="off"></td> continue; }
+                var date = new DateTime(Model.Year, Model.Month, day);
+                <td class="@(date == today ? "today" : "")">
+                    <span class="d">@day</span>
+                    @foreach (var s in Model.Sessions.Where(x => x.Date == date))
+                    {
+                        <span class="tp3-ev @(s.Status == "Completed" ? "done" : s.Status == "Cancelled" ? "cancel" : "")" title="@s.ProgramName - @s.Title (@T(s.StartTime) - @T(s.EndTime))@(string.IsNullOrEmpty(s.Location) ? "" : " @ " + s.Location)">@T(s.StartTime) @s.Title</span>
+                    }
+                </td>
+            }
+            </tr>
+        }
+        </tbody>
+    </table>
+    <p class="tp-note" style="margin-top:8px">Blue = scheduled, green = completed, struck through = cancelled. Hover a session for details.</p>
+</div>

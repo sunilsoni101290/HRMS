@@ -1,0 +1,39 @@
+﻿@using APP.Models.UI
+@model Application.DTOs.Training.AssignmentDto
+@{
+    bool edit = ViewBag.IsEdit == true;
+    ViewData["Title"] = edit ? "Edit Assignment" : "New Assignment";
+    ViewData["Crumbs"] = new[] { "Training", "Assignments", edit ? "Edit" : "New" };
+    var batches = (List<Application.DTOs.Training.AssignmentBatchOption>)ViewBag.Batches;
+    var header = new IndexHeaderModel { Title = ViewData["Title"]!.ToString()!, Subtitle = "Trainees see the assignment only when its status is Published.", Icon = "bi bi-pencil-square", Actions = { new IndexAction { Text = "Back", Url = Url.Action("Index")! } } };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    <form asp-action="Save" method="post" enctype="multipart/form-data" class="panel panel-flat" style="padding:16px">
+        <input type="hidden" asp-for="Id" />
+        <div class="row">
+            <div class="col-md-6 form-group"><label>Batch <span class="text-danger">*</span></label>
+                <select asp-for="TrainingBatchId" class="form-control" required>
+                    <option value="">-- Select batch --</option>
+                    @foreach (var b in batches) { <option value="@b.Id" selected="@(Model.TrainingBatchId == b.Id)">@b.Label</option> }
+                </select></div>
+            <div class="col-md-6 form-group"><label>Title <span class="text-danger">*</span></label><input asp-for="Title" class="form-control" maxlength="200" required /></div>
+            <div class="col-md-12 form-group"><label>Instructions</label><textarea asp-for="Instructions" class="form-control" rows="5" maxlength="2000"></textarea></div>
+            <div class="col-md-3 form-group"><label>Due date and time <span class="text-danger">*</span></label><input type="datetime-local" name="DueDate" value="@Model.DueDate.ToString("yyyy-MM-ddTHH:mm")" class="form-control" required /></div>
+            <div class="col-md-3 form-group"><label>Maximum marks <span class="text-danger">*</span></label><input asp-for="MaxMarks" type="number" step="0.01" min="0.01" max="1000" class="form-control" required /></div>
+            <div class="col-md-3 form-group"><label>Status</label>
+                <select asp-for="Status" class="form-control">@foreach (var s in new[] { "Draft", "Published", "Closed" }) { <option value="@s" selected="@(Model.Status == s)">@s</option> }</select></div>
+            <div class="col-md-3 form-group"><label>&nbsp;</label><div class="checkbox"><label><input asp-for="AllowLateSubmission" type="checkbox" /> Accept late submissions</label></div></div>
+            <div class="col-md-12 form-group"><label>Attachment (optional)</label><input type="file" name="file" class="form-control" />
+                @if (!string.IsNullOrEmpty(Model.AttachmentName))
+                {
+                    <span class="help-block">Current file: <a asp-action="DownloadAttachment" asp-route-id="@Model.Id">@Model.AttachmentName</a> &nbsp; <label><input asp-for="RemoveAttachment" type="checkbox" /> Remove it</label></span>
+                }
+            </div>
+        </div>
+        <div><button type="submit" class="btn btn-primary">Save</button> <a asp-action="Index" class="btn btn-default">Cancel</a></div>
+    </form>
+</div>

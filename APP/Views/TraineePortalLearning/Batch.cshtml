@@ -1,0 +1,59 @@
+﻿@model Application.DTOs.Training.LearningBatchDetailDto
+@{
+    var b = Model.Batch; var a = Model.Attendance;
+    ViewData["Title"] = b.ProgramName;
+    string D(DateTime d) => d.ToString("dd-MMM-yyyy");
+    string T(TimeSpan t) => DateTime.Today.Add(t).ToString("hh:mm tt");
+    string AttPill(string? s) => s switch { "Present" => "", "Late" => "warn", "Excused" => "info", "Absent" => "bad", _ => "info" };
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>@b.ProgramName</h3><p>@b.Name (@b.Code) | @D(b.StartDate) to @D(b.EndDate) | Trainer: @(b.Trainer ?? "-") | @(b.Location ?? "-")</p></div>
+    <div style="margin-left:auto"><a asp-controller="TraineePortalLearning" asp-action="Index" class="btn btn-default">Back</a></div></div>
+
+<div class="tp3-kpis">
+    <div><b>@b.ProgressPercent%</b><span>Progress (@b.CompletedSessions/@b.TotalSessions sessions)</span></div>
+    <div><b>@(a.Percent.HasValue ? a.Percent.Value.ToString("0.#") + "%" : "-")</b><span>Attendance</span></div>
+    <div><b>@a.Present</b><span>Present</span></div>
+    <div><b>@a.Late</b><span>Late</span></div>
+    <div><b>@a.Absent</b><span>Absent</span></div>
+    <div><b>@a.Excused</b><span>Excused</span></div>
+</div>
+
+<div class="tp-card">
+    <h4>Sessions</h4>
+    @if (Model.Sessions.Count == 0) { <div class="tp-empty">No sessions have been scheduled for this batch yet.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Date</th><th>Time</th><th>Session</th><th>Trainer / location</th><th>Status</th><th>My attendance</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var s in Model.Sessions)
+            {
+                bool past = s.Date <= DateTime.Today && s.Status != "Cancelled";
+                <tr>
+                    <td>@D(s.Date)</td>
+                    <td>@T(s.StartTime) - @T(s.EndTime)</td>
+                    <td><b>@s.Title</b>@if (!string.IsNullOrEmpty(s.Topic)) { <br /><small class="text-muted">@s.Topic</small> }</td>
+                    <td>@(s.Trainer ?? "-")<br /><small class="text-muted">@(s.Location ?? "")</small></td>
+                    <td><span class="tp-pill @(s.Status == "Completed" ? "" : s.Status == "Cancelled" ? "bad" : "info")">@s.Status</span></td>
+                    <td>
+                        @if (!past) { <span class="text-muted">-</span> }
+                        else if (s.AttendanceStatus == null) { <span class="tp-pill info">Not marked</span> }
+                        else { <span class="tp-pill @AttPill(s.AttendanceStatus)">@s.AttendanceStatus</span> }
+                        @if (s.CorrectionPending) { <br /><small class="text-muted">Correction pending</small> }
+                    </td>
+                    <td>
+                        @if (s.CanRequestCorrection)
+                        {
+                            <button type="button" class="btn btn-default btn-xs js-corr" data-session="@s.SessionId" data-title="@s.Title" data-date="@D(s.Date)" data-status="@(s.AttendanceStatus ?? "Not marked")">Request correction</button>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+
+<partial name="~/Views/TraineePortalAttendance/_CorrectionModal.cshtml" model="7" />

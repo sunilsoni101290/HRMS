@@ -19,6 +19,8 @@
         Actions =
         {
             new IndexAction { Text = "Export Excel", Url = Url.Action("Export", new { q.Search, q.CategoryId, q.BranchId, q.DepartmentId, q.Status, q.LegalClassification, JoiningFrom = q.JoiningFrom?.ToString("yyyy-MM-dd"), JoiningTo = q.JoiningTo?.ToString("yyyy-MM-dd") })!, Icon = "icon-file-excel", Visible = Model.CanExport },
+            new IndexAction { Text = "Assignments", Url = Url.Action("Index", "TrainingAssignment")!, Icon = "icon-pencil7", Visible = Model.CanEdit && !sm },
+            new IndexAction { Text = "Attendance Corrections", Url = Url.Action("Index", "TraineeAttendanceCorrections")!, Icon = "icon-calendar3", Visible = Model.CanEdit && !sm },
             new IndexAction { Text = "Enrollment Requests", Url = Url.Action("Index", "TraineeEnrollmentRequests")!, Icon = "icon-clipboard3", Visible = Model.CanEdit && !sm },
             new IndexAction { Text = "Portal Access", Url = Url.Action("Index", "TraineeAccess")!, Icon = "icon-user-lock", Visible = Model.CanEdit && !sm },
             new IndexAction { Text = "Register Trainee", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = Model.CanRegister }

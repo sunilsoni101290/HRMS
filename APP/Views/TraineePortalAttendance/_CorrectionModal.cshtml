@@ -1,0 +1,25 @@
+﻿@* Shared "request attendance correction" dialog. Open it from a button with class js-corr and data-session / data-title / data-status / data-date. *@
+@model int
+<div class="modal fade" id="mdlCorr" tabindex="-1"><div class="modal-dialog"><form asp-controller="TraineePortalAttendance" asp-action="RequestCorrection" method="post" class="modal-content" autocomplete="off">
+    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+    <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Request attendance correction</h5></div>
+    <div class="modal-body">
+        <input type="hidden" name="SessionId" id="crSession" />
+        <p id="crTitle" class="text-semibold"></p>
+        <p class="tp-note">Current mark: <b id="crCurrent"></b></p>
+        <div class="form-group"><label>Change to</label>
+            <select name="RequestedStatus" class="form-control"><option value="Present">Present</option><option value="Late">Late</option><option value="Excused">Excused</option></select></div>
+        <div class="form-group"><label>Reason <span class="text-danger">*</span></label><textarea name="Reason" class="form-control" rows="3" minlength="5" maxlength="500" required placeholder="Explain why the mark should be changed"></textarea></div>
+        <p class="tp-note">Allowed within @Model days of the session. HR decides; your attendance changes only after approval.</p>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button type="submit" class="btn btn-primary">Submit request</button></div>
+</form></div></div>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        $('.js-corr').on('click', function () {
+            var b = $(this);
+            $('#crSession').val(b.data('session')); $('#crTitle').text(b.data('title') + ' - ' + b.data('date')); $('#crCurrent').text(b.data('status'));
+            $('#mdlCorr').modal('show');
+        });
+    });
+</script>

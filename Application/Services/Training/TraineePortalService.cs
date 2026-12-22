@@ -138,13 +138,15 @@ namespace Application.Services.Training
                 .Select(s => s.SessionDate.Date).Distinct().OrderBy(d => d).ToList();
 
             // ---------------------------------------------------------------- assessments still to be taken (no result entered yet)
-            var assessments = await _db.TrainingAssessments.AsNoTracking()
-                .Where(a => batchIds.Contains(a.TrainingBatchId) && a.TenantId == tenantId && a.Status == TrainingAssessmentStatus.Scheduled)
-                .Select(a => new { a.Id, a.Title, a.AssessmentType, a.TrainingBatchId, a.AssessmentDate, a.MaxMarks, a.PassMarks }).ToListAsync(ct);
-            var assessIds = assessments.Select(a => a.Id).ToList();
+            var allAssessments = await _db.TrainingAssessments.AsNoTracking()
+                .Where(a => batchIds.Contains(a.TrainingBatchId) && a.TenantId == tenantId && a.Status != TrainingAssessmentStatus.Cancelled)
+                .Select(a => new { a.Id, a.Title, a.AssessmentType, a.TrainingBatchId, a.AssessmentDate, a.MaxMarks, a.PassMarks, a.Status }).ToListAsync(ct);
+            var assessIds = allAssessments.Select(a => a.Id).ToList();
             var resulted = await _db.TrainingAssessmentResults.AsNoTracking()
                 .Where(r => r.TraineeId == tid && assessIds.Contains(r.TrainingAssessmentId)).Select(r => r.TrainingAssessmentId).ToListAsync(ct);
-            dto.PendingAssessments = assessments.Where(a => !resulted.Contains(a.Id)).OrderBy(a => a.AssessmentDate).Take(5)
+            dto.AssessmentsTotal = allAssessments.Count;
+            dto.AssessmentsDone = allAssessments.Count(a => resulted.Contains(a.Id));
+            dto.PendingAssessments = allAssessments.Where(a => a.Status == TrainingAssessmentStatus.Scheduled && !resulted.Contains(a.Id)).OrderBy(a => a.AssessmentDate).Take(5)
                 .Select(a => new TraineePortalAssessmentDto
                 {
                     Title = a.Title, AssessmentType = a.AssessmentType, Batch = batchLabel.GetValueOrDefault(a.TrainingBatchId) ?? "",
@@ -168,6 +170,21 @@ namespace Application.Services.Training
                 .CountAsync(c => c.TraineeId == tid && c.TenantId == tenantId && c.Status == TrainingCertificateStatus.Issued, ct);
             var fbDone = await _db.TrainingFeedbacks.AsNoTracking().Where(f => f.TraineeId == tid).Select(f => f.TrainingBatchId).ToListAsync(ct);
             dto.FeedbackPending = enr.Count(x => x.Status == TrainingBatchStatus.Completed && !fbDone.Contains(x.BatchId));
+
+            // assignments that still need the trainee's work: published, still open (or late allowed) and not submitted (a returned one needs re-submission)
+            var nowLocal = DateTime.Now;
+            var publishedAsg = await _db.TrainingAssignments.AsNoTracking()
+                .Where(a => a.TenantId == tenantId && batchIds.Contains(a.TrainingBatchId) && a.Status == AssignmentStatus.Published)
+                .Select(a => new { a.Id, a.Title, a.DueDate, a.AllowLateSubmission }).ToListAsync(ct);
+            var asgIds = publishedAsg.Select(a => a.Id).ToList();
+            var doneAsg = await _db.TrainingAssignmentSubmissions.AsNoTracking()
+                .Where(s => s.TenantId == tenantId && s.TraineeId == tid && asgIds.Contains(s.TrainingAssignmentId) && s.Status != AssignmentSubmissionStatus.Returned)
+                .Select(s => s.TrainingAssignmentId).ToListAsync(ct);
+            var pendingAsg = publishedAsg.Where(a => (a.DueDate >= nowLocal || a.AllowLateSubmission) && !doneAsg.Contains(a.Id)).OrderBy(a => a.DueDate).ToList();
+            dto.PendingAssignments = pendingAsg.Count;
+            dto.PendingAssignmentItems = pendingAsg.Take(3).Select(a => new TraineePortalPendingAssignmentDto { Id = a.Id, Title = a.Title, DueDate = a.DueDate }).ToList();
+            dto.AssignmentsTotal = publishedAsg.Count;
+            dto.AssignmentsDone = publishedAsg.Count(a => doneAsg.Contains(a.Id));
 
             dto.Kpis = new TraineePortalKpiDto
             {

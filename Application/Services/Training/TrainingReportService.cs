@@ -175,6 +175,13 @@ namespace Application.Services.Training
             var conv = await _db.TrainingConversions.AsNoTracking().Where(c => c.TenantId == tenant && c.Status == TrainingConversionStatus.Initiated && traineeIds.Contains(c.TraineeId))
                 .OrderBy(c => c.CreatedOn).Take(6).Select(c => new { c.Trainee!.FullName, c.Trainee.TraineeCode, c.CreatedOn }).ToListAsync(ct);
             d.PendingApprovals.AddRange(conv.Select(c => new DashRow { Title = c.FullName, Sub = c.TraineeCode, Meta = "Conversion - employee not linked yet", On = c.CreatedOn }));
+            // trainee self-service work that is waiting for staff: enrollment requests, attendance corrections, submissions to grade
+            var pendEnr = await _db.TraineeEnrollmentRequests.AsNoTracking().CountAsync(r => r.TenantId == tenant && r.Status == EnrollmentRequestStatus.Pending && traineeIds.Contains(r.TraineeId), ct);
+            if (pendEnr > 0) d.PendingApprovals.Add(new DashRow { Title = pendEnr + " enrollment request(s)", Sub = "Trainee Portal", Meta = "Awaiting HR approval - Trainee > Enrollment Requests", Link = "/TraineeEnrollmentRequests" });
+            var pendCor = await _db.TraineeAttendanceCorrections.AsNoTracking().CountAsync(r => r.TenantId == tenant && r.Status == EnrollmentRequestStatus.Pending && traineeIds.Contains(r.TraineeId), ct);
+            if (pendCor > 0) d.PendingApprovals.Add(new DashRow { Title = pendCor + " attendance correction(s)", Sub = "Trainee Portal", Meta = "Awaiting review - Attendance Corrections", Link = "/TraineeAttendanceCorrections" });
+            var toGrade = await _db.TrainingAssignmentSubmissions.AsNoTracking().CountAsync(s => s.TenantId == tenant && s.Status == AssignmentSubmissionStatus.Submitted && traineeIds.Contains(s.TraineeId), ct);
+            if (toGrade > 0) d.PendingApprovals.Add(new DashRow { Title = toGrade + " assignment submission(s)", Sub = "Trainee Portal", Meta = "Waiting to be graded - Training Assignments", Link = "/TrainingAssignment" });
             if (includeStipend)
             {
                 var drafts = await _db.TraineeStipendRuns.AsNoTracking().Where(r => r.TenantId == tenant && r.Status == TraineeStipendRunStatus.Draft).OrderBy(r => r.CreatedOn).Take(6).Select(r => new { r.RunNumber, r.PeriodMonth, r.PeriodYear, r.CreatedOn }).ToListAsync(ct);

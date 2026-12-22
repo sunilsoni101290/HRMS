@@ -1,0 +1,117 @@
+﻿@using APP.Models.UI
+@model Application.DTOs.Training.ExamAdminDto
+@{
+    var a = Model.Assessment; var c = Model.Config; bool canEdit = ViewBag.CanEdit == true;
+    bool open = canEdit && a.Status == "Scheduled" && Model.Attempts.Count == 0;   // questions are frozen once a trainee started
+    ViewData["Title"] = "Online Exam - " + a.Title;
+    ViewData["Crumbs"] = new[] { "Assessment & Evaluation", "Online Exams", "Manage" };
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-ddTHH:mm") : "";
+    var header = new IndexHeaderModel { Title = a.Title, Icon = "bi bi-ui-checks", Subtitle = $"{a.Code} | {a.ProgramName} - {a.BatchName} | Max {a.MaxMarks:0.##}, Pass {Model.PassMarks:0.##} | {a.Status}", Actions = { new IndexAction { Text = "Back", Url = Url.Action("Index")! } } };
+    string Pill(string s) => s == "Submitted" ? "label-success" : s == "Expired" ? "label-warning" : "label-info";
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @if (Model.Attempts.Count > 0) { <div class="alert alert-info">Trainees have started this exam, so questions and duration are locked. Reset an attempt below to let a trainee retake it.</div> }
+
+    <div class="panel panel-flat" style="padding:14px;margin-bottom:12px">
+        <h5 class="text-semibold">Exam settings</h5>
+        <form asp-action="SaveConfig" method="post">
+            <input type="hidden" name="TrainingAssessmentId" value="@a.AssessmentId" />
+            <div class="row">
+                <div class="col-md-2 form-group"><label>Duration (minutes)</label><input type="number" name="DurationMinutes" value="@c.DurationMinutes" min="1" max="300" class="form-control" required /></div>
+                <div class="col-md-3 form-group"><label>Opens on</label><input type="datetime-local" name="OpensOn" value="@Dt(c.OpensOn)" class="form-control" /></div>
+                <div class="col-md-3 form-group"><label>Closes on</label><input type="datetime-local" name="ClosesOn" value="@Dt(c.ClosesOn)" class="form-control" /></div>
+                <div class="col-md-4 form-group"><label>&nbsp;</label>
+                    <div class="checkbox"><label><input type="checkbox" name="IsPublished" value="true" checked="@c.IsPublished" /> Published (visible to trainees)</label></div>
+                    <div class="checkbox"><label><input type="checkbox" name="ShowAnswersAfterSubmit" value="true" checked="@c.ShowAnswersAfterSubmit" /> Show correct answers after submit</label></div></div>
+            </div>
+            <p class="text-muted">Total question marks: <b>@Model.TotalQuestionMarks.ToString("0.##")</b>. The trainee score is scaled to the assessment maximum (@a.MaxMarks.ToString("0.##")). Each trainee gets one attempt.</p>
+            @if (canEdit && a.Status == "Scheduled") { <button type="submit" class="btn btn-primary">Save settings</button> }
+        </form>
+    </div>
+
+    <div class="panel panel-flat" style="padding:14px;margin-bottom:12px">
+        <h5 class="text-semibold">Questions (@Model.Questions.Count) @if (open) { <button type="button" class="btn btn-success btn-xs pull-right js-qadd">Add question</button> }</h5>
+        <table class="table table-bordered">
+            <thead><tr><th style="width:50px">#</th><th>Question</th><th>Options</th><th style="width:70px">Answer</th><th style="width:60px">Marks</th><th style="width:130px">Actions</th></tr></thead>
+            <tbody>
+                @if (Model.Questions.Count == 0) { <tr><td colspan="6" class="text-center text-muted">No questions yet.</td></tr> }
+                @foreach (var q in Model.Questions)
+                {
+                    <tr>
+                        <td>@q.SortOrder</td><td>@q.Text</td>
+                        <td>A. @q.OptionA<br />B. @q.OptionB@if (!string.IsNullOrEmpty(q.OptionC)) { <br />@("C. " + q.OptionC) }@if (!string.IsNullOrEmpty(q.OptionD)) { <br />@("D. " + q.OptionD) }</td>
+                        <td><b>@q.CorrectOption</b></td><td>@q.Marks.ToString("0.##")</td>
+                        <td>
+                            @if (open)
+                            {
+                                <button type="button" class="btn btn-default btn-xs js-qedit" data-id="@q.Id" data-order="@q.SortOrder" data-text="@q.Text" data-a="@q.OptionA" data-b="@q.OptionB" data-c="@q.OptionC" data-d="@q.OptionD" data-correct="@q.CorrectOption" data-marks="@q.Marks.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-expl="@q.Explanation">Edit</button>
+                                <form asp-action="DeleteQuestion" method="post" style="display:inline" onsubmit="return confirm('Delete this question?');"><input type="hidden" name="id" value="@q.Id" /><input type="hidden" name="assessmentId" value="@a.AssessmentId" /><button type="submit" class="btn btn-danger btn-xs">Delete</button></form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="panel panel-flat" style="padding:14px">
+        <h5 class="text-semibold">Attempts (@Model.Attempts.Count)</h5>
+        <table class="table table-bordered">
+            <thead><tr><th>Trainee</th><th>Status</th><th>Started</th><th>Submitted</th><th>Correct</th><th>Score</th><th style="width:100px"></th></tr></thead>
+            <tbody>
+                @if (Model.Attempts.Count == 0) { <tr><td colspan="7" class="text-center text-muted">No trainee has started the exam.</td></tr> }
+                @foreach (var t in Model.Attempts)
+                {
+                    <tr>
+                        <td>@t.TraineeCode - @t.TraineeName</td>
+                        <td><span class="label @Pill(t.Status)">@t.Status</span></td>
+                        <td>@t.StartedOn.ToLocalTime().ToString("dd-MMM HH:mm")</td>
+                        <td>@(t.SubmittedOn.HasValue ? t.SubmittedOn.Value.ToLocalTime().ToString("dd-MMM HH:mm") : "-")</td>
+                        <td>@(t.Status == "InProgress" ? "-" : t.CorrectCount + " / " + t.QuestionCount)</td>
+                        <td>@(t.Score.HasValue ? t.Score.Value.ToString("0.##") : "-")</td>
+                        <td>@if (canEdit && a.Status == "Scheduled") { <form asp-action="ResetAttempt" method="post" onsubmit="return confirm('Reset this attempt? The trainee answers and score are removed and the trainee can retake the exam.');"><input type="hidden" name="id" value="@t.AttemptId" /><input type="hidden" name="assessmentId" value="@a.AssessmentId" /><button type="submit" class="btn btn-warning btn-xs">Reset</button></form> }</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="mdlQ" tabindex="-1"><div class="modal-dialog modal-lg"><form asp-action="SaveQuestion" method="post" class="modal-content">
+    <input type="hidden" name="TrainingAssessmentId" value="@a.AssessmentId" />
+    <input type="hidden" name="Id" id="qId" />
+    <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Question</h5></div>
+    <div class="modal-body">
+        <div class="form-group"><label>Question <span class="text-danger">*</span></label><textarea name="Text" id="qText" class="form-control" rows="2" maxlength="1000" required></textarea></div>
+        <div class="row">
+            <div class="col-md-6 form-group"><label>Option A <span class="text-danger">*</span></label><input name="OptionA" id="qA" class="form-control" maxlength="300" required /></div>
+            <div class="col-md-6 form-group"><label>Option B <span class="text-danger">*</span></label><input name="OptionB" id="qB" class="form-control" maxlength="300" required /></div>
+            <div class="col-md-6 form-group"><label>Option C</label><input name="OptionC" id="qC" class="form-control" maxlength="300" /></div>
+            <div class="col-md-6 form-group"><label>Option D</label><input name="OptionD" id="qD" class="form-control" maxlength="300" /></div>
+            <div class="col-md-3 form-group"><label>Correct option</label><select name="CorrectOption" id="qCorrect" class="form-control"><option>A</option><option>B</option><option>C</option><option>D</option></select></div>
+            <div class="col-md-3 form-group"><label>Marks</label><input type="number" step="0.5" min="0.5" max="100" name="Marks" id="qMarks" value="1" class="form-control" required /></div>
+            <div class="col-md-3 form-group"><label>Order</label><input type="number" min="0" name="SortOrder" id="qOrder" value="0" class="form-control" /></div>
+            <div class="col-md-12 form-group"><label>Explanation (shown after submit when answers are shown)</label><input name="Explanation" id="qExpl" class="form-control" maxlength="500" /></div>
+        </div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save question</button></div>
+</form></div></div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            function fill(d) {
+                $('#qId').val(d.id || ''); $('#qText').val(d.text || ''); $('#qA').val(d.a || ''); $('#qB').val(d.b || ''); $('#qC').val(d.c || ''); $('#qD').val(d.d || '');
+                $('#qCorrect').val(d.correct || 'A'); $('#qMarks').val(d.marks || 1); $('#qOrder').val(d.order || 0); $('#qExpl').val(d.expl || ''); $('#mdlQ').modal('show');
+            }
+            $('.js-qadd').on('click', function () { fill({}); });
+            $('.js-qedit').on('click', function () { fill($(this).data()); });
+        });
+    </script>
+}

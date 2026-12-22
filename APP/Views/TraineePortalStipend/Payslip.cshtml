@@ -1,0 +1,41 @@
+﻿@model Application.DTOs.Training.TraineeStipendPayslip
+@{
+    ViewData["Title"] = "Payslip " + Model.PeriodLabel;
+    string Money(decimal v) => v.ToString("N2");
+}
+@section Styles {
+    <style>
+        .ps-sheet { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #cfd8e6; border-radius: 10px; padding: 24px 28px; }
+        .ps-sheet h2 { margin: 0 0 4px; font-size: 22px; }
+        .ps-sheet table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        .ps-sheet td, .ps-sheet th { padding: 6px 8px; border-bottom: 1px solid #e3e8f0; text-align: left; }
+        .ps-sheet td.n, .ps-sheet th.n { text-align: right; }
+        .ps-total td { font-weight: 700; border-top: 2px solid #1e3a8a; }
+        @@media print { .tp-side, .tp-top, header, aside, .no-print { display: none !important; } .tp-main { margin: 0 !important; padding: 0 !important; } .ps-sheet { border: 0; } }
+    </style>
+}
+<div class="no-print" style="text-align:right;margin-bottom:8px">
+    <a asp-action="Index" class="btn btn-default">Back</a>
+    <button type="button" class="btn btn-primary" id="btnPrint">Print / Save as PDF</button>
+</div>
+<div class="ps-sheet">
+    <h2>Stipend Payslip - @Model.PeriodLabel</h2>
+    <div class="text-muted">@Model.TraineeName (@Model.TraineeCode) | Run @Model.RunNumber | Period @Model.PeriodFrom.ToString("dd-MMM-yyyy") to @Model.PeriodTo.ToString("dd-MMM-yyyy")</div>
+    <table>
+        <tr><th>Structure</th><td>@Model.StructureCode</td><th>Rate</th><td class="n">@Money(Model.Rate)</td></tr>
+        <tr><th>Period days</th><td>@Model.PeriodDays.ToString("0.##")</td><th>Payable days</th><td class="n">@Model.PayableDays.ToString("0.##")</td></tr>
+        <tr><th>Absent days</th><td>@Model.AbsentDays.ToString("0.##")</td><th>Hours</th><td class="n">@Model.Hours.ToString("0.##")</td></tr>
+    </table>
+    <table>
+        <tr><th>Earnings / deductions</th><th class="n">Amount</th></tr>
+        <tr><td>Gross stipend</td><td class="n">@Money(Model.Gross)</td></tr>
+        <tr><td>Deductions@(string.IsNullOrEmpty(Model.DeductionRemarks) ? "" : " (" + Model.DeductionRemarks + ")")</td><td class="n">@Money(Model.Deduction)</td></tr>
+        <tr class="ps-total"><td>Net stipend</td><td class="n">@Money(Model.Net)</td></tr>
+    </table>
+    @if (!string.IsNullOrEmpty(Model.Breakdown)) { <div class="text-muted" style="margin-top:10px"><small>Calculation: @Model.Breakdown</small></div> }
+    <div style="margin-top:14px">Payment method: <b>@Model.PaymentMethod</b> | Status: <b>@(Model.IsPaid ? "Paid" : "Approved, payment pending")</b>
+        @if (Model.IsPaid && Model.PaidOn.HasValue) { <span> on @Model.PaidOn.Value.ToLocalTime().ToString("dd-MMM-yyyy")</span> }
+        @if (!string.IsNullOrEmpty(Model.PaymentReference)) { <span> | Ref @Model.PaymentReference</span> }</div>
+    <div class="text-muted" style="margin-top:14px"><small>This is a system generated payslip.</small></div>
+</div>
+@section Scripts { <script>document.addEventListener('DOMContentLoaded', function () { document.getElementById('btnPrint').addEventListener('click', function () { window.print(); }); });</script> }

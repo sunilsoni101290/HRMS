@@ -320,6 +320,15 @@ builder.Services.AddScoped<Application.Interfaces.Training.ITraineePortalService
 builder.Services.AddScoped<Application.Interfaces.Training.ITraineeAccessService, Application.Services.Training.TraineeAccessService>();
 builder.Services.AddScoped<Application.Interfaces.Training.ITraineeSelfService, Application.Services.Training.TraineeSelfService>();
 builder.Services.AddScoped<Application.Interfaces.Training.ITraineeEnrollmentAdminService, Application.Services.Training.TraineeEnrollmentAdminService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeLearningService, Application.Services.Training.TraineeLearningService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeAttendanceCorrectionAdminService, Application.Services.Training.TraineeAttendanceCorrectionAdminService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeCourseworkService, Application.Services.Training.TraineeCourseworkService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingAssignmentAdminService, Application.Services.Training.TrainingAssignmentAdminService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeExamService, Application.Services.Training.TraineeExamService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingExamAdminService, Application.Services.Training.TrainingExamAdminService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeOutcomeService, Application.Services.Training.TraineeOutcomeService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeStipendService, Application.Services.Training.TraineeStipendService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeNotificationService, Application.Services.Training.TraineeNotificationService>();
 builder.Services.AddScoped<Application.Interfaces.Training.ITrainingPlanningService, Application.Services.Training.TrainingPlanningService>();
 builder.Services.AddScoped<Application.Interfaces.Training.ITrainingOperationsService, Application.Services.Training.TrainingOperationsService>();
 builder.Services.AddScoped<Application.Interfaces.Training.ITrainingStipendService, Application.Services.Training.TrainingStipendService>();

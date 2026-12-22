@@ -1,0 +1,83 @@
+﻿@model Application.DTOs.Training.LearningAttendancePageDto
+@{
+    ViewData["Title"] = "My Attendance";
+    var s = Model.Summary; string batchId = ViewBag.BatchId as string ?? "";
+    string D(DateTime d) => d.ToString("dd-MMM-yyyy");
+    string T(TimeSpan t) => DateTime.Today.Add(t).ToString("hh:mm tt");
+    string AttPill(string? x) => x switch { "Present" => "", "Late" => "warn", "Excused" => "info", "Absent" => "bad", _ => "info" };
+    string CPill(string x) => x switch { "Approved" => "", "Pending" => "warn", _ => "bad" };
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>My Attendance</h3><p>Your attendance for each training session. If a mark is wrong, request a correction.</p></div></div>
+
+<div class="tp3-kpis">
+    <div><b>@(s.Percent.HasValue ? s.Percent.Value.ToString("0.#") + "%" : "-")</b><span>Attendance</span></div>
+    <div><b>@s.Total</b><span>Sessions held</span></div>
+    <div><b>@s.Present</b><span>Present</span></div>
+    <div><b>@s.Late</b><span>Late</span></div>
+    <div><b>@s.Absent</b><span>Absent</span></div>
+    <div><b>@s.Excused</b><span>Excused</span></div>
+    <div><b>@s.NotMarked</b><span>Not marked</span></div>
+</div>
+
+<div class="tp-card" style="margin-bottom:14px">
+    <form method="get" class="tp3-filter">
+        <select name="batchId" class="form-control" style="max-width:280px">
+            <option value="" selected="@(batchId == "")">All batches</option>
+            @foreach (var b in Model.Batches) { <option value="@b.BatchId" selected="@(batchId == b.BatchId)">@b.ProgramName - @b.Name</option> }
+        </select>
+        <input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" class="form-control" style="max-width:160px" />
+        <input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" class="form-control" style="max-width:160px" />
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a asp-action="Index" class="btn btn-default">Reset</a>
+    </form>
+    @if (Model.Rows.Count == 0) { <div class="tp-empty">No sessions in this period.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Date</th><th>Time</th><th>Program / session</th><th>Attendance</th><th>Remarks</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td>@D(r.Date)</td>
+                    <td>@T(r.StartTime) - @T(r.EndTime)</td>
+                    <td><b>@r.Title</b><br /><small class="text-muted">@r.ProgramName - @r.BatchName</small></td>
+                    <td>@if (r.AttendanceStatus == null) { <span class="tp-pill info">Not marked</span> } else { <span class="tp-pill @AttPill(r.AttendanceStatus)">@r.AttendanceStatus</span> }
+                        @if (r.CorrectionPending) { <br /><small class="text-muted">Correction pending</small> }</td>
+                    <td>@(r.AttendanceRemarks ?? "")</td>
+                    <td>@if (r.CanRequestCorrection) { <button type="button" class="btn btn-default btn-xs js-corr" data-session="@r.SessionId" data-title="@r.Title" data-date="@D(r.Date)" data-status="@(r.AttendanceStatus ?? "Not marked")">Request correction</button> }</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+
+<div class="tp-card">
+    <h4>My correction requests</h4>
+    @if (Model.Corrections.Count == 0) { <div class="tp-empty">No correction requests.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Requested</th><th>Session</th><th>Change</th><th>Reason</th><th>Status</th><th>HR remarks</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.Corrections)
+            {
+                <tr>
+                    <td>@c.RequestedOn.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
+                    <td>@c.SessionTitle<br /><small class="text-muted">@D(c.SessionDate) | @c.BatchCode</small></td>
+                    <td>@c.CurrentStatus &rarr; <b>@c.RequestedStatus</b></td>
+                    <td>@c.Reason</td>
+                    <td><span class="tp-pill @CPill(c.Status)">@c.Status</span></td>
+                    <td>@(string.IsNullOrEmpty(c.DecisionRemarks) ? "-" : c.DecisionRemarks)</td>
+                    <td>@if (c.Status == "Pending") { <form asp-controller="TraineePortalAttendance" asp-action="Cancel" method="post" onsubmit="return confirm('Cancel this request?');"><input type="hidden" name="id" value="@c.Id" /><button type="submit" class="btn btn-default btn-xs">Cancel</button></form> }</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+
+<partial name="~/Views/TraineePortalAttendance/_CorrectionModal.cshtml" model="Model.CorrectionWindowDays" />

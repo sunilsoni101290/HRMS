@@ -8,6 +8,7 @@
     string Pg(int p) => Url.Action("Index", new { q.Search, q.BatchId, q.Type, q.Status, From = F(q.From), To = F(q.To), Page = p, PageSize = r.PageSize })!;
     var header = new IndexHeaderModel { Title = "Assessments", Icon = "bi bi-clipboard2-data", Subtitle = "Schedule an assessment for a batch, enter marks per trainee, then complete it. Pass / Fail follows the pass marks.",
         Actions = {
+            new IndexAction { Text = "Online Exams", Url = Url.Action("Index", "TrainingExam")!, Icon = "icon-display4" },
             new IndexAction { Text = "Export Excel", Url = Url.Action("Export", new { q.Search, q.BatchId, q.Type, q.Status, From = F(q.From), To = F(q.To) })!, Icon = "icon-file-excel", Visible = Model.CanExport },
             new IndexAction { Text = "Create Assessment", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = Model.CanAdd } } };
 }

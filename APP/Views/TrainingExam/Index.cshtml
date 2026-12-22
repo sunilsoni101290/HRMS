@@ -1,0 +1,41 @@
+﻿@using APP.Models.UI
+@model List<Application.DTOs.Training.ExamAssessmentRow>
+@{
+    ViewData["Title"] = "Online Exams";
+    ViewData["Crumbs"] = new[] { "Assessment & Evaluation", "Online Exams" };
+    var header = new IndexHeaderModel { Title = "Online Exams", Icon = "bi bi-ui-checks", Subtitle = "Add questions to an assessment, set the timer and window, publish it, and trainees take it online. Scores flow into the assessment results automatically." };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="get" class="form-inline" style="margin-bottom:10px">
+        <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Assessment title or code" />
+        <button type="submit" class="btn btn-primary">Search</button> <a asp-action="Index" class="btn btn-default">Reset</a>
+    </form>
+    <div class="panel panel-flat">
+        <table class="table table-bordered table-hover">
+            <thead><tr><th>Assessment</th><th>Program / batch</th><th>Date</th><th>Max</th><th>Questions</th><th>Online status</th><th>Attempts</th><th>Status</th><th style="width:120px">Actions</th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0) { <tr><td colspan="9" class="text-center text-muted">No assessments found. Create an assessment first.</td></tr> }
+                @foreach (var a in Model)
+                {
+                    <tr>
+                        <td><b>@a.Title</b><br /><small class="text-muted">@a.Code | @a.AssessmentType</small></td>
+                        <td>@a.ProgramName<br /><small class="text-muted">@a.BatchName</small></td>
+                        <td>@a.AssessmentDate.ToString("dd-MMM-yyyy")</td>
+                        <td>@a.MaxMarks.ToString("0.##")</td>
+                        <td>@a.Questions</td>
+                        <td>@if (a.IsPublished) { <span class="label label-success">Published</span> } else { <span class="label label-default">Not published</span> }</td>
+                        <td>@a.Attempts</td>
+                        <td>@a.Status</td>
+                        <td><a asp-action="Manage" asp-route-id="@a.AssessmentId" class="btn btn-primary btn-xs">Manage exam</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

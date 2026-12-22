@@ -156,6 +156,14 @@ namespace Infrastructure
         public DbSet<TraineeStatusHistory> TraineeStatusHistories { get; set; }
         public DbSet<TraineeUserMapping> TraineeUserMappings { get; set; }
         public DbSet<TraineeEnrollmentRequest> TraineeEnrollmentRequests { get; set; }
+        public DbSet<TraineeAttendanceCorrection> TraineeAttendanceCorrections { get; set; }
+        public DbSet<TrainingAssignment> TrainingAssignments { get; set; }
+        public DbSet<TrainingAssignmentSubmission> TrainingAssignmentSubmissions { get; set; }
+        public DbSet<OnlineExamConfig> OnlineExamConfigs { get; set; }
+        public DbSet<OnlineExamQuestion> OnlineExamQuestions { get; set; }
+        public DbSet<OnlineExamAttempt> OnlineExamAttempts { get; set; }
+        public DbSet<OnlineExamAnswer> OnlineExamAnswers { get; set; }
+        public DbSet<TraineeNotification> TraineeNotifications { get; set; }
         public DbSet<TrainingCompletion> TrainingCompletions { get; set; }
         public DbSet<TrainingCertificate> TrainingCertificates { get; set; }
         public DbSet<TrainingConversion> TrainingConversions { get; set; }
@@ -1778,6 +1786,20 @@ namespace Infrastructure
             modelBuilder.Entity<TraineeUserMapping>().HasIndex(x => new { x.TenantId, x.TraineeId });
             modelBuilder.Entity<TraineeEnrollmentRequest>().HasIndex(x => new { x.TenantId, x.TraineeId, x.TrainingBatchId });
             modelBuilder.Entity<TraineeEnrollmentRequest>().HasIndex(x => new { x.TenantId, x.Status });
+            modelBuilder.Entity<TraineeAttendanceCorrection>().HasIndex(x => new { x.TenantId, x.TraineeId, x.TrainingSessionId });
+            modelBuilder.Entity<TraineeAttendanceCorrection>().HasIndex(x => new { x.TenantId, x.Status });
+            modelBuilder.Entity<TrainingAssignment>().HasIndex(x => new { x.TenantId, x.TrainingBatchId, x.Status });
+            modelBuilder.Entity<TrainingAssignmentSubmission>().HasIndex(x => new { x.TenantId, x.TrainingAssignmentId, x.TraineeId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TrainingAssignmentSubmission>().Property(x => x.Marks).HasPrecision(18, 2);
+            modelBuilder.Entity<TrainingAssignment>().Property(x => x.MaxMarks).HasPrecision(18, 2);
+            modelBuilder.Entity<OnlineExamConfig>().HasIndex(x => new { x.TenantId, x.TrainingAssessmentId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<OnlineExamQuestion>().HasIndex(x => new { x.TenantId, x.TrainingAssessmentId, x.SortOrder });
+            modelBuilder.Entity<OnlineExamQuestion>().Property(x => x.Marks).HasPrecision(18, 2);
+            modelBuilder.Entity<OnlineExamAttempt>().HasIndex(x => new { x.TenantId, x.TrainingAssessmentId, x.TraineeId }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<OnlineExamAttempt>().Property(x => x.Score).HasPrecision(18, 2);
+            modelBuilder.Entity<TraineeNotification>().HasIndex(x => new { x.TenantId, x.TraineeId, x.SourceKey }).IsUnique().HasFilter("[IsDeleted] = 0");
+            modelBuilder.Entity<TraineeNotification>().HasIndex(x => new { x.TenantId, x.TraineeId, x.IsRead });
+            modelBuilder.Entity<OnlineExamAnswer>().HasIndex(x => new { x.OnlineExamAttemptId, x.OnlineExamQuestionId }).IsUnique().HasFilter("[IsDeleted] = 0");
             modelBuilder.Entity<Trainee>().HasIndex(x => new { x.TenantId, x.Status });
             modelBuilder.Entity<Trainee>().HasIndex(x => new { x.TenantId, x.BranchId, x.Status });
             modelBuilder.Entity<Trainee>().HasIndex(x => x.TrainingCategoryId);

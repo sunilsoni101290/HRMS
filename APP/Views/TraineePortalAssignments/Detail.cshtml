@@ -1,0 +1,57 @@
+﻿@model Application.DTOs.Training.TraineeAssignmentDetail
+@{
+    var a = Model.Item; var s = Model.Submission;
+    ViewData["Title"] = a.Title;
+    string Pill(string x) => x switch { "Graded" => "", "Submitted" => "info", "Pending" => "warn", "Returned" => "warn", _ => "bad" };
+    string Size(long b) => b <= 0 ? "" : b < 1048576 ? (b / 1024.0).ToString("0.#") + " KB" : (b / 1048576.0).ToString("0.#") + " MB";
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>@a.Title</h3><p>@a.ProgramName | @a.BatchName | @a.Code</p></div>
+    <div style="margin-left:auto"><a asp-action="Index" class="btn btn-default">Back</a></div></div>
+
+<div class="tp2-two">
+    <div class="tp-card">
+        <h4>Task <span class="tp-pill @Pill(a.MyStatus)">@a.MyStatus</span></h4>
+        <dl class="tp-kv">
+            <dt>Due</dt><dd>@a.DueDate.ToString("dd-MMM-yyyy hh:mm tt")@(a.AllowLateSubmission ? " (late submissions accepted)" : "")</dd>
+            <dt>Maximum marks</dt><dd>@a.MaxMarks.ToString("0.##")</dd>
+        </dl>
+        <div style="margin-top:10px;white-space:pre-wrap;font-size:13px">@(string.IsNullOrWhiteSpace(Model.Instructions) ? "No instructions were given." : Model.Instructions)</div>
+        @if (Model.HasAttachment) { <div style="margin-top:10px"><a asp-action="Download" asp-route-id="@a.Id" asp-route-mine="false" class="btn btn-default btn-xs"><i class="bi bi-paperclip"></i> @Model.AttachmentName</a></div> }
+    </div>
+
+    <div class="tp-card">
+        <h4>My submission</h4>
+        @if (s != null)
+        {
+            <dl class="tp-kv">
+                <dt>Submitted</dt><dd>@s.SubmittedOn.ToLocalTime().ToString("dd-MMM-yyyy hh:mm tt")@(s.IsLate ? " (late)" : "")</dd>
+                <dt>Attempts</dt><dd>@s.AttemptCount</dd>
+                <dt>Status</dt><dd>@s.Status</dd>
+                @if (s.Marks.HasValue) { <dt>Marks</dt><dd><b>@s.Marks.Value.ToString("0.##")</b> / @a.MaxMarks.ToString("0.##")</dd> }
+            </dl>
+            @if (!string.IsNullOrEmpty(s.AnswerText)) { <div style="margin-top:8px;white-space:pre-wrap;font-size:13px;background:#f6f8fc;border-radius:8px;padding:8px">@s.AnswerText</div> }
+            @if (!string.IsNullOrEmpty(s.FileName)) { <div style="margin-top:8px"><a asp-action="Download" asp-route-id="@a.Id" asp-route-mine="true" class="btn btn-default btn-xs"><i class="bi bi-paperclip"></i> @s.FileName @Size(s.FileSize)</a></div> }
+            @if (!string.IsNullOrEmpty(s.Feedback)) { <div style="margin-top:10px"><b>@(s.Status == "Returned" ? "Returned with feedback" : "Feedback")</b><div style="white-space:pre-wrap;font-size:13px">@s.Feedback</div></div> }
+        }
+        else { <div class="tp-empty">You have not submitted yet.</div> }
+    </div>
+</div>
+
+@if (Model.CanSubmit)
+{
+    <div class="tp-card">
+        <h4>@(s == null ? "Submit your work" : "Submit again (replaces your previous submission)")</h4>
+        <form asp-action="Submit" asp-route-id="@a.Id" method="post" enctype="multipart/form-data">
+            <div class="form-group"><label>Answer (optional if you attach a file)</label><textarea name="answerText" class="form-control" rows="5" maxlength="4000">@s?.AnswerText</textarea></div>
+            <div class="form-group"><label>Attach a file (optional)</label><input type="file" name="file" class="form-control" />@if (!string.IsNullOrEmpty(s?.FileName)) { <span class="help-block">Leave empty to keep @s.FileName.</span> }</div>
+            @if (DateTime.Now > a.DueDate) { <p class="tp-note" style="color:#a11b1b">The due date has passed. This submission will be marked late.</p> }
+            <button type="submit" class="btn btn-primary">Submit</button>
+        </form>
+    </div>
+}
+else
+{
+    <div class="tp-card"><div class="tp-note">@Model.CannotSubmitReason</div></div>
+}

@@ -1,0 +1,33 @@
+﻿@model List<Application.DTOs.Training.LearningBatchItem>
+@{
+    ViewData["Title"] = "My Learning";
+    string D(DateTime d) => d.ToString("dd-MMM-yyyy");
+    string Pill(string s) => s switch { "Ongoing" => "", "Planned" => "info", "Completed" => "info", _ => "bad" };
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>My Learning</h3><p>The programs and batches you are enrolled in.</p></div>
+    <div style="margin-left:auto"><a asp-controller="TraineePortalLearning" asp-action="Calendar" class="btn btn-default"><i class="bi bi-calendar3"></i> Session calendar</a></div></div>
+
+@if (Model.Count == 0)
+{
+    <div class="tp-card"><div class="tp-empty">You are not enrolled in any batch yet. <a asp-controller="TraineePortalEnrollment" asp-action="Index">Browse programs and request enrollment</a>.</div></div>
+}
+else
+{
+    <div class="tp3-batches">
+        @foreach (var b in Model)
+        {
+            <div class="tp-card">
+                <h4>@b.ProgramName</h4>
+                <div class="tp-note" style="margin-bottom:6px">@b.Name (@b.Code) &nbsp; <span class="tp-pill @Pill(b.Status)">@b.Status</span></div>
+                <div class="tp-note">@D(b.StartDate) to @D(b.EndDate)</div>
+                <div class="tp-note">Trainer: @(b.Trainer ?? "-") &nbsp;|&nbsp; Location: @(b.Location ?? "-")</div>
+                <div style="margin-top:8px;font-size:12px">Progress: @b.CompletedSessions of @b.TotalSessions sessions (@b.ProgressPercent%)</div>
+                <div class="tp3-prog"><i style="width:@(b.ProgressPercent.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
+                <div style="font-size:12px">Attendance: <b>@(b.AttendancePercent.HasValue ? b.AttendancePercent.Value.ToString("0.#") + "%" : "-")</b></div>
+                <div style="margin-top:10px"><a asp-controller="TraineePortalLearning" asp-action="Batch" asp-route-id="@b.BatchId" class="btn btn-primary btn-xs">Open workspace</a></div>
+            </div>
+        }
+    </div>
+}

@@ -17,6 +17,19 @@ namespace Application.DTOs.Training
         public List<TraineePortalMaterialDto> RecentMaterials { get; set; } = new();
         public TraineePortalStipendDto? Stipend { get; set; }
         public int FeedbackPending { get; set; }
+        public int PendingAssignments { get; set; }
+        public List<TraineePortalPendingAssignmentDto> PendingAssignmentItems { get; set; } = new();
+        public int AssignmentsDone { get; set; }
+        public int AssignmentsTotal { get; set; }
+        public int AssessmentsDone { get; set; }
+        public int AssessmentsTotal { get; set; }
+    }
+
+    public class TraineePortalPendingAssignmentDto
+    {
+        public string Id { get; set; } = "";
+        public string Title { get; set; } = "";
+        public DateTime DueDate { get; set; }
     }
 
     public class TraineePortalProfileDto
