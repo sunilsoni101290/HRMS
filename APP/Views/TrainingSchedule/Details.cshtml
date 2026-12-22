@@ -1,0 +1,63 @@
+@using APP.Helpers
+@model APP.Models.ScheduleDetailVm
+@{
+    var s = Model.S; ViewData["Title"] = "Training Session";
+    ViewData["Crumbs"] = new[] { "Training Planning", "Schedule", "Details" };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <ul class="training-breadcrumb" style="justify-content:flex-end;margin:0 0 8px"><li><a href="@Url.Content("~/")"><i class="icon-home2"></i> Home</a></li><li>Training &amp; Development</li><li>Training Planning</li><li>Session Details</li></ul>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="training-detail-header">
+        <div><div class="td-name">@s.Title <span class="td-code">@s.Code</span> <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="s.Status ?? string.Empty" /></div>
+            <div class="td-sub">@s.BatchCode - @s.BatchName · @s.SessionDate?.ToString("dd-MMM-yyyy") · @s.StartTime - @s.EndTime</div></div>
+        <div class="td-actions">
+            <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8 position-left"></i>Back</a>
+            @if (Model.CanEdit && s.Status == "Scheduled")
+            {
+                <a asp-action="Edit" asp-route-id="@s.Id" class="btn btn-default"><i class="icon-pencil7 position-left"></i>Edit</a>
+                <button type="button" class="btn btn-success js-sess-status" data-status="Completed">Mark Completed</button>
+                <button type="button" class="btn btn-default text-danger js-sess-status" data-status="Cancelled">Cancel Session</button>
+            }
+            @if (Model.CanDelete && s.Status == "Scheduled")
+            {
+                <form method="post" asp-action="Delete" asp-route-id="@s.Id" style="display:inline" onsubmit="return confirm('Delete this session?');"><input type="hidden" name="batchId" value="@s.TrainingBatchId" /><button class="btn btn-danger"><i class="icon-trash position-left"></i>Delete</button>@Html.AntiForgeryToken()</form>
+            }
+        </div>
+    </div>
+    <ul class="training-tabs"><li class="active"><a data-tab="#tab-overview">Session Information</a></li><li><a data-tab="#tab-history">History</a></li></ul>
+    <div class="training-tab-pane active" id="tab-overview"><div class="training-detail-grid">
+        @TrainingUi.Item("Batch", (s.BatchCode + " - " + s.BatchName)) @TrainingUi.Item("Date", TrainingUi.Date(s.SessionDate)) @TrainingUi.Item("Time", s.StartTime + " - " + s.EndTime)
+        @TrainingUi.Item("Trainer", s.TrainerName) @TrainingUi.Item("Location", s.LocationName) @TrainingUi.Item("Enrolled trainees", s.EnrolledCount.ToString())
+        @TrainingUi.Item("Topic / agenda", s.Topic) @TrainingUi.Item("Remarks", s.Remarks)
+    </div></div>
+    <div class="training-tab-pane" id="tab-history">
+        @if (!Model.History.Any()) { <span class="text-muted">No history yet.</span> }
+        else { <ul class="training-timeline">@foreach (var h in Model.History) { <li class="@h.Kind.ToLowerInvariant()"><div class="t">@h.Title</div><div class="d">@h.Detail</div><div class="m">@h.On.ToString("dd-MMM-yyyy HH:mm") @(string.IsNullOrEmpty(h.By) ? "" : "· " + h.By)</div></li> }</ul> }
+    </div>
+</div>
+@if (Model.CanEdit && s.Status == "Scheduled")
+{
+    <div class="modal fade" id="sessModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="ChangeStatus" asp-route-id="@s.Id"><input type="hidden" name="status" id="ssValue" />
+            <div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title" id="ssTitle">Session status</h5></div>
+            <div class="modal-body"><div class="training-form-group"><label class="training-form-label">Remarks <span id="ssReq" class="text-muted">(optional)</span></label><textarea name="remarks" id="ssRemarks" class="form-control training-form-control" rows="3" maxlength="500"></textarea></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-primary">Confirm</button></div>
+            @Html.AntiForgeryToken()
+        </form></div></div></div>
+}
+@section Scripts {
+    <script src="~/js/training-ui.js" asp-append-version="true"></script>
+    <script>
+        $(function () {
+            $('.js-sess-status').on('click', function () {
+                var st = $(this).data('status');
+                $('#ssValue').val(st); $('#ssTitle').text(st === 'Completed' ? 'Mark session completed' : 'Cancel session');
+                $('#ssReq').text(st === 'Cancelled' ? '(required)' : '(optional)'); $('#ssRemarks').prop('required', st === 'Cancelled').val('');
+                $('#sessModal').modal('show');
+            });
+        });
+    </script>
+}

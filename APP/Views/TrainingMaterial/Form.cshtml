@@ -1,0 +1,34 @@
+@using APP.Models.UI
+@model APP.Models.MaterialFormVm
+@{
+    var m = Model.M; bool edit = Model.IsEdit;
+    ViewData["Title"] = edit ? "Edit Training Material" : "Add Training Material"; ViewData["Crumbs"] = new[] { "Training Operations", "Materials", edit ? "Edit" : "Add" };
+    var header = new IndexHeaderModel { Title = ViewData["Title"]!.ToString()!, Icon = "bi bi-folder2-open", Subtitle = "Attach a file or give a link (at least one is required)." };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="post" asp-action="Save" enctype="multipart/form-data" novalidate class="training-form-container">
+        <input type="hidden" name="Id" value="@m.Id" />
+        <div class="training-form-header"><div class="tfh-title"><i class="bi bi-folder2-open"></i>@(edit ? "Edit Material" : "New Material")</div><a asp-action="Index" class="btn btn-default tfh-close" title="Close"><i class="icon-cross2"></i></a></div>
+        <div class="training-form-body"><div class="training-form-section"><h5><i class="bi bi-info-circle"></i>Material Details</h5><div class="training-form-grid">
+            <div class="training-form-group span-2"><label class="training-form-label">Title <span class="req">*</span></label><input name="Title" class="form-control training-form-control" value="@m.Title" maxlength="200" required /></div>
+            <div class="training-form-group"><label class="training-form-label">Type <span class="req">*</span></label><select name="MaterialType" class="form-control training-form-control no-search">
+                @foreach (var t in Domain.Entities.TrainingOpsOptions.MaterialTypes) { <option selected="@(m.MaterialType == t)">@t</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Training program <span class="req">*</span></label><select name="TrainingProgramId" class="form-control training-form-control js-searchable" required data-placeholder="Select program"><option value="">Select</option>
+                @foreach (var c in Model.Ops.Programs) { <option value="@c.Id" selected="@(m.TrainingProgramId == c.Id)">@c.Name</option> }
+                @if (edit && !Model.Ops.Programs.Any(x => x.Id == m.TrainingProgramId)) { <option value="@m.TrainingProgramId" selected>@m.ProgramName</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Batch (optional)</label><select name="TrainingBatchId" class="form-control training-form-control js-searchable" data-placeholder="All batches of the program"><option value="">All batches</option>
+                @foreach (var c in Model.Ops.Batches) { <option value="@c.Id" selected="@(m.TrainingBatchId == c.Id)">@c.Name</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">File</label><input type="file" name="file" class="form-control training-form-control" />
+                @if (edit && m.HasFile) { <div class="text-muted small">Current: @m.FileName. Choosing a new file replaces it.</div> }</div>
+            <div class="training-form-group span-2"><label class="training-form-label">Link (http/https)</label><input name="ExternalUrl" type="url" class="form-control training-form-control" value="@m.ExternalUrl" maxlength="500" placeholder="https://" /></div>
+            <div class="training-form-group span-all"><label class="training-form-label">Description</label><input name="Description" class="form-control training-form-control" value="@m.Description" maxlength="500" /></div>
+        </div></div></div>
+        <div class="training-action-footer"><a asp-action="Index" class="btn btn-default">Cancel</a><button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>@(edit ? "Update Material" : "Save Material")</button></div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

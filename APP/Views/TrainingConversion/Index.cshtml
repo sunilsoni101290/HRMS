@@ -1,0 +1,64 @@
+@using APP.Models.UI
+@model APP.Models.TrainingConversionIndexVm
+@{
+    var r = Model.Result; var q = Model.Query; var sum = r.Summary;
+    ViewData["Title"] = "Employee Conversion"; ViewData["Crumbs"] = new[] { "Completion & Certification", "Employee Conversion" };
+    int pages = Math.Max(1, (int)Math.Ceiling(r.TotalCount / (double)Math.Max(1, r.PageSize)));
+    string Pg(int p) => Url.Action("Index", new { q.Search, q.Status, Page = p, PageSize = r.PageSize })!;
+    var header = new IndexHeaderModel { Title = "Employee Conversion", Icon = "bi bi-person-up",
+        Subtitle = "1) Initiate for a completed trainee. 2) Create the employee in Employee Master. 3) Link that employee here - the trainee becomes Converted and the mapping, history and stipend records are kept.",
+        Actions = { new IndexAction { Text = "Initiate Conversion", Url = Url.Action("Initiate")!, Style = "primary", Icon = "icon-plus22", Visible = Model.CanAdd } } };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="completionPage">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="training-summary-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-user-check"></i></div><div><div class="num">@sum.Eligible</div><div class="lbl">Eligible (completed)</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-hour-glass2"></i></div><div><div class="num">@sum.Initiated</div><div class="lbl">Initiated</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-checkmark3"></i></div><div><div class="num">@sum.Converted</div><div class="lbl">Converted</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-cross2"></i></div><div><div class="num">@sum.Cancelled</div><div class="lbl">Cancelled</div></div></div>
+    </div>
+    <form method="get" asp-action="Index" class="training-filter-panel"><input type="hidden" name="PageSize" value="@r.PageSize" /><div class="tf-grid">
+        <div><label>Search</label><input name="Search" class="form-control" value="@q.Search" placeholder="Trainee name or code" /></div>
+        <div><label>Status</label><select name="Status" class="form-control no-search"><option value="">All</option>@foreach (var s in new[] { "Initiated", "Converted", "Cancelled" }) { <option selected="@(q.Status == s)">@s</option> }</select></div>
+        <div class="tf-actions"><button type="submit" class="btn btn-primary">Search</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+    </div></form>
+    <div class="training-table-container"><div class="tt-scroll"><table class="ei-table">
+        <thead><tr><th style="width:60px">Sr. No.</th><th>Trainee</th><th>Target</th><th>Joining</th><th>Employee</th><th>Status</th><th class="act">Actions</th></tr></thead>
+        <tbody>
+            @{ int sr = (r.Page - 1) * r.PageSize + 1; }
+            @foreach (var x in r.Items)
+            {
+                <tr><td>@(sr++)</td><td>@x.TraineeName<div><span class="ei-code">@x.TraineeCode</span></div></td>
+                    <td>@x.BranchName<div class="text-muted small">@x.DepartmentName · @x.DesignationName</div></td>
+                    <td>@x.ProposedJoiningDate?.ToString("dd-MMM-yyyy")@(x.InitiateProbation ? " · probation" : "")</td>
+                    <td>@if (!string.IsNullOrEmpty(x.EmployeeCode)) { <span>@x.EmployeeName</span><div><span class="ei-code">@x.EmployeeCode</span></div> }</td>
+                    <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="x.Status ?? string.Empty" />@if (!string.IsNullOrEmpty(x.CancelReason)) { <div class="text-muted small">@x.CancelReason</div> }</td>
+                    <td class="act">
+                        @if (Model.CanApprove && x.Status == "Initiated")
+                        { <button type="button" class="btn btn-default js-open" data-modal="#linkModal" data-id="@x.Id" data-name="@x.TraineeName" title="Link employee"><i class="icon-link2"></i></button>
+                          <button type="button" class="btn btn-default text-danger js-open" data-modal="#cancelConvModal" data-id="@x.Id" data-name="@x.TraineeName" title="Cancel"><i class="icon-cross2"></i></button> }
+                    </td></tr>
+            }
+            @if (!r.Items.Any()) { <tr><td colspan="7" class="tt-empty">No conversions found.</td></tr> }
+        </tbody></table></div>
+        <div class="training-pager"><span>Showing @(r.TotalCount == 0 ? 0 : (r.Page - 1) * r.PageSize + 1) - @Math.Min(r.Page * r.PageSize, r.TotalCount) of @r.TotalCount records</span>
+            <span class="tg-nav"><span>Rows <select class="form-control no-search js-page-size">@foreach (var n in new[] { 10, 25, 50, 100 }) { <option value="@n" selected="@(r.PageSize == n)">@n</option> }</select></span>
+                @if (r.Page > 1) { <a class="btn btn-default btn-xs" href="@Pg(r.Page - 1)">&laquo; Prev</a> }<b>Page @r.Page of @pages</b>
+                @if (r.Page < pages) { <a class="btn btn-default btn-xs" href="@Pg(r.Page + 1)">Next &raquo;</a> }</span></div>
+    </div>
+    <div class="modal fade" id="linkModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="Link"><input type="hidden" name="id" class="js-id" /><div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Link employee - <span class="js-name"></span></h5></div>
+            <div class="modal-body"><p class="text-muted">Create the employee first in Employee Master, then pick it here. An employee can be linked to only one trainee.</p>
+                <div class="training-form-group"><label class="training-form-label">Employee <span class="req">*</span></label><select name="employeeId" class="form-control training-form-control js-searchable" data-search-type="employees" data-placeholder="Search employee" required><option value="">Select employee</option></select></div>
+                <div class="training-form-group"><label class="training-form-label">Remarks</label><textarea name="remarks" class="form-control training-form-control js-remarks" rows="2" maxlength="500"></textarea></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-success">Link &amp; Convert</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+    <div class="modal fade" id="cancelConvModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-action="CancelConversion"><input type="hidden" name="id" class="js-id" /><div class="modal-header bg-danger"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Cancel conversion - <span class="js-name"></span></h5></div>
+            <div class="modal-body"><div class="training-form-group"><label class="training-form-label">Reason <span class="req">*</span></label><textarea name="remarks" class="form-control training-form-control js-remarks" rows="3" maxlength="500" required></textarea></div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-danger">Cancel Conversion</button></div>@Html.AntiForgeryToken()</form></div></div></div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script><script src="~/js/training-completion.js" asp-append-version="true"></script> }

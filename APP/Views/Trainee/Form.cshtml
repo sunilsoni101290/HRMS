@@ -1,0 +1,125 @@
+@using Application.DTOs.Training
+@model APP.Models.TraineeFormVm
+@using APP.Models.UI
+@{
+    var t = Model.T; var L = Model.Lookups; bool edit = Model.IsEdit;
+    ViewData["Title"] = edit ? "Edit Trainee" : "Register Trainee";
+    string D(DateTime? d) => d.HasValue ? d.Value.ToString("yyyy-MM-dd") : "";
+    ViewData["Crumbs"] = new[] { "Trainee Management", edit ? "Edit Trainee" : "Trainee Registration" };
+    var header = new IndexHeaderModel { Title = edit ? "Edit Trainee" : "Trainee Registration", Icon = "bi bi-person-plus",
+        Subtitle = edit ? t.TraineeCode + " - " + t.FullName : "Register an intern, apprentice or trainee. The trainee code is generated automatically. Trainees are not employees." };
+    while (t.Education.Count < 1) { t.Education.Add(new TraineeEducationDto()); }
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+    <form id="traineeForm" method="post" asp-action="Save" enctype="multipart/form-data" novalidate class="training-form-container">
+        <input type="hidden" name="Id" value="@t.Id" />
+        <div class="training-form-header">
+            <div class="tfh-title"><i class="bi bi-person-vcard"></i>@(edit ? "Edit Trainee" : "New Trainee")
+                @if (edit) { <span class="tfh-code">@t.TraineeCode</span><partial name="_TraineeBadge" model="t.Status ?? string.Empty" /> }
+                else { <span class="tfh-code">Code: auto-generated</span> }</div>
+            <a asp-action="Index" class="btn btn-default tfh-close" title="Close"><i class="icon-cross2"></i></a>
+        </div>
+        <div class="training-form-body">
+
+        <div class="training-form-section"><h5><i class="bi bi-person"></i>Personal Details</h5><div class="training-form-grid">
+            <div class="training-form-group span-2"><label class="training-form-label">Full name <span class="req">*</span></label><input name="FullName" class="form-control training-form-control" value="@t.FullName" maxlength="150" required /></div>
+            <div class="training-form-group"><label class="training-form-label">Gender <span class="req">*</span></label>
+                <select name="Gender" class="form-control training-form-control no-search" required><option value="">Select</option>
+                    @foreach (var g in TrainingOptions.Genders) { <option selected="@(t.Gender == g)">@g</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Date of birth <span class="req">*</span></label><input name="DateOfBirth" type="date" class="form-control training-form-control" value="@D(t.DateOfBirth)" max="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+            <div class="training-form-group"><label class="training-form-label">Mobile <span class="req">*</span></label><input name="Mobile" class="form-control training-form-control" value="@t.Mobile" maxlength="20" required /></div>
+            <div class="training-form-group"><label class="training-form-label">Email</label><input name="Email" type="email" class="form-control training-form-control" value="@t.Email" maxlength="150" /></div>
+            <div class="training-form-group span-all"><label class="training-form-label">Address</label><input name="Address" class="form-control training-form-control" value="@t.Address" maxlength="500" /></div>
+            <div class="training-form-group"><label class="training-form-label">Emergency contact name</label><input name="EmergencyContactName" class="form-control training-form-control" value="@t.EmergencyContactName" maxlength="150" /></div>
+            <div class="training-form-group"><label class="training-form-label">Emergency contact phone</label><input name="EmergencyContactPhone" class="form-control training-form-control" value="@t.EmergencyContactPhone" maxlength="20" /></div>
+            <div class="training-form-group"><label class="training-form-label">Relation</label><input name="EmergencyContactRelation" class="form-control training-form-control" value="@t.EmergencyContactRelation" maxlength="50" /></div>
+        </div></div>
+
+<div class="training-form-section"><h5><i class="bi bi-mortarboard"></i>Education Details</h5><div>
+            <div class="training-repeat-head edu"><div>Qualification</div><div>Institute</div><div>University / Board</div><div>Year</div><div>%</div><div>Specialization</div><div></div></div>
+            <div id="eduRows">
+                @for (int i = 0; i < t.Education.Count; i++)
+                {
+                    var e = t.Education[i];
+                    <div class="training-repeat-row edu">
+                        <input type="hidden" name="Education[@i].Id" value="@e.Id" />
+                        <input name="Education[@i].Qualification" class="form-control training-form-control" value="@e.Qualification" maxlength="100" placeholder="e.g. ITI, Diploma" />
+                        <input name="Education[@i].Institute" class="form-control training-form-control" value="@e.Institute" maxlength="200" />
+                        <input name="Education[@i].UniversityBoard" class="form-control training-form-control" value="@e.UniversityBoard" maxlength="200" />
+                        <input name="Education[@i].PassingYear" type="number" min="1950" max="2100" class="form-control training-form-control" value="@e.PassingYear" />
+                        <input name="Education[@i].Percentage" type="number" min="0" max="100" step="0.01" class="form-control training-form-control" value="@e.Percentage" />
+                        <input name="Education[@i].Specialization" class="form-control training-form-control" value="@e.Specialization" maxlength="150" />
+                        <button type="button" class="btn btn-default btn-icon edu-del" title="Remove"><i class="icon-cross2"></i></button>
+                    </div>
+                }
+            </div>
+            <button type="button" id="eduAdd" class="btn btn-default btn-sm"><i class="icon-plus22 position-left"></i>Add qualification</button>
+        </div></div>
+
+        <div class="training-form-section"><h5><i class="bi bi-diagram-3"></i>Training Details</h5><div class="training-form-grid">
+            <div class="training-form-group"><label class="training-form-label">Training category <span class="req">*</span></label>
+                <select name="TrainingCategoryId" class="form-control training-form-control js-searchable" required data-placeholder="Select category"><option value="">Select</option>
+                    @foreach (var c in L.Categories) { <option value="@c.Id" selected="@(t.TrainingCategoryId == c.Id)">@c.Name</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Training type</label>
+                <select name="TrainingTypeId" class="form-control training-form-control js-searchable" data-placeholder="Select type"><option value="">Select</option>
+                    @foreach (var c in L.Types) { <option value="@c.Id" selected="@(t.TrainingTypeId == c.Id)">@c.Name</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Legal classification</label>
+                <select name="LegalClassification" class="form-control training-form-control no-search">
+                    @foreach (var s in TrainingOptions.LegalClassifications) { <option value="@s" selected="@(t.LegalClassification == s)">@s</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Branch <span class="req">*</span></label>
+                <select name="BranchId" id="BranchId" class="form-control training-form-control js-searchable" data-search-type="branches" data-placeholder="Select branch" required>
+                    @if (!string.IsNullOrEmpty(t.BranchId)) { <option value="@t.BranchId" selected>@(t.BranchName ?? t.BranchId)</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Department</label>
+                <select name="DepartmentId" class="form-control training-form-control js-searchable" data-search-type="departments" data-placeholder="Select department">
+                    @if (!string.IsNullOrEmpty(t.DepartmentId)) { <option value="@t.DepartmentId" selected>@(t.DepartmentName ?? t.DepartmentId)</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Designation</label>
+                <select name="DesignationId" class="form-control training-form-control js-searchable" data-search-type="designations" data-placeholder="Select designation">
+                    @if (!string.IsNullOrEmpty(t.DesignationId)) { <option value="@t.DesignationId" selected>@(t.DesignationName ?? t.DesignationId)</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Reporting manager</label>
+                <select name="ReportingManagerId" class="form-control training-form-control js-searchable" data-search-type="employees" data-placeholder="Select employee">
+                    @if (!string.IsNullOrEmpty(t.ReportingManagerId)) { <option value="@t.ReportingManagerId" selected>@(t.ReportingManagerName ?? t.ReportingManagerId)</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Assigned trainer</label>
+                <select name="AssignedTrainerId" class="form-control training-form-control js-searchable" data-placeholder="Select trainer"><option value="">Select</option>
+                    @foreach (var c in L.Trainers) { <option value="@c.Id" selected="@(t.AssignedTrainerId == c.Id)">@c.Name</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Joining date <span class="req">*</span></label><input name="JoiningDate" id="JoiningDate" type="date" class="form-control training-form-control" value="@D(t.JoiningDate)" required /></div>
+            <div class="training-form-group"><label class="training-form-label">Training start date</label><input name="TrainingStartDate" id="StartDate" type="date" class="form-control training-form-control" value="@D(t.TrainingStartDate)" /></div>
+            <div class="training-form-group"><label class="training-form-label">Expected end date</label><input name="ExpectedEndDate" id="EndDate" type="date" class="form-control training-form-control" value="@D(t.ExpectedEndDate)" /></div>
+            <div class="training-form-group"><label class="training-form-label">Duration (days)</label><input name="DurationDays" id="DurationDays" type="number" min="0" class="form-control training-form-control" value="@t.DurationDays" /></div>
+            <div class="training-form-group span-all"><label class="training-form-label">Remarks</label><input name="Remarks" class="form-control training-form-control" value="@t.Remarks" maxlength="500" /></div>
+        </div></div>
+
+        @if (Model.CanUploadDocuments && !edit)
+        {
+
+<div class="training-form-section"><h5><i class="bi bi-paperclip"></i>Documents <small class="text-muted" style="text-transform:none">(optional - more can be added from the profile)</small></h5><div>
+                <div id="docRows">
+                    <div class="training-repeat-row doc">
+                        <select name="fileTypes" class="form-control training-form-control no-search">@foreach (var d in TrainingOptions.DocumentTypes) { <option>@d</option> }</select>
+                        <input type="file" name="files" class="form-control training-form-control" />
+                        <button type="button" class="btn btn-default btn-icon doc-del"><i class="icon-cross2"></i></button>
+                    </div>
+                </div>
+                <button type="button" id="docAdd" class="btn btn-default btn-sm"><i class="icon-plus22 position-left"></i>Add another document</button>
+            </div></div>
+        }
+
+        </div>
+        <div class="training-action-footer">
+            <button type="button" class="btn btn-default js-clear-form taf-left"><i class="icon-reload-alt position-left"></i>Clear</button>
+            <a asp-action="Index" class="btn btn-default">Cancel</a>
+            <button type="submit" class="btn btn-primary" id="traineeSave"><i class="icon-checkmark3 position-left"></i>@(edit ? "Update Trainee" : "Register Trainee")</button>
+        </div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/trainee-form.js" asp-append-version="true"></script>
+    <script src="~/js/training-ui.js" asp-append-version="true"></script>
+}

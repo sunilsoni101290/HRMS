@@ -1,0 +1,56 @@
+@using APP.Models
+@model ProfileChangeFormVm
+@{
+    var personal = Model.Category == "Personal";
+    ViewData["Title"] = personal ? "Request Personal Details Change" : "Request Contact Change";
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head">
+        <div><h4><i class="icon-pencil7"></i> @ViewData["Title"]</h4><p>Change only what is needed. HR reviews the request; your profile is updated after approval.</p></div>
+        <div class="ess-actions"><a class="btn btn-default" asp-action="Index">Back to profile</a></div>
+    </div>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form asp-action="NewRequest" method="post" class="ess-card">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="category" value="@Model.Category" />
+        <div class="body">
+            <div class="ess-form-grid">
+                @foreach (var f in Model.Fields)
+                {
+                    var val = Model.Values.TryGetValue(f.Key, out var v) ? v : f.Current;
+                    <div class="form-group @(f.Multiline ? "full" : "")">
+                        <label class="control-label" for="f_@f.Key">@f.Label</label>
+                        @if (f.Multiline)
+                        {
+                            <textarea id="f_@f.Key" name="values[@f.Key]" class="form-control" rows="3" maxlength="@f.Max">@val</textarea>
+                        }
+                        else if (f.Type == "blood")
+                        {
+                            <select id="f_@f.Key" name="values[@f.Key]" class="form-control no-search">
+                                <option value="">-</option>
+                                @foreach (var b in new[] { "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-" }) { <option value="@b" selected="@(b == val)">@b</option> }
+                            </select>
+                        }
+                        else
+                        {
+                            <input id="f_@f.Key" name="values[@f.Key]" type="@(f.Type == "tel" ? "tel" : f.Type == "email" ? "email" : "text")" class="form-control" maxlength="@f.Max" value="@val" />
+                        }
+                        <span class="help-block" style="margin-bottom:0">Current: @(string.IsNullOrWhiteSpace(f.Current) ? "-" : f.Current)</span>
+                    </div>
+                }
+                <div class="form-group full">
+                    <label class="control-label" for="reason">Reason for change (optional)</label>
+                    <textarea id="reason" name="reason" class="form-control" rows="2" maxlength="500">@Model.Reason</textarea>
+                </div>
+            </div>
+        </div>
+        <div class="ess-pager" style="justify-content:flex-end;gap:8px">
+            <a class="btn btn-default" asp-action="Index">Cancel</a>
+            <button type="submit" class="btn bg-primary" data-once="1">Submit for approval</button>
+        </div>
+    </form>
+</div>
+@section Scripts {
+    <script src="~/js/ess-common.js" asp-append-version="true"></script>
+}

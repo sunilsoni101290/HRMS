@@ -1,0 +1,68 @@
+﻿@model Application.DTOs.Training.ExamSession
+@{
+    ViewData["Title"] = Model.Title;
+    var id = Model.AssessmentId;
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<style>
+    .ex-bar { position: sticky; top: 0; z-index: 5; background: #fff; border: 1px solid #e3e8f0; border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .ex-timer { font-weight: 700; font-size: 18px; margin-left: auto; font-variant-numeric: tabular-nums; }
+    .ex-timer.low { color: #c62828; }
+    .ex-q { margin-bottom: 12px; }
+    .ex-q label.opt { display: block; padding: 6px 10px; border: 1px solid #e3e8f0; border-radius: 8px; margin: 6px 0; cursor: pointer; font-weight: 400; }
+    .ex-q label.opt:hover { background: #f6f8fc; }
+    .ex-q input[type=radio]:checked + span { font-weight: 600; }
+</style>
+<div class="ex-bar">
+    <div><b>@Model.Title</b><br /><small class="text-muted">@Model.BatchName | @Model.Questions.Count questions | Max @Model.MaxMarks.ToString("0.##")</small></div>
+    <div class="ex-timer" id="exTimer">--:--</div>
+</div>
+
+<form id="exForm" asp-action="Submit" asp-route-id="@id" method="post">
+    @Html.AntiForgeryToken()
+    @foreach (var q in Model.Questions)
+    {
+        <div class="tp-card ex-q">
+            <div><b>Q@(q.No).</b> @q.Text <small class="text-muted">(@q.Marks.ToString("0.##") mark@(q.Marks == 1 ? "" : "s"))</small></div>
+            @foreach (var o in q.Options)
+            {
+                <label class="opt"><input type="radio" name="ans_@q.Id" value="@o.Key" data-q="@q.Id" checked="@(q.Selected == o.Key)" /> <span>@o.Key. @o.Value</span></label>
+            }
+            <a href="#" class="js-clear small" data-q="@q.Id">Clear answer</a>
+        </div>
+    }
+    <div class="tp-card"><button type="submit" class="btn btn-primary" id="exSubmit">Submit exam</button>
+        <span class="text-muted" style="margin-left:10px">Your answers are saved as you go. The exam is submitted automatically when time is over.</span></div>
+</form>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var remaining = @Model.RemainingSeconds, form = document.getElementById('exForm'), timer = document.getElementById('exTimer'), done = false;
+            var token = form.querySelector('input[name=__RequestVerificationToken]').value;
+            function save(q, opt) {
+                var fd = new FormData(); fd.append('questionId', q); fd.append('option', opt || ''); fd.append('__RequestVerificationToken', token);
+                fetch('@Url.Action("Answer", new { id })', { method: 'POST', body: fd, credentials: 'same-origin' }).catch(function () { });
+            }
+            form.addEventListener('change', function (e) { if (e.target.matches('input[type=radio]')) save(e.target.getAttribute('data-q'), e.target.value); });
+            form.addEventListener('click', function (e) {
+                var a = e.target.closest('.js-clear'); if (!a) return; e.preventDefault();
+                var q = a.getAttribute('data-q'); form.querySelectorAll('input[data-q="' + q + '"]').forEach(function (r) { r.checked = false; }); save(q, '');
+            });
+            form.addEventListener('submit', function (e) {
+                if (done) return;
+                if (remaining > 0 && !confirm('Submit the exam now? You cannot change your answers afterwards.')) { e.preventDefault(); return; }
+                done = true;
+            });
+            function tick() {
+                if (remaining <= 0) { timer.textContent = '00:00'; if (!done) { done = true; form.submit(); } return; }
+                var m = Math.floor(remaining / 60), s = remaining % 60;
+                timer.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+                if (remaining <= 60) timer.classList.add('low');
+                remaining--; setTimeout(tick, 1000);
+            }
+            tick();
+        });
+    </script>
+}

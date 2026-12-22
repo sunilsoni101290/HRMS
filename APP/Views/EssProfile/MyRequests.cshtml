@@ -1,0 +1,48 @@
+@using APP.Models
+@model ProfileChangeListVm
+@{ ViewData["Title"] = "My Change Requests"; var pg = Model.Page; int pages = Math.Max(1, (int)Math.Ceiling(pg.Total / (double)Math.Max(1, pg.PageSize))); }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head">
+        <div><h4><i class="icon-list2"></i> My Change Requests</h4><p>Profile change requests you submitted to HR.</p></div>
+        <div class="ess-actions"><a class="btn btn-default" asp-action="Index">Back to profile</a></div>
+    </div>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="ess-card">
+        <form method="get" class="ess-filter">
+            <div class="form-group"><label>Status</label>
+                <select name="Status" class="form-control no-search"><option value="">All</option>
+                    @foreach (var st in Domain.Entities.ProfileChangeStatus.All) { <option value="@st" selected="@(Model.Q.Status == st)">@st</option> }
+                </select></div>
+            <button class="btn btn-default" type="submit">Filter</button>
+        </form>
+        <div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Request No</th><th>Section</th><th>Fields</th><th>Submitted</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in pg.Items)
+            {
+                <tr>
+                    <td>@r.RequestNo</td><td>@r.Category</td><td>@r.FieldCount</td><td>@r.SubmittedOn.ToLocalTime().ToString("dd MMM yyyy HH:mm")</td>
+                    <td><span class="ess-badge @r.Status.ToLowerInvariant()">@r.Status</span></td>
+                    <td style="white-space:nowrap">
+                        <a class="btn btn-default btn-xs" asp-action="RequestDetails" asp-route-id="@r.Id">View</a>
+                        @if (r.Status == "Pending")
+                        {
+                            <form asp-action="Cancel" method="post" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.Id" /><button class="btn btn-danger btn-xs" type="submit" data-once="1" data-confirm="Cancel this request?">Cancel</button></form>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (pg.Items.Count == 0) { <tr><td colspan="6" class="ess-empty">No change requests yet.</td></tr> }
+            </tbody></table></div>
+        <div class="ess-pager"><span>@pg.Total request@(pg.Total == 1 ? "" : "s")</span>
+            <span>
+                @if (pg.Page > 1) { <a class="btn btn-default btn-xs" asp-action="MyRequests" asp-route-Status="@Model.Q.Status" asp-route-Page="@(pg.Page - 1)">Prev</a> }
+                Page @pg.Page of @pages
+                @if (pg.Page < pages) { <a class="btn btn-default btn-xs" asp-action="MyRequests" asp-route-Status="@Model.Q.Status" asp-route-Page="@(pg.Page + 1)">Next</a> }
+            </span></div>
+    </div>
+</div>
+
+@section Scripts { <script src="~/js/ess-common.js" asp-append-version="true"></script> }

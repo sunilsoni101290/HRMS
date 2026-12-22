@@ -1,0 +1,25 @@
+@using APP.Models.UI
+@* Common Training page header: title (left) + breadcrumb (right), then the toolbar. ViewData["Crumbs"] = string[] of labels (last = current page). *@
+@model IndexHeaderModel
+@{ var crumbs = ViewData["Crumbs"] as string[] ?? new[] { Model.Title }; }
+<div class="training-page-header">
+    <div>
+        <h4 class="tp-title">@if (!string.IsNullOrEmpty(Model.Icon)) { <i class="@Model.Icon"></i> }@Model.Title</h4>
+        @if (!string.IsNullOrEmpty(Model.Subtitle)) { <p class="tp-sub">@Model.Subtitle</p> }
+    </div>
+    <ul class="training-breadcrumb">
+        <li><a href="@Url.Content("~/")"><i class="icon-home2"></i> Home</a></li>
+        <li>Training &amp; Development</li>
+        @foreach (var c in crumbs) { <li>@c</li> }
+    </ul>
+</div>
+@if (Model.Actions.Any(a => a.Visible))
+{
+    <div class="training-page-toolbar">
+        <span class="tp-spacer"></span>
+        @foreach (var a in Model.Actions.Where(x => x.Visible))
+        {
+            <a href="@a.Url" class="btn @(a.Style == "default" ? "btn-default" : "bg-" + a.Style)">@if (!string.IsNullOrEmpty(a.Icon)) { <i class="@a.Icon position-left"></i> }@a.Text</a>
+        }
+    </div>
+}

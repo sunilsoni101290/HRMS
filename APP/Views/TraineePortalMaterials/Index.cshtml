@@ -1,0 +1,48 @@
+﻿@model APP.Controllers.TraineeMaterialsPageVm
+@{
+    ViewData["Title"] = "Learning Materials";
+    string Size(long b) => b <= 0 ? "" : b < 1048576 ? (b / 1024.0).ToString("0.#") + " KB" : (b / 1048576.0).ToString("0.#") + " MB";
+    string Icon(string t) => t switch { "Video" => "bi-play-circle", "Presentation" => "bi-easel", "Link" => "bi-link-45deg", "Document" => "bi-file-earmark-text", _ => "bi-paperclip" };
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>Learning Materials</h3><p>Documents, presentations, videos and links shared for your programs.</p></div></div>
+
+<div class="tp-card" style="margin-bottom:14px">
+    <form method="get" class="tp3-filter">
+        <select name="batchId" class="form-control" style="max-width:280px">
+            <option value="" selected="@string.IsNullOrEmpty(Model.BatchId)">All my batches</option>
+            @foreach (var b in Model.Batches) { <option value="@b.BatchId" selected="@(Model.BatchId == b.BatchId)">@b.ProgramName - @b.Name</option> }
+        </select>
+        <select name="type" class="form-control" style="max-width:170px">
+            <option value="" selected="@string.IsNullOrEmpty(Model.Type)">All types</option>
+            @foreach (var t in new[] { "Document", "Presentation", "Video", "Link", "Other" }) { <option value="@t" selected="@(Model.Type == t)">@t</option> }
+        </select>
+        <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Search title" style="max-width:240px" />
+        <button type="submit" class="btn btn-primary">Apply</button>
+        <a asp-action="Index" class="btn btn-default">Reset</a>
+    </form>
+
+    @if (Model.Items.Count == 0) { <div class="tp-empty">No learning materials are available yet.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Title</th><th>Type</th><th>Program / batch</th><th>Added</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var m in Model.Items)
+            {
+                <tr>
+                    <td><i class="bi @Icon(m.MaterialType)"></i> <b>@m.Title</b>@if (!string.IsNullOrEmpty(m.Description)) { <br /><small class="text-muted">@m.Description</small> }</td>
+                    <td>@m.MaterialType</td>
+                    <td>@m.ProgramName@if (!string.IsNullOrEmpty(m.BatchName)) { <br /><small class="text-muted">@m.BatchName</small> }</td>
+                    <td>@m.UploadedOn.ToLocalTime().ToString("dd-MMM-yyyy")</td>
+                    <td class="text-right">
+                        @if (m.HasFile) { <a asp-action="Download" asp-route-id="@m.Id" class="btn btn-primary btn-xs"><i class="bi bi-download"></i> Download @Size(m.FileSize)</a> }
+                        else if (m.HasLink) { <a asp-action="Download" asp-route-id="@m.Id" class="btn btn-default btn-xs" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open link</a> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

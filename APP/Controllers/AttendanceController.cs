@@ -188,6 +188,14 @@ namespace APP.Controllers
                 ViewBag.EmployeeList = new SelectList(employees, "Value", "Text", targetEmployeeId);
             }
 
+            // HR / admin portal uses the same compact calendar as Employee Self Service (data loaded by ess-attendance.js from CalendarData / TrendData).
+            if (_isAdmin)
+            {
+                ViewBag.TargetEmployeeId = targetEmployeeId;
+                ViewBag.IsOwnCalendar = !string.IsNullOrEmpty(targetEmployeeId) && targetEmployeeId == _employeeId;
+                return View("CalendarHr");
+            }
+
             if (string.IsNullOrEmpty(targetEmployeeId))
             {
                 ViewBag.NoEmployeeProfile = true;
@@ -206,6 +214,36 @@ namespace APP.Controllers
             var data = await _apiService.GetAsync<List<AttendanceCalendarDayDto>>(url);
 
             return View(data ?? new List<AttendanceCalendarDayDto>());
+        }
+
+        private static readonly System.Text.Json.JsonSerializerOptions CalendarJson = new() { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
+
+        // JSON for the HR calendar page. A non-admin always gets their own record; the API re-checks the permission for anyone else.
+        [HttpGet]
+        public async Task<IActionResult> CalendarData(string? employeeId, int? year, int? month)
+        {
+            var target = _isAdmin && !string.IsNullOrWhiteSpace(employeeId) ? employeeId : _employeeId;
+            if (string.IsNullOrEmpty(target)) return Json(new { hasEmployee = false, days = new object[0], year = year ?? DateTime.Today.Year, month = month ?? DateTime.Today.Month }, CalendarJson);
+            try
+            {
+                var d = await _apiService.GetAsync<Application.DTOs.Ess.EssAttendanceCalendarDto>(
+                    $"attendance-calendar/{Uri.EscapeDataString(target)}?year={year}&month={month}");
+                return Json(d ?? new Application.DTOs.Ess.EssAttendanceCalendarDto(), CalendarJson);
+            }
+            catch (Exception ex) { return StatusCode(500, new { message = ex.Message }); }
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> TrendData(string? employeeId)
+        {
+            var target = _isAdmin && !string.IsNullOrWhiteSpace(employeeId) ? employeeId : _employeeId;
+            if (string.IsNullOrEmpty(target)) return Json(new object[0], CalendarJson);
+            try
+            {
+                var d = await _apiService.GetAsync<List<Application.DTOs.Ess.EssTrendPoint>>($"attendance-calendar/{Uri.EscapeDataString(target)}/trend?months=6");
+                return Json(d ?? new(), CalendarJson);
+            }
+            catch (Exception ex) { return StatusCode(500, new { message = ex.Message }); }
         }
 
         #endregion

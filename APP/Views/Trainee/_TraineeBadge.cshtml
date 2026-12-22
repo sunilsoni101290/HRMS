@@ -1,0 +1,3 @@
+@model string
+@{ var cls = (Model ?? "").ToLowerInvariant().Replace(' ', '-'); }
+<span class="training-badge @cls">@Model</span>

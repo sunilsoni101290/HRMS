@@ -1,0 +1,272 @@
+﻿@model Application.DTOs.Training.TraineePortalDashboardDto
+@{
+    ViewData["Title"] = "Trainee Dashboard";
+    var p = Model.Profile; var k = Model.Kpis; var a = Model.Attendance;
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd MMM yyyy") : "-";
+    string V(string? s) => string.IsNullOrWhiteSpace(s) ? "-" : s!;
+    var initials = string.Concat((p.FullName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpperInvariant(x[0])));
+    string StatusCls(string s) => s == "In Training" || s == "Registered" ? "" : (s == "Completed" || s == "Converted") ? "info" : (s == "On Hold" || s == "Extended") ? "warn" : "bad";
+    var sessTotal = Model.ActiveTrainings.Sum(x => x.SessionsTotal);
+    var sessDone = Model.ActiveTrainings.Sum(x => x.SessionsCompleted);
+    var parts = new List<int>();
+    if (sessTotal > 0) { parts.Add((int)Math.Round(sessDone * 100m / sessTotal)); }
+    if (Model.AssignmentsTotal > 0) { parts.Add((int)Math.Round(Model.AssignmentsDone * 100m / Model.AssignmentsTotal)); }
+    if (Model.AssessmentsTotal > 0) { parts.Add((int)Math.Round(Model.AssessmentsDone * 100m / Model.AssessmentsTotal)); }
+    var overall = parts.Count == 0 ? 0 : (int)Math.Round(parts.Average());
+    var ringDeg = (overall * 3.6).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var today = DateTime.Today;
+    var first = new DateTime(today.Year, today.Month, 1);
+    var lead = (int)first.DayOfWeek;
+    var days = DateTime.DaysInMonth(today.Year, today.Month);
+    var marked = new HashSet<DateTime>(Model.SessionDates);
+    var attText = k.AttendancePercent.HasValue ? k.AttendancePercent.Value.ToString("0.#") + "%" : "-";
+}
+
+<div class="tp-page-h">
+    <div>
+        <h3><i class="bi bi-speedometer2"></i> Trainee Dashboard</h3>
+        <p>Your learning journey, progress, assessments and training activities in one place.</p>
+    </div>
+    <div class="tp-head-actions">
+        <a asp-controller="TraineePortalEnrollment" asp-action="Index"><i class="bi bi-search"></i> Explore Programs</a>
+        <a asp-controller="TraineePortalLearning" asp-action="Index"><i class="bi bi-layers"></i> My Training</a>
+        <a asp-controller="TraineePortalExams" asp-action="Index"><i class="bi bi-play-circle"></i> Start Assessment</a>
+        <a asp-controller="TraineePortalAssignments" asp-action="Index"><i class="bi bi-file-earmark-arrow-up"></i> Submit Assignment</a>
+    </div>
+</div>
+
+<div class="tp-card tp-hello">
+    <div class="who">
+        <div class="tp-photo">@initials</div>
+        <div>
+            <h3>Hello, @p.FullName</h3>
+            <small>Trainee Code: @p.TraineeCode</small>
+        </div>
+    </div>
+    <div class="facts">
+        <div><small>Training Program</small><b>@V(p.Program)</b></div>
+        <div><small>Batch</small><b>@V(p.Batch)</b></div>
+        <div><small>Training Period</small><b>@Dt(p.TrainingStartDate) - @Dt(p.ExpectedEndDate)</b></div>
+        <div><small>Trainer</small><b>@V(p.Trainer)</b></div>
+        <div><small>Department / Branch</small><b>@V(p.Department) / @V(p.Branch)</b></div>
+        <div><small>Manager</small><b>@V(p.ReportingManager)</b></div>
+        <span class="tp-pill @StatusCls(p.Status)">@p.Status</span>
+    </div>
+</div>
+
+<div class="tp-kpis8">
+    <div class="tp-card tp-kpi"><span class="ic ic-blue"><i class="bi bi-journal-bookmark"></i></span><div><small>Enrolled Programs</small><b>@k.EnrolledPrograms</b></div></div>
+    <div class="tp-card tp-kpi"><span class="ic ic-green"><i class="bi bi-mortarboard"></i></span><div><small>Completed Programs</small><b>@k.CompletedPrograms</b></div></div>
+    <div class="tp-card tp-kpi"><span class="ic ic-teal"><i class="bi bi-calendar-check"></i></span><div><small>Attendance</small><b>@attText</b></div></div>
+    <div class="tp-card tp-kpi"><span class="ic ic-amber"><i class="bi bi-clipboard-check"></i></span><div><small>Pending Assessments</small><b>@k.PendingAssessments</b></div></div>
+    <div class="tp-card tp-kpi"><span class="ic ic-purple"><i class="bi bi-file-earmark-text"></i></span><div><small>Pending Assignments</small><b>@Model.PendingAssignments</b></div></div>
+    <div class="tp-card tp-kpi"><span class="ic ic-amber"><i class="bi bi-award"></i></span><div><small>Certificates Earned</small><b>@k.CertificatesEarned</b></div></div>
+    <div class="tp-card tp-kpi"><span class="ic ic-blue"><i class="bi bi-hourglass-split"></i></span><div><small>In Progress Programs</small><b>@k.ActivePrograms</b></div></div>
+    <div class="tp-card tp-kpi"><span class="ic ic-green"><i class="bi bi-pie-chart"></i></span><div><small>Overall Progress</small><b>@(overall)%</b></div></div>
+</div>
+
+<div class="tp-grid">
+    <div class="tp-card c4">
+        <h4>My Training Programs <a asp-controller="TraineePortalLearning" asp-action="Index" style="font-size:12px">View All</a></h4>
+        @if (Model.ActiveTrainings.Count == 0) { <div class="tp-empty">You are not enrolled in an active batch yet.</div> }
+        else
+        {
+            <ul class="tp-list">
+                @foreach (var t in Model.ActiveTrainings)
+                {
+                    <li>
+                        <div class="t">@t.ProgramName <span class="tp-pill @(t.Status == "Ongoing" ? "" : "info")" style="float:right">@(t.Status == "Ongoing" ? "Active" : t.Status)</span></div>
+                        <div class="m">Batch @t.BatchCode | @Dt(t.StartDate) to @Dt(t.EndDate)</div>
+                        <div class="tp-row" style="gap:8px;margin-top:4px"><div class="tp-bar" style="flex:1"><i style="width:@(t.ProgressPercent)%"></i></div><b>@(t.ProgressPercent)%</b></div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="tp-card c4">
+        <h4>Upcoming Sessions <a asp-controller="TraineePortalLearning" asp-action="Index" style="font-size:12px">View Calendar</a></h4>
+        @if (Model.TodaySessions.Count == 0 && Model.UpcomingSessions.Count == 0) { <div class="tp-empty">No sessions scheduled.</div> }
+        else
+        {
+            <ul class="tp-list">
+                @foreach (var s in Model.TodaySessions.Concat(Model.UpcomingSessions))
+                {
+                    <li>
+                        <div class="t">@s.Title
+                            @if (s.Date.Date == today) { <span class="tp-pill info" style="float:right">Today</span> }
+                            else { <span class="tp-pill warn" style="float:right">@s.Date.ToString("ddd dd MMM")</span> }
+                        </div>
+                        <div class="m">@s.Start - @s.End | @(s.Location ?? "Location not set") | @(s.Trainer ?? "-")</div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="tp-card c4">
+        <h4>Overall Training Progress</h4>
+        <div class="tp-row">
+            <div class="tp-ring" style="background:conic-gradient(var(--tp-green) @(ringDeg)deg,#e8eef8 0)"><div>@(overall)%<small>Completed</small></div></div>
+            <div class="tp-prog-rows">
+                <div><span>Sessions Completed</span><b>@sessDone / @sessTotal</b></div>
+                <div><span>Assignments Submitted</span><b>@Model.AssignmentsDone / @Model.AssignmentsTotal</b></div>
+                <div><span>Assessments Completed</span><b>@Model.AssessmentsDone / @Model.AssessmentsTotal</b></div>
+                <div><span>Attendance</span><b>@attText</b></div>
+            </div>
+        </div>
+        <div class="tp-note">Average of sessions, assignments and assessments that apply to you.</div>
+    </div>
+</div>
+
+<div class="tp-grid">
+    <div class="tp-card c4">
+        <h4>Training Calendar <small class="m" style="font-weight:500">@today.ToString("MMMM yyyy")</small></h4>
+        <table class="tp-cal">
+            <tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr>
+            @{ var cell = 0; }
+            @for (var row = 0; row < 6; row++)
+            {
+                <tr>
+                    @for (var col = 0; col < 7; col++, cell++)
+                    {
+                        var dayNo = cell - lead + 1;
+                        if (dayNo < 1 || dayNo > days) { <td class="mute">&nbsp;</td> }
+                        else
+                        {
+                            var d = new DateTime(today.Year, today.Month, dayNo);
+                            <td class="@(d == today ? "today" : "") @(marked.Contains(d) ? "has" : "")"><span>@dayNo</span></td>
+                        }
+                    }
+                </tr>
+                if (cell - lead >= days) { break; }
+            }
+        </table>
+        <div class="tp-note"><span style="color:var(--tp-green)">&#9679;</span> Training session</div>
+    </div>
+
+    <div class="tp-card c4">
+        <h4>Pending Activities</h4>
+        @if (Model.PendingAssignmentItems.Count == 0 && Model.PendingAssessments.Count == 0 && Model.FeedbackPending == 0) { <div class="tp-empty">Nothing is pending. Well done!</div> }
+        else
+        {
+            <ul class="tp-act-list">
+                @foreach (var x in Model.PendingAssignmentItems)
+                {
+                    <li>
+                        <span class="ic ic-amber"><i class="bi bi-file-earmark-text"></i></span>
+                        <div class="b"><div>@x.Title</div><div class="due">Due: @x.DueDate.ToString("dd MMM yyyy")</div></div>
+                        <a class="btn btn-default btn-xs" asp-controller="TraineePortalAssignments" asp-action="Detail" asp-route-id="@x.Id">Submit</a>
+                    </li>
+                }
+                @foreach (var x in Model.PendingAssessments)
+                {
+                    <li>
+                        <span class="ic ic-purple"><i class="bi bi-clipboard-check"></i></span>
+                        <div class="b"><div>@x.Title</div><div class="due">@x.AssessmentType | @x.Date.ToString("dd MMM yyyy")</div></div>
+                        <a class="btn btn-default btn-xs" asp-controller="TraineePortalExams" asp-action="Index">Open</a>
+                    </li>
+                }
+                @if (Model.FeedbackPending > 0)
+                {
+                    <li>
+                        <span class="ic ic-blue"><i class="bi bi-chat-square-text"></i></span>
+                        <div class="b"><div>Training feedback</div><div class="due">@Model.FeedbackPending program(s) waiting for your feedback</div></div>
+                        <a class="btn btn-default btn-xs" asp-controller="TraineePortalFeedback" asp-action="Index">Give</a>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="tp-card c4">
+        <h4>Announcements &amp; Notifications <a asp-controller="TraineePortalNotifications" asp-action="Index" style="font-size:12px">View All</a></h4>
+        <ul class="tp-notes" id="tpDashNotes"><li class="m">Loading...</li></ul>
+    </div>
+</div>
+
+<div class="tp-grid">
+    <div class="tp-card c4">
+        <h4>Attendance Summary</h4>
+        @if (a.Total == 0) { <div class="tp-empty">No attendance marked yet.</div> }
+        else
+        {
+            <dl class="tp-stat">
+                <dt>Sessions marked</dt><dd>@a.Total</dd>
+                <dt>Present</dt><dd>@a.Present</dd>
+                <dt>Late</dt><dd>@a.Late</dd>
+                <dt>Absent</dt><dd>@a.Absent</dd>
+                <dt>Excused</dt><dd>@a.Excused</dd>
+                <dt>Training hours</dt><dd>@a.Hours.ToString("0.#") h</dd>
+            </dl>
+        }
+    </div>
+
+    <div class="tp-card c4">
+        <h4>Recent Learning Materials</h4>
+        @if (Model.RecentMaterials.Count == 0) { <div class="tp-empty">No materials published for your program yet.</div> }
+        else
+        {
+            <ul class="tp-list">
+                @foreach (var m in Model.RecentMaterials)
+                {
+                    <li>
+                        <div class="t">@m.Title <span class="tp-pill info" style="float:right">@m.MaterialType</span></div>
+                        <div class="m">@m.Program | @m.UploadedOn.ToString("dd MMM yyyy")</div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    <div class="tp-card c4">
+        <h4>Stipend Summary</h4>
+        @if (Model.Stipend == null) { <div class="tp-empty">No approved stipend yet.</div> }
+        else
+        {
+            var s = Model.Stipend;
+            <dl class="tp-stat">
+                <dt>Period</dt><dd>@s.Period</dd>
+                <dt>Paid days</dt><dd>@s.PayableDays.ToString("0.##")</dd>
+                <dt>Gross</dt><dd>@s.Gross.ToString("N2")</dd>
+                <dt>Deductions</dt><dd>@s.Deductions.ToString("N2")</dd>
+                <dt>Net payable</dt><dd>@s.Net.ToString("N2")</dd>
+                <dt>Status</dt><dd>@s.PaymentStatus</dd>
+            </dl>
+            <div class="tp-note">Read-only. <a asp-controller="TraineePortalStipend" asp-action="Index">View payments and payslips</a></div>
+        }
+    </div>
+</div>
+
+<div class="tp-card tp-quick">
+    <b>Quick Links:</b>
+    <a asp-controller="TraineePortalAttendance" asp-action="Index"><i class="bi bi-calendar-check"></i> My Attendance</a>
+    <a asp-controller="TraineePortalExams" asp-action="Index"><i class="bi bi-clipboard-check"></i> My Assessments</a>
+    <a asp-controller="TraineePortalAssignments" asp-action="Index"><i class="bi bi-file-earmark-text"></i> My Assignments</a>
+    <a asp-controller="TraineePortalExams" asp-action="Index"><i class="bi bi-bar-chart"></i> My Results</a>
+    <a asp-controller="TraineePortalCertification" asp-action="Index"><i class="bi bi-award"></i> My Certificates</a>
+    <a asp-controller="TraineePortalStipend" asp-action="Index"><i class="bi bi-cash-stack"></i> My Stipend &amp; Payslip</a>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var ul = document.getElementById('tpDashNotes');
+    if (!ul) { return; }
+    fetch('@Url.Action("Latest", "TraineePortalNotifications")', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+            ul.innerHTML = '';
+            if (!d.items || d.items.length === 0) { var e = document.createElement('li'); e.className = 'm'; e.textContent = 'No notifications yet.'; ul.appendChild(e); return; }
+            d.items.forEach(function (n) {
+                var li = document.createElement('li'); var a = document.createElement('a'); a.href = n.url || '#';
+                var t = document.createElement('div'); t.className = 't'; t.textContent = n.title;
+                if (!n.isRead) { var nw = document.createElement('span'); nw.className = 'new'; nw.textContent = 'New'; t.appendChild(nw); }
+                var m = document.createElement('div'); m.className = 'm'; m.textContent = (n.message ? n.message + ' - ' : '') + n.when;
+                a.appendChild(t); a.appendChild(m); li.appendChild(a); ul.appendChild(li);
+            });
+        })
+        .catch(function () { ul.innerHTML = ''; var e = document.createElement('li'); e.className = 'm'; e.textContent = 'Notifications could not be loaded.'; ul.appendChild(e); });
+});
+</script>
+}

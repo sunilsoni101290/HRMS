@@ -1,0 +1,38 @@
+@using Application.DTOs.Performance
+@model PerformanceAccessDto
+@{ ViewData["Title"] = "Performance & Development"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-graduation2"></i> Performance &amp; Development</h4><p>Goals, appraisal, skills, feedback and training.</p></div>
+        <div class="ess-actions"><a class="btn btn-default" asp-controller="EssGrowth" asp-action="Index">Feedback &amp; training record</a></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else
+    {
+        <div class="ess-card"><header><h5>Mine</h5></header><div class="body">
+            <a class="btn btn-default" asp-action="Goals">My goals &amp; KRA</a>
+            <a class="btn btn-default" asp-action="Appraisals">My appraisal</a>
+            <a class="btn btn-default" asp-action="Skills">My skills</a>
+            <a class="btn btn-default" asp-action="Feedback360">360 feedback</a>
+            <a class="btn btn-default" asp-action="Training">Training</a>
+        </div></div>
+        @if (Model.IsManager || Model.IsHr)
+        {
+            <div class="ess-card"><header><h5>My team</h5></header><div class="body">
+                <a class="btn btn-default" asp-action="TeamGoals">Goal approvals</a>
+                <a class="btn btn-default" asp-action="TeamAppraisals">Appraisal reviews</a>
+                <a class="btn btn-default" asp-action="TeamSkills">Team skills</a>
+                <a class="btn btn-default" asp-action="TeamNominations">Training nominations</a>
+            </div></div>
+        }
+        @if (Model.IsHr)
+        {
+            <div class="ess-card"><header><h5>HR</h5></header><div class="body">
+                <a class="btn btn-default" asp-controller="PerformanceAdmin" asp-action="Cycles">Appraisal cycles</a>
+                <a class="btn btn-default" asp-controller="PerformanceAdmin" asp-action="Skills">Skill master</a>
+                <a class="btn btn-default" asp-controller="PerformanceAdmin" asp-action="Feedback360">360 requests</a>
+            </div></div>
+        }
+    }
+</div>

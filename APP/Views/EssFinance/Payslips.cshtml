@@ -1,0 +1,37 @@
+@using Application.DTOs.Ess
+@model EssPayslipsDto
+@{
+    ViewData["Title"] = "My Payslips";
+    string M(decimal? v) => v.HasValue ? "₹ " + v.Value.ToString("N2") : "Locked";
+    string Mn(int m) => System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(m);
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-file-text2"></i> My Payslips</h4><p>Amounts unlock after your payslip request is approved and completed.</p></div></div>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else
+    {
+        <div class="ess-actions" style="margin-bottom:10px">
+            @foreach (var y in Model.Years) { var yc = y == Model.Year ? "btn bg-primary" : "btn btn-default"; <a class="@yc" asp-action="Payslips" asp-route-year="@y">@y</a> }
+        </div>
+        <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Month</th><th>Payroll</th><th>Gross</th><th>Net</th><th>Request status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr>
+                    <td>@Mn(r.Month) @r.Year</td><td>@r.PayrollStatus</td><td>@M(r.Gross)</td><td>@M(r.Net)</td>
+                    <td>@(r.RequestStatus ?? "Not requested")</td>
+                    <td>
+                        @if (r.Unlocked && r.RequestId != null) { <a class="btn btn-xs btn-default" asp-controller="PayslipRequest" asp-action="Details" asp-route-id="@r.RequestId">Open</a> <a class="btn btn-xs bg-primary" asp-controller="PayslipRequest" asp-action="Download" asp-route-id="@r.RequestId">Download</a> }
+                        else if (r.CanRequest) { <a class="btn btn-xs bg-primary" asp-controller="PayslipRequest" asp-action="Create">Request</a> }
+                        else if (r.RequestId != null) { <a class="btn btn-xs btn-default" asp-controller="PayslipRequest" asp-action="Details" asp-route-id="@r.RequestId">Track</a> }
+                    </td>
+                </tr>
+            }
+            @if (Model.Rows.Count == 0) { <tr><td colspan="6" class="ess-empty">No payroll has been processed for @Model.Year.</td></tr> }
+            </tbody></table></div></div>
+    }
+</div>

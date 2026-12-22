@@ -1,0 +1,23 @@
+@using Application.DTOs.Performance
+@model MyAppraisalsDto
+@{ ViewData["Title"] = "My Appraisal"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>My Appraisal</h4><p>Self review, then manager and HR review. Ratings are on a 1-5 scale.</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else
+    {
+        <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Cycle</th><th>Status</th><th>Self review due</th><th>Goal progress</th><th>Final rating</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var a in Model.Items)
+            {
+                <tr><td>@a.CycleName</td><td>@a.Status</td><td>@a.SelfReviewDue.ToString("dd MMM yyyy")</td><td>@a.GoalProgress% (@a.GoalCount goals)</td><td>@(a.FinalRating?.ToString() ?? "—")</td>
+                    <td><a class="btn btn-xs @(a.CanSelf ? "bg-primary" : "btn-default")" asp-action="AppraisalDetails" asp-route-id="@a.Id">@(a.CanSelf ? "Start self review" : "View")</a></td></tr>
+            }
+            @if (Model.Items.Count == 0) { <tr><td colspan="6" class="ess-empty">No appraisal cycle is open for you.</td></tr> }
+            </tbody></table></div></div>
+    }
+</div>

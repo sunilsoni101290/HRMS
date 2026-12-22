@@ -1,0 +1,33 @@
+@using Application.DTOs.Performance
+@model List<BatchOptionDto>
+@{ ViewData["Title"] = "Training"; var mine = (List<NominationDto>)ViewBag.Mine; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>Training</h4><p>Upcoming batches you can request, and your nominations.</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    <div class="ess-card"><header><h5>Upcoming batches</h5></header><div class="ess-scroll"><table class="ess-table">
+        <thead><tr><th>Batch</th><th>Programme</th><th>Dates</th><th>Seats</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var b in Model)
+        {
+            <tr><td>@b.Name <span class="text-muted">(@b.Code)</span></td><td>@b.Program</td><td>@b.StartDate.ToString("dd MMM yyyy") – @b.EndDate.ToString("dd MMM yyyy")</td>
+                <td>@(b.Capacity > 0 ? $"{b.Taken}/{b.Capacity}" : b.Taken.ToString())</td>
+                <td>@if (b.MyStatus != null) { <span class="label label-info">@b.MyStatus</span> }
+                    else if (b.Capacity > 0 && b.Taken >= b.Capacity) { <span class="text-muted">Full</span> }
+                    else { <form asp-action="Nominate" method="post" style="display:inline-flex;gap:4px" data-once="1"><input type="hidden" name="batchId" value="@b.Id" /><input name="remarks" class="form-control input-xs" placeholder="Why do you want this?" maxlength="500" /><button class="btn btn-xs bg-primary">Request</button></form> }</td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="5" class="ess-empty">No upcoming training batches.</td></tr> }
+        </tbody></table></div></div>
+    <div class="ess-card"><header><h5>My nominations</h5></header><div class="ess-scroll"><table class="ess-table">
+        <thead><tr><th>Batch</th><th>Dates</th><th>Raised by</th><th>Status</th><th>Remarks</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var n in mine)
+        {
+            <tr><td>@n.BatchName</td><td>@n.StartDate.ToString("dd MMM yyyy")</td><td>@n.RaisedBy</td><td>@n.Status</td><td>@n.DecisionRemarks</td>
+                <td>@if (n.Status == "Requested" || n.Status == "Approved") { <form asp-action="NominationCancel" method="post" data-once="1"><input type="hidden" name="id" value="@n.Id" /><button class="btn btn-xs btn-default" data-confirm="Cancel this nomination?">Cancel</button></form> }</td></tr>
+        }
+        @if (mine.Count == 0) { <tr><td colspan="6" class="ess-empty">You have no nominations.</td></tr> }
+        </tbody></table></div></div>
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

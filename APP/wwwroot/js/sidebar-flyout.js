@@ -310,7 +310,7 @@
         }
     });
     window.addEventListener('resize', function () { closeAll(); hideTip(); });
-    var sc = document.querySelector('.sidebar-main .sidebar-content');
+    var sc = document.querySelector('.sidebar-main .hx-sidebar-scroll') || document.querySelector('.sidebar-main .sidebar-content');
     if (sc) sc.addEventListener('scroll', function () { closeAll(); hideTip(); }, { passive: true });
 
     // Collapse / expand / breakpoint change: drop any open panel so state

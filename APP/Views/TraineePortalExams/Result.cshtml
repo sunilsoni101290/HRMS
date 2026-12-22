@@ -1,0 +1,36 @@
+﻿@model Application.DTOs.Training.ExamResultView
+@{
+    ViewData["Title"] = "Exam result";
+    var pass = Model.Result == "Pass";
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>@Model.Title</h3><p>@Model.BatchName@(Model.SubmittedOn.HasValue ? " | Submitted " + Model.SubmittedOn.Value.ToLocalTime().ToString("dd-MMM-yyyy hh:mm tt") : "")@(Model.Status == "Expired" ? " | Auto-submitted when time ran out" : "")</p></div>
+    <div style="margin-left:auto"><a asp-action="Index" class="btn btn-default">Back</a></div></div>
+
+<div class="tp-card" style="margin-bottom:14px">
+    <dl class="tp-kv">
+        <dt>Result</dt><dd><span class="tp-pill @(pass ? "" : "bad")">@Model.Result</span></dd>
+        <dt>Score</dt><dd><b>@Model.Score.ToString("0.##")</b> / @Model.MaxMarks.ToString("0.##") (@Model.Percent.ToString("0.#")%)</dd>
+        <dt>Pass marks</dt><dd>@Model.PassMarks.ToString("0.##")</dd>
+        <dt>Correct answers</dt><dd>@Model.CorrectCount of @Model.QuestionCount</dd>
+    </dl>
+</div>
+
+@if (Model.ShowAnswers)
+{
+    foreach (var q in Model.Review)
+    {
+        <div class="tp-card" style="margin-bottom:10px">
+            <div><b>Q@(q.No).</b> @q.Text <span class="tp-pill @(q.IsCorrect == true ? "" : "bad")">@(q.IsCorrect == true ? "Correct" : (q.Selected == null ? "Not answered" : "Wrong"))</span></div>
+            @foreach (var o in q.Options)
+            {
+                <div style="padding:3px 8px;@(o.Key == q.CorrectOption ? "background:#e8f5e9;border-radius:6px;" : (o.Key == q.Selected ? "background:#fdecea;border-radius:6px;" : ""))">
+                    @o.Key. @o.Value@(o.Key == q.Selected ? " (your answer)" : "")@(o.Key == q.CorrectOption ? " (correct)" : "")
+                </div>
+            }
+            @if (!string.IsNullOrEmpty(q.Explanation)) { <div class="text-muted" style="margin-top:6px"><small>@q.Explanation</small></div> }
+        </div>
+    }
+}
+else { <div class="tp-note">Correct answers are not shown for this exam.</div> }

@@ -1,0 +1,118 @@
+﻿@model APP.Controllers.TraineeEnrollmentPageVm
+@{
+    ViewData["Title"] = "Training Enrollment";
+    string D(DateTime d) => d.ToString("dd-MMM-yyyy");
+    string Pill(string s) => s switch { "Approved" => "", "Pending" => "warn", "Rejected" => "bad", "Cancelled" => "bad", _ => "info" };
+    int pending = Model.Requests.Count(x => x.Status == "Pending");
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>Training Enrollment</h3><p>Browse programs, request a batch, and track the status of your requests. HR confirms every enrollment.</p></div></div>
+
+<div class="tp2-tabs">
+    <a class="on" data-tab="cat">Program catalog</a>
+    <a data-tab="req">My requests@(pending > 0 ? " (" + pending + " pending)" : "")</a>
+</div>
+
+<div id="tab-cat">
+    <form method="get" class="tp2-search">
+        <input type="text" name="search" value="@Model.Search" class="form-control" placeholder="Search program name or code" />
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a asp-action="Index" class="btn btn-default">Clear</a>
+    </form>
+
+    @if (Model.Programs.Count == 0) { <div class="tp-card"><div class="tp-empty">No training programs are available right now.</div></div> }
+    @foreach (var p in Model.Programs)
+    {
+        <div class="tp-card tp2-prog">
+            <div class="tp2-prog-h">
+                <div>
+                    <h4>@p.Name <small class="text-muted">@p.Code</small></h4>
+                    <div class="tp2-meta">
+                        @if (!string.IsNullOrEmpty(p.Category)) { <span><i class="bi bi-tag"></i> @p.Category</span> }
+                        @if (!string.IsNullOrEmpty(p.TrainingType)) { <span><i class="bi bi-diagram-3"></i> @p.TrainingType</span> }
+                        <span><i class="bi bi-clock"></i> @p.TotalHours.ToString("0.##") hrs / @p.DurationDays days</span>
+                        @if (p.PassPercentage.HasValue) { <span><i class="bi bi-check2-circle"></i> Pass: @p.PassPercentage.Value.ToString("0.##")%</span> }
+                        @if (p.MinAttendancePercentage.HasValue) { <span><i class="bi bi-calendar-check"></i> Min attendance: @p.MinAttendancePercentage.Value.ToString("0.##")%</span> }
+                        @if (p.RequirePractical) { <span><i class="bi bi-tools"></i> Practical required</span> }
+                    </div>
+                </div>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(p.Description)) { <p style="margin:0 0 6px;font-size:13px">@p.Description</p> }
+            @if (!string.IsNullOrWhiteSpace(p.Objectives)) { <p class="tp-note" style="margin:0 0 6px"><b>Objectives:</b> @p.Objectives</p> }
+            @if (p.Skills.Count > 0) { <div class="tp2-skills">@foreach (var s in p.Skills) { <span>@s</span> }</div> }
+
+            @if (p.Batches.Count == 0) { <div class="tp-note" style="border-top:1px dashed var(--tp-line);padding-top:8px">No open batch at the moment.</div> }
+            @foreach (var b in p.Batches)
+            {
+                <div class="tp2-batch">
+                    <div><b>@b.Name</b> <small>@b.Code</small><br /><small>@D(b.StartDate) to @D(b.EndDate)</small></div>
+                    <div><small>Branch / location</small><br />@(b.Branch ?? "-")@(string.IsNullOrEmpty(b.Location) ? "" : " / " + b.Location)</div>
+                    <div><small>Trainer</small><br />@(b.Trainer ?? "-")<br /><small>@b.SeatsLeft of @b.Capacity seats left</small></div>
+                    <div class="text-right">
+                        @if (b.MyState == "Enrolled") { <span class="tp-pill">Enrolled</span> }
+                        else if (b.MyState == "Pending") { <span class="tp-pill warn">Request pending</span> }
+                        else if (b.CanRequest)
+                        {
+                            if (b.MyState == "Rejected") { <span class="tp-pill bad" style="margin-right:4px">Previously rejected</span> }
+                            <button type="button" class="btn btn-primary btn-xs js-req" data-batch="@b.BatchId" data-title="@p.Name - @b.Name (@D(b.StartDate) to @D(b.EndDate))">Request enrollment</button>
+                        }
+                        else { <span class="tp-note" title="@b.BlockedReason">@b.BlockedReason</span> }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+<div id="tab-req" style="display:none">
+    <div class="tp-card">
+        @if (Model.Requests.Count == 0) { <div class="tp-empty">You have not made any enrollment request yet.</div> }
+        else
+        {
+            <table class="tp2-tbl">
+                <thead><tr><th>Requested</th><th>Program / batch</th><th>Dates</th><th>Status</th><th>HR remarks</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Requests)
+                {
+                    <tr>
+                        <td>@r.RequestedOn.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
+                        <td><b>@r.ProgramName</b><br /><small class="text-muted">@r.BatchName (@r.BatchCode)</small>@if (!string.IsNullOrEmpty(r.Remarks)) { <br /><small>Your note: @r.Remarks</small> }</td>
+                        <td>@D(r.StartDate) to @D(r.EndDate)</td>
+                        <td><span class="tp-pill @Pill(r.Status)">@r.Status</span>@if (r.DecidedOn.HasValue) { <br /><small class="text-muted">@r.DecidedOn.Value.ToLocalTime().ToString("dd-MMM-yyyy")</small> }</td>
+                        <td>@(string.IsNullOrEmpty(r.DecisionRemarks) ? "-" : r.DecisionRemarks)</td>
+                        <td>
+                            @if (r.Status == "Pending")
+                            {
+                                <form asp-controller="TraineePortalEnrollment" asp-action="Cancel" method="post" onsubmit="return confirm('Cancel this request?');"><input type="hidden" name="id" value="@r.Id" /><button type="submit" class="btn btn-default btn-xs">Cancel</button></form>
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="mdlReq" tabindex="-1"><div class="modal-dialog"><form asp-controller="TraineePortalEnrollment" asp-action="RequestEnrollment" method="post" class="modal-content" autocomplete="off">
+    <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Request enrollment</h5></div>
+    <div class="modal-body">
+        <input type="hidden" name="BatchId" id="rqBatch" />
+        <p id="rqTitle" class="text-semibold"></p>
+        <div class="form-group"><label>Note to HR (optional)</label><textarea name="Remarks" class="form-control" rows="3" maxlength="500" placeholder="Why do you want to join this batch?"></textarea></div>
+        <p class="tp-note">Your request is sent to HR. You are enrolled only after HR approves it.</p>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button type="submit" class="btn btn-primary">Submit request</button></div>
+</form></div></div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            function show(t) { $('.tp2-tabs a').removeClass('on').filter('[data-tab=' + t + ']').addClass('on'); $('#tab-cat').toggle(t === 'cat'); $('#tab-req').toggle(t === 'req'); }
+            $('.tp2-tabs a').on('click', function () { show($(this).data('tab')); });
+            if (location.hash === '#requests') show('req');
+            $('.js-req').on('click', function () { var b = $(this); $('#rqBatch').val(b.data('batch')); $('#rqTitle').text(b.data('title')); $('#mdlReq').modal('show'); });
+        });
+    </script>
+}

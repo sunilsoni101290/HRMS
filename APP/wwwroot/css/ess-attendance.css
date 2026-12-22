@@ -1,0 +1,162 @@
+/* ESS Attendance Calendar - compact enterprise layout.
+   Sizes come from the variables below; breakpoints use the width of the page content (container queries),
+   so the sidebar width does not break the layout. */
+.content:has(#eac){padding-top:8px;padding-bottom:10px}
+body:has(#eac) .page-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0;border-bottom:1px solid #e6eaf2}
+body:has(#eac) .page-header .page-header-content{padding:8px 20px 8px 20px}
+body:has(#eac) .page-header .page-title{padding:0}
+body:has(#eac) .page-header .page-title h4{margin:0;font-size:18px;line-height:1.3}
+body:has(#eac) .page-header .heading-elements{display:none}
+body:has(#eac) .page-header .breadcrumb-line{background:transparent;border:0;box-shadow:none;min-height:0;padding:0 20px}
+body:has(#eac) .page-header .breadcrumb{padding:0;margin:0;font-size:12.5px}
+.eac-page{--attendance-card-padding:12px;--attendance-card-radius:12px;--attendance-gap:12px;--attendance-font-size:13px;--attendance-control-height:38px;--attendance-border-color:#e6eaf2;
+    --eac-cell-h:58px;container-type:inline-size;container-name:eac;gap:var(--attendance-gap);font-size:var(--attendance-font-size)}
+.eac-page .ess-card{border-radius:var(--attendance-card-radius);border-color:var(--attendance-border-color)}
+.eac-page .ess-card>header{padding:9px var(--attendance-card-padding);min-height:42px}
+.eac-page .ess-card>.body{padding:var(--attendance-card-padding)}
+.eac-hint{font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* KPI row: 8 cards, one row on desktop */
+.eac-kpis{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.eac-kpi{display:flex;align-items:center;gap:7px;height:54px;border-radius:10px;padding:0 9px;border:1px solid var(--attendance-border-color);background:#fff;min-width:0}
+.eac-kpi .ic{flex:0 0 26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.75)}
+.eac-kpi .ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.eac-kpi .tx{min-width:0;line-height:1.15}
+.eac-kpi .l{font-size:10.5px;color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eac-kpi .v{font-size:16px;font-weight:700;color:#0f172a;white-space:nowrap}
+.eac-kpi.k-ok{background:#ecfdf3;color:#16a34a}.eac-kpi.k-bad{background:#fef2f2;color:#dc2626}.eac-kpi.k-info{background:#eff6ff;color:#2563eb}
+.eac-kpi.k-mute{background:#f1f5f9;color:#64748b}.eac-kpi.k-purple{background:#f5f3ff;color:#7c3aed}.eac-kpi.k-warn{background:#fffbeb;color:#d97706}.eac-kpi.k-orange{background:#fff7ed;color:#ea580c}
+
+/* toolbar */
+.eac-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;min-height:44px}
+.eac-nav{display:flex;gap:6px;align-items:center}
+.eac-toolbar .form-control,.eac-toolbar .btn{height:var(--attendance-control-height);padding-top:0;padding-bottom:0;line-height:calc(var(--attendance-control-height) - 2px)}
+.eac-nav input[type=month]{width:158px}
+.eac-ico{width:36px;padding-left:0;padding-right:0;font-size:18px}
+.eac-today{font-weight:600;color:#2563eb}
+.eac-views .btn.active{background:#2563eb;border-color:#2563eb;color:#fff}
+.eac-status{width:190px}
+.eac-tools{margin-left:auto;display:flex;gap:8px}
+
+/* main 3-column layout: calendar ~50%, insights ~23%, details ~27% */
+.eac-body{display:grid;grid-template-columns:minmax(0,50fr) minmax(0,23fr) minmax(0,27fr);gap:var(--attendance-gap);align-items:stretch}
+.eac-cal,.eac-detail{display:flex;flex-direction:column}
+.eac-cal>.body,.eac-detail>.body{flex:1}
+.eac-side{display:flex;flex-direction:column;gap:var(--attendance-gap);min-width:0}
+.eac-trendcard{flex:1;display:flex;flex-direction:column}
+.eac-trendcard>.body{flex:1;display:flex;flex-direction:column;justify-content:center}
+
+/* calendar */
+.eac-cal{container-type:inline-size;container-name:cal}
+.eac-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.eac-dow{font-size:11.5px;font-weight:600;color:#475569;text-align:center;padding:5px 0;background:#f8fafc;border-radius:6px}
+.eac-dow.sun,.eac-dow.sat{color:#dc2626}
+.eac-cell{border:1px solid var(--attendance-border-color);border-radius:8px;min-height:var(--eac-cell-h);padding:4px 5px;background:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:stretch;gap:2px;text-align:left;font:inherit;min-width:0;overflow:hidden}
+.eac-cell.blank{background:transparent;border-color:transparent;cursor:default}
+.eac-cell:hover:not(.blank){box-shadow:0 2px 8px rgba(15,23,42,.12)}
+.eac-cell:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+.eac-cell.sel{border-color:#2563eb;box-shadow:0 0 0 2px #2563eb inset}
+.eac-cell.today .d span{background:#2563eb;color:#fff;border-radius:999px;padding:0 6px}
+.eac-cell.dim{opacity:.28}
+.eac-cell.future .eac-tag{opacity:.7}
+.eac-cell .top{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.eac-cell .d{font-size:12px;font-weight:600;color:#334155;line-height:1.3}
+.eac-cell .d.red{color:#dc2626}
+.eac-cell .t{font-size:10px;color:#64748b;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eac-cell .ot{font-size:10px;color:#15803d;font-weight:600;line-height:1.1}
+.eac-tag{display:inline-block;font-size:10.5px;font-weight:700;border-radius:6px;padding:1px 6px;white-space:nowrap;line-height:1.35}
+.eac-tag .full{display:none}
+.eac-cell .eac-tag{align-self:flex-start}
+.eac-flags{display:flex;gap:2px;align-items:center}
+.eac-flag{font-size:9.5px;font-weight:700;border-radius:4px;padding:0 3px;border:1px solid;line-height:1.3}
+.s-present{background:#dcfce7;color:#166534}.s-absent{background:#fee2e2;color:#991b1b}.s-late{background:#ffedd5;color:#9a3412}
+.s-half{background:#fef3c7;color:#92400e}.s-leave{background:#dbeafe;color:#1e40af}.s-weekoff{background:#e2e8f0;color:#475569}
+.s-holiday{background:#ede9fe;color:#5b21b6}.s-pending{background:#fef9c3;color:#854d0e}.s-none{background:#f1f5f9;color:#94a3b8}
+.s-wfh{background:#cffafe;color:#155e75}.f-ot{color:#047857;border-color:#6ee7b7;background:#ecfdf5}
+.f-miss{color:#be123c;border-color:#fda4af;background:#fff1f2}.f-reg{color:#15803d;border-color:#86efac;background:#f0fdf4}.f-pend{color:#a16207;border-color:#fde047;background:#fefce8}
+.eac-week .eac-cell{min-height:calc(var(--eac-cell-h) * 1.9)}
+@container cal (min-width:640px){.eac-tag .full{display:inline}.eac-tag .code{display:none}.eac-cell{padding:5px 7px}}
+@container cal (min-width:520px){.eac-cell .t{font-size:10.5px}}
+
+/* insights: icon-less compact rows */
+.eac-ins{margin:0;display:flex;flex-direction:column}
+.eac-ins .r{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:30px;border-bottom:1px solid #f1f5f9}
+.eac-ins .r:last-child{border-bottom:0}
+.eac-ins dt{font-weight:400;color:#475569;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eac-ins dd{margin:0;font-weight:600;color:#0f172a;font-size:12.5px;white-space:nowrap}
+.eac-trend-svg{width:100%;height:auto;max-height:190px;display:block}
+.eac-trend-legend{font-size:11px;color:#64748b;text-align:center}
+
+/* details: label / value info grid */
+.eac-detail .body{padding-top:10px}
+.eac-dhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.eac-dhead b{font-size:13.5px;color:#0f172a}
+.eac-tabs{display:flex;gap:2px;border-bottom:1px solid var(--attendance-border-color);margin-bottom:6px;overflow-x:auto}
+.eac-tabs button{background:none;border:0;padding:6px 8px;font-size:12px;color:#64748b;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.eac-tabs button.on{color:#2563eb;border-bottom-color:#2563eb;font-weight:600}
+.eac-info{display:grid;grid-template-columns:1fr;column-gap:20px;margin:0}
+.eac-info .r{display:grid;grid-template-columns:minmax(92px,42%) minmax(0,1fr);align-items:center;min-height:32px;border-bottom:1px solid #f1f5f9;column-gap:8px}
+.eac-info dt{margin:0;font-weight:500;color:#64748b;font-size:12px}
+.eac-info dd{margin:0;font-weight:600;color:#0f172a;font-size:12.5px;text-align:right;display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap}
+.eac-info .r.wide{grid-column:1/-1}
+.eac-info .r.wide dd{text-align:left;justify-content:flex-start;font-weight:500}
+.eac-note{font-size:12px;color:#64748b;margin:8px 0 0}
+.eac-timeline{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.eac-timeline li{display:grid;grid-template-columns:14px 1fr;gap:8px;font-size:12.5px;align-items:start}
+.eac-timeline li i{width:10px;height:10px;border-radius:50%;margin-top:4px;background:#2563eb;display:block}
+.eac-timeline li i.out{background:#f59e0b}.eac-timeline li i.miss{background:#fff;border:2px solid #dc2626}
+.eac-timeline small{display:block;color:#64748b;font-size:11px}
+.eac-actions{display:flex;gap:8px;margin-top:12px}
+.eac-actions .btn{flex:1 1 0;height:var(--attendance-control-height);padding:0 8px;line-height:calc(var(--attendance-control-height) - 2px);white-space:nowrap;font-size:12.5px;text-align:center}
+.eac-legend{display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center;font-size:11px;line-height:1.2;color:#475569;padding:6px 12px;background:#fff;border:1px solid var(--attendance-border-color);border-radius:var(--attendance-card-radius)}
+.eac-legend b{color:#0f172a;margin-right:2px;font-size:11.5px}
+.eac-legend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.eac-legend .eac-tag,.eac-legend .eac-flag{font-size:9.5px;padding:1px 5px;min-width:22px;justify-content:center;text-align:center}
+.eac-error{margin:0}
+
+/* loading skeletons */
+.eac-skel{background:linear-gradient(90deg,#f1f5f9 25%,#e8edf4 37%,#f1f5f9 63%);background-size:400% 100%;animation:eac-sh 1.3s ease infinite;border-radius:10px}
+.eac-skel-grid{height:300px}.eac-skel-block{height:140px}
+@keyframes eac-sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@media (prefers-reduced-motion:reduce){.eac-skel{animation:none}}
+
+/* day view: hide the month grid, show insights + details side by side */
+.eac-day-only .eac-cal{display:none}
+.eac-day-only .eac-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+
+/* responsive, based on available content width */
+@media (min-height:880px){.eac-page{--eac-cell-h:72px}}
+@media (max-height:760px){.eac-page{--eac-cell-h:52px}}
+@container eac (max-width:1180px){
+    .eac-kpi{height:50px;padding:0 7px;gap:5px}.eac-kpi .ic{flex-basis:22px;height:22px}.eac-kpi .ic svg{width:13px;height:13px}.eac-kpi .v{font-size:15px}.eac-kpi .l{font-size:10px}
+    .eac-status{width:160px}
+}
+@container eac (max-width:1020px){
+    /* calendar and details stay side by side; insights + trend move to a row below */
+    .eac-body{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+    .eac-cal{grid-column:1;grid-row:1}
+    .eac-detail{grid-column:2;grid-row:1}
+    .eac-side{grid-column:1/-1;grid-row:2;flex-direction:row}
+    .eac-side>.ess-card{flex:1 1 0;min-width:0}
+    .eac-day-only .eac-body{grid-template-columns:1fr}
+    .eac-day-only .eac-detail{grid-column:1;grid-row:1}
+}
+
+@container eac (max-width:860px){.eac-kpi .ic{display:none}}
+@container eac (max-width:760px){.eac-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@container eac (max-width:720px){
+    .eac-body,.eac-day-only .eac-body{grid-template-columns:1fr}
+    .eac-side{grid-column:auto;grid-row:auto;flex-direction:column}
+    .eac-cal,.eac-detail{grid-column:auto;grid-row:auto}
+    .eac-info{grid-template-columns:1fr}
+    .eac-tools{margin-left:0}
+    .eac-cell .t,.eac-cell .ot{display:none}
+    .eac-cell{min-height:50px}
+}
+@container eac (max-width:520px){.eac-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.eac-toolbar>*{flex:1 1 auto}.eac-nav input[type=month]{width:100%}.eac-hint{display:none}}
+@media print{.eac-toolbar,.eac-actions,.eac-hint{display:none!important}.eac-body{grid-template-columns:1fr 1fr}.eac-detail{grid-column:1/-1}.eac-kpis{grid-template-columns:repeat(8,1fr)}}
+
+/* HR portal employee picker */
+.eac-emp{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.eac-emp label{margin:0;font-weight:600;color:#334155;font-size:13px}
+.eac-emp select{width:320px;max-width:100%;height:var(--attendance-control-height,38px)}

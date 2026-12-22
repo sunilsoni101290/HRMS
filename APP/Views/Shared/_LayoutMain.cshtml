@@ -8,6 +8,7 @@
 @using APP.Models.DTOs
 @using Microsoft.Extensions.Configuration
 @using System.Text.Json
+@using APP.Helpers
 
 @inject IConfiguration Configuration
 @inject IApiService apiService
@@ -117,25 +118,67 @@
         : null;
 
     // ==================================================================
-    // MENU BAR REDESIGN - client-side global menu search index
+    // SMART SIDEBAR - data for the Ctrl+K palette, Recently Visited and Favorites
     // ==================================================================
-    // Leaf items only (a bare group header has no Url to navigate to and
-    // would just be dead weight in search results). Built from the same
-    // already role/permission-filtered `menus` list - search can never
-    // surface something the user is not otherwise allowed to see.
+    // Built from the same already role/permission-filtered `menus` list the
+    // sidebar renders from, so the palette can never surface a page the user
+    // is not otherwise allowed to see. Leaf items only (a bare group header
+    // has no Url to open).
+    List<string> PathOf(AppFeatureDto f)
+    {
+        var path = new List<string>();
+        var parentId = f.ParentFeatureId;
+        int guard = 0;
+        while (!string.IsNullOrEmpty(parentId) && guard++ < 8)
+        {
+            var p = menus.FirstOrDefault(m => m.Id == parentId);
+            if (p == null) break;
+            path.Insert(0, p.Name);
+            parentId = p.ParentFeatureId;
+        }
+        return path;
+    }
+    string Words(string s) => string.IsNullOrEmpty(s) ? "" : System.Text.RegularExpressions.Regex.Replace(s, "([a-z])([A-Z])", "$1 $2");
+
     var searchIndex = menus
         .Where(x => !string.IsNullOrEmpty(x.Url) && !string.IsNullOrEmpty(x.ControllerName))
-        .Select(x => new
+        .Select(x =>
         {
-            id = x.Id,
-            name = x.Name,
-            url = Url.Content(x.Url),
-            icon = string.IsNullOrEmpty(x.Icon) ? "bi bi-dot" : x.Icon,
-            group = menus.FirstOrDefault(p => p.Id == x.ParentFeatureId)?.Name ?? ""
+            var path = PathOf(x);
+            var top = path.Count > 0 ? path[0] : x.Name;
+            var section = SidebarSections.SectionOf(top);
+            return new
+            {
+                id = x.Id,
+                name = x.Name,
+                url = Url.Content(x.Url),
+                icon = string.IsNullOrEmpty(x.Icon) ? "bi bi-dot" : x.Icon,
+                path = path,
+                section = section,
+                kw = (Words(x.ControllerName) + " " + Words(x.ActionName) + " " + x.Description).Trim()
+            };
         })
         .ToList();
 
-    var searchIndexJson = JsonSerializer.Serialize(searchIndex);
+    object currentNav = null;
+    if (currentFeature != null && !string.IsNullOrEmpty(currentFeature.Url) && !string.IsNullOrEmpty(currentFeature.ControllerName))
+    {
+        var cp = PathOf(currentFeature);
+        currentNav = new
+        {
+            id = currentFeature.Id,
+            name = currentFeature.Name,
+            url = Url.Content(currentFeature.Url),
+            icon = string.IsNullOrEmpty(currentFeature.Icon) ? "bi bi-dot" : currentFeature.Icon,
+            path = string.Join(" \u203A ", cp)
+        };
+    }
+
+    var navConfigJson = JsonSerializer.Serialize(new { userId = userId ?? "", current = currentNav, index = searchIndex });
+
+    var sectionedMenus = parentMenus
+        .GroupBy(p => SidebarSections.SectionOf(p.Name))
+        .ToDictionary(g => g.Key, g => g.ToList());
 }
 
 <!DOCTYPE html>
@@ -437,6 +480,8 @@
 	<!-- Compact grouped sub-menus (Payroll) - loaded after the sidebar theme so it can tighten it. -->
 	<link href="~/css/sidebar-groups.css" rel="stylesheet" type="text/css" asp-append-version="true">
 	<link href="~/css/app-footer.css" rel="stylesheet" type="text/css" asp-append-version="true">
+	<!-- Smart sidebar: dimensions (CSS variables), flex layout, palette. Keep LAST. -->
+	<link href="~/css/hrms-sidebar.css" rel="stylesheet" type="text/css" asp-append-version="true">
 </head>
 
 <body>
@@ -500,13 +545,12 @@
 			     already allowed to see. Press "/" anywhere on the page to
 			     jump here (see the Scripts block near the end of body). -->
 			<div class="navbar-menu-search">
-				<div class="search-input-wrap">
-					<i class="bi bi-search search-icon"></i>
-					<input type="text" id="menuSearchInput" class="menu-search-input" placeholder="Search menu... ( / )" autocomplete="off" />
-					<span class="search-kbd-hint">/</span>
+					<div class="search-input-wrap">
+						<i class="bi bi-search search-icon"></i>
+						<input type="text" id="menuSearchInput" class="menu-search-input" data-hx-palette readonly placeholder="Search menu..." aria-label="Search menu (Ctrl+K)" autocomplete="off" />
+						<span class="search-kbd-hint">Ctrl + K</span>
+					</div>
 				</div>
-				<div id="menuSearchResults" class="menu-search-results"></div>
-			</div>
 
 			<div class="navbar-right">
 				<ul class="nav navbar-nav">
@@ -567,69 +611,94 @@
 			     body). -->
 			<div class="sidebar-mobile-overlay" id="sidebarMobileOverlay"></div>
 
-			<!-- Main sidebar -->
-			<div class="sidebar sidebar-main">
-				<div class="sidebar-content">
-					<!-- /user menu -->
-					<!-- Main navigation -->
-					<div class="sidebar-rail-logo"><img src="~/images/favicon_io/favicon-32x32.png" alt="PROSAEC Total" /></div>
-					<div class="sidebar-category sidebar-category-visible">
-						<div class="category-content no-padding">
-							<ul class="navigation navigation-main">
+			<!-- Main sidebar: flex column = [search] [scrolling menu] [fixed footer]. Dimensions come from
+				     CSS variables in css/hrms-sidebar.css. Menus are rendered from the role-filtered AppFeatures. -->
+				<div class="sidebar sidebar-main hx-sidebar">
+					<div class="sidebar-content hx-sidebar-inner">
+						<div class="sidebar-rail-logo"><img src="~/images/favicon_io/favicon-32x32.png" alt="PROSAEC Total" /></div>
 
-								@if (favorites != null && favorites.Any())
-								{
-									<!-- Menu Bar redesign - Quick Access. Flat list (no
-									     nesting) of the user's own pinned items, in the
-									     order they pinned them. Only rendered when the
-									     user actually has at least one favorite - an
-									     empty "Quick Access" header for every brand new
-									     user would just be clutter. -->
-									<li class="navigation-header">
-										<span>Quick Access</span>
-										<i class="bi bi-star-fill" title="Your pinned modules"></i>
-									</li>
+						<div class="hx-sidebar-search">
+							<button type="button" class="hx-search-btn" data-hx-palette title="Search menu (Ctrl+K)" aria-label="Search menu (Ctrl+K)">
+								<i class="bi bi-search"></i><span class="hx-search-text">Search menu...</span><kbd>Ctrl + K</kbd>
+							</button>
+						</div>
 
-									foreach (var fav in favorites)
-									{
-										bool isFavActive = !string.IsNullOrEmpty(fav.Url) && currentPath.StartsWith(Url.Content(fav.Url).ToLower());
+						<div class="hx-sidebar-scroll">
+							<div class="sidebar-category sidebar-category-visible">
+								<div class="category-content no-padding">
+									<ul class="navigation navigation-main">
 
-										<li class="quick-access-section @(isFavActive ? "active" : "")">
-											<a href="@Url.Content(fav.Url ?? "#")" data-feature-id="@fav.Id" data-label="@fav.Name">
-												<i class="@(string.IsNullOrEmpty(fav.Icon) ? "bi bi-star" : fav.Icon)"></i>
-												<span class="nav-label">@fav.Name</span>
-												<i class="bi bi-star-fill favorite-star is-favorite" data-feature-id="@fav.Id" title="Remove from Quick Access" data-popup="tooltip"></i>
+										<!-- Favorites: membership is stored per user in the database (star toggle below);
+										     the order is a per-user browser preference (drag, or Alt+Up/Down). -->
+										<li class="has-children nav-level-0 nav-special nav-favorites">
+											<a href="#" data-label="Favorites" aria-haspopup="true" aria-expanded="false">
+												<i class="bi bi-star-fill"></i>
+												<span class="nav-label">Favorites</span>
 											</a>
+											<ul id="hxFavList">
+												@if (favorites != null && favorites.Any())
+												{
+													foreach (var fav in favorites)
+													{
+														bool isFavActive = !string.IsNullOrEmpty(fav.Url) && currentPath.StartsWith(Url.Content(fav.Url).ToLower());
+														<li class="nav-level-1 @(isFavActive ? "is-current" : "")" data-fav-id="@fav.Id">
+															<a href="@Url.Content(fav.Url ?? "#")" data-feature-id="@fav.Id" data-label="@fav.Name" title="@fav.Name (Alt+&uarr;/&darr; to reorder)">
+																<i class="@(string.IsNullOrEmpty(fav.Icon) ? "bi bi-star" : fav.Icon)"></i>
+																<span class="nav-label">@fav.Name</span>
+																<span class="fav-handle" title="Drag to reorder"><i class="bi bi-grip-vertical"></i></span>
+																<i class="bi bi-star-fill favorite-star is-favorite" data-feature-id="@fav.Id" title="Remove from Favorites"></i>
+															</a>
+														</li>
+													}
+												}
+												else
+												{
+													<li class="nav-empty"><span>No favorites yet. Click the star beside any menu to pin it here.</span></li>
+												}
+											</ul>
 										</li>
-									}
-								}
 
-								<!-- Main -->
-								<li class="navigation-header">
-									<span>Main</span>
-									<i class="icon-menu" title="Main pages"></i>
-								</li>
+										<!-- Recently visited: filled by js/hrms-sidebar.js (latest 8 unique pages). -->
+										<li class="has-children nav-level-0 nav-special nav-recent">
+											<a href="#" data-label="Recently Visited" aria-haspopup="true" aria-expanded="false">
+												<i class="bi bi-clock-history"></i>
+												<span class="nav-label">Recently Visited</span>
+											</a>
+											<ul id="hxRecentList"></ul>
+										</li>
 
-								@foreach (var parent in parentMenus.OrderBy(x => x.DisplayOrder))
-								{
-									@await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
-									{
-										Item = parent,
-										Menus = menus,
-										CurrentPath = currentPath,
-										FavoriteIds = favoriteIds,
-										Level = 0
-									})
-								}
+										@foreach (var sectionTitle in SidebarSections.DisplayOrder)
+										{
+											if (!sectionedMenus.TryGetValue(sectionTitle, out var sectionItems)) { continue; }
 
-								</ul>
+											<li class="navigation-header hx-section"><span>@sectionTitle</span></li>
+
+											foreach (var parent in sectionItems.OrderBy(x => x.DisplayOrder))
+											{
+												@await Html.PartialAsync("_SidebarNavItem", new APP.Models.SidebarNavItemModel
+												{
+													Item = parent,
+													Menus = menus,
+													CurrentPath = currentPath,
+													FavoriteIds = favoriteIds,
+													Level = 0
+												})
+											}
+										}
+
+									</ul>
+								</div>
 							</div>
 						</div>
-						<!-- /main navigation -->
 
+						<div class="hx-sidebar-footer">
+							<button type="button" class="hx-collapse-btn sidebar-main-toggle" title="Collapse / expand sidebar" aria-label="Collapse or expand sidebar">
+								<i class="bi bi-chevron-double-left"></i><span>Collapse Sidebar</span>
+							</button>
+						</div>
 					</div>
 				</div>
-			<!-- /main sidebar -->
+				<!-- /main sidebar -->
 
 			<!-- Main content -->
 			<div class="content-wrapper">
@@ -701,7 +770,7 @@
 	     collapse persistence + "/" keyboard shortcut. Vanilla JS + jQuery
 	     (both already loaded above) - no new library. -->
 	<script>
-		var hrmsMenuSearchIndex = @Html.Raw(searchIndexJson);
+		window.hrmsNav = @Html.Raw(navConfigJson);
 
 		$(function () {
 			// ---- Sidebar collapse persistence ----
@@ -719,17 +788,7 @@
 				} catch (e) { /* localStorage unavailable - collapse still works, just doesn't persist */ }
 			});
 
-			// ---- Grouped sub-menus (Payroll): one group open at a time ----
-			// app.js already toggles the clicked group (class "active" + slideToggle); this only closes the
-			// sibling groups and keeps aria-expanded in sync. Open state on load comes from the server (active page).
-			$(document).on('click', '.navigation-main li.nav-group > a', function () {
-				var $li = $(this).parent('li');
-				$li.siblings('li.nav-group.active').removeClass('active').children('ul').slideUp(250)
-					.end().children('a').attr('aria-expanded', 'false');
-				setTimeout(function () {
-					$li.children('a').attr('aria-expanded', $li.hasClass('active') ? 'true' : 'false');
-				}, 0);
-			});
+			// Accordion (one open group), Ctrl+K palette, favorites order and recently visited live in js/hrms-sidebar.js.
 
 			// ---- Mobile drawer: tap-outside-to-close + auto-close after
 			// picking a real menu link. Group headers use href="#" (they
@@ -745,107 +804,6 @@
 				var href = $(this).attr('href');
 				if (href && href !== '#' && window.innerWidth <= 768) {
 					$('body').removeClass('sidebar-mobile-main');
-				}
-			});
-
-			// ---- Global menu search ----
-			var $input = $('#menuSearchInput');
-			var $results = $('#menuSearchResults');
-			var activeIndex = -1;
-
-			function renderResults(matches, query) {
-				$results.empty();
-				activeIndex = -1;
-
-				if (!query) {
-					$results.removeClass('show');
-					return;
-				}
-
-				if (matches.length === 0) {
-					$results.append('<div class="search-empty">No matching module for "' + $('<div>').text(query).html() + '"</div>');
-					$results.addClass('show');
-					return;
-				}
-
-				var lastGroup = null;
-				matches.slice(0, 20).forEach(function (m) {
-					if (m.group && m.group !== lastGroup) {
-						$results.append('<div class="search-result-group">' + $('<div>').text(m.group).html() + '</div>');
-						lastGroup = m.group;
-					}
-					var $item = $('<a class="search-result-item"></a>')
-						.attr('href', m.url)
-						.attr('data-url', m.url)
-						.append('<i class="' + m.icon + '"></i><span></span>');
-					$item.find('span').text(m.name);
-					$results.append($item);
-				});
-
-				$results.addClass('show');
-			}
-
-			function doSearch() {
-				var query = $input.val().trim().toLowerCase();
-
-				if (!query) {
-					renderResults([], '');
-					return;
-				}
-
-				var matches = hrmsMenuSearchIndex.filter(function (m) {
-					return m.name.toLowerCase().indexOf(query) !== -1 ||
-						(m.group && m.group.toLowerCase().indexOf(query) !== -1);
-				});
-
-				renderResults(matches, query);
-			}
-
-			$input.on('input', doSearch);
-			$input.on('focus', function () { if ($input.val().trim()) doSearch(); });
-
-			$input.on('keydown', function (e) {
-				var $items = $results.find('.search-result-item');
-
-				if (e.key === 'Escape') {
-					$results.removeClass('show');
-					$input.blur();
-					return;
-				}
-
-				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-					e.preventDefault();
-					if ($items.length === 0) return;
-
-					$items.removeClass('active-result');
-					if (e.key === 'ArrowDown') activeIndex = (activeIndex + 1) % $items.length;
-					else activeIndex = (activeIndex - 1 + $items.length) % $items.length;
-
-					var $active = $items.eq(activeIndex).addClass('active-result');
-					$active[0].scrollIntoView({ block: 'nearest' });
-					return;
-				}
-
-				if (e.key === 'Enter') {
-					if (activeIndex >= 0 && $items.eq(activeIndex).length) {
-						window.location.href = $items.eq(activeIndex).attr('data-url');
-					} else if ($items.length > 0) {
-						window.location.href = $items.eq(0).attr('data-url');
-					}
-				}
-			});
-
-			// "/" anywhere on the page (unless already typing in a field) jumps to search.
-			$(document).on('keydown', function (e) {
-				if (e.key === '/' && !$(e.target).is('input, textarea, select') && !e.target.isContentEditable) {
-					e.preventDefault();
-					$input.focus();
-				}
-			});
-
-			$(document).on('click', function (e) {
-				if (!$(e.target).closest('.navbar-menu-search').length) {
-					$results.removeClass('show');
 				}
 			});
 
@@ -883,6 +841,21 @@
 			});
 		});
 	</script>
+
+		<!-- Ctrl+K command palette (rows rendered by js/hrms-sidebar.js) -->
+	<div class="hx-palette" id="hxPalette" role="dialog" aria-modal="true" aria-label="Search menu" aria-hidden="true">
+		<div class="hx-palette-backdrop"></div>
+		<div class="hx-palette-box">
+			<div class="hx-palette-input">
+				<i class="bi bi-search"></i>
+				<input type="text" id="hxPaletteInput" placeholder="Search menus, pages, modules..." autocomplete="off" aria-controls="hxPaletteList" aria-label="Search menu" />
+				<kbd>Esc</kbd>
+			</div>
+			<ul class="hx-palette-list" id="hxPaletteList" role="listbox"></ul>
+			<div class="hx-palette-foot"><span><kbd>&uarr;</kbd><kbd>&darr;</kbd>navigate</span><span><kbd>Enter</kbd>open</span><span><kbd>Esc</kbd>close</span></div>
+		</div>
+	</div>
+	<script src="~/js/hrms-sidebar.js" asp-append-version="true"></script>
 
 	@await RenderSectionAsync("Scripts", required: false)
 

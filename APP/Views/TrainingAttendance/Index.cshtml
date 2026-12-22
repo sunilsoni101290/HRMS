@@ -1,0 +1,54 @@
+@using APP.Models.UI
+@model APP.Models.AttendanceIndexVm
+@{
+    var d = Model.Data;
+    ViewData["Title"] = "Training Attendance"; ViewData["Crumbs"] = new[] { "Training Operations", "Attendance" };
+    var header = new IndexHeaderModel { Title = "Training Attendance", Icon = "bi bi-calendar-check",
+        Subtitle = "Pick a batch, then mark attendance session by session. Attendance % = (Present + Late) / (held sessions - excused).",
+        Actions = { new IndexAction { Text = "Export Excel", Url = d == null ? "#" : Url.Action("Export", new { batchId = d.BatchId })!, Icon = "icon-file-excel", Visible = Model.CanExport && d != null } } };
+    string Dt(DateTime x) => x.ToString("dd-MMM-yyyy");
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="get" asp-action="Index" class="training-filter-panel"><div class="tf-grid">
+        <div><label>Batch</label><select name="batchId" class="form-control js-searchable" data-placeholder="Select batch"><option value="">Select batch</option>
+            @foreach (var c in Model.Ops.Batches) { <option value="@c.Id" selected="@(Model.BatchId == c.Id)">@c.Name</option> }</select></div>
+        <div class="tf-actions"><button type="submit" class="btn btn-primary">Show</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+    </div></form>
+    @if (d == null) { <div class="training-table-container"><div class="tt-empty" style="padding:28px;text-align:center">Select a batch to see its sessions and attendance summary.</div></div> }
+    else
+    {
+        <div class="training-detail-header"><div><div class="td-name">@d.BatchName <span class="td-code">@d.BatchCode</span> <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="d.BatchStatus" /></div>
+            <div class="td-sub">@d.ProgramName · @d.Enrolled enrolled trainees</div></div></div>
+        <ul class="training-tabs"><li class="active"><a data-tab="#tab-sessions">Sessions (@d.Sessions.Count)</a></li><li><a data-tab="#tab-summary">Trainee Summary</a></li></ul>
+        <div class="training-tab-pane flush active" id="tab-sessions"><div class="training-table-container" style="border:0;margin:0;border-radius:0"><div class="tt-scroll"><table class="ei-table">
+            <thead><tr><th style="width:60px">Sr. No.</th><th>Session</th><th>Date</th><th>Time</th><th>Status</th><th class="num">Marked</th><th class="num">Present</th><th class="act">Actions</th></tr></thead>
+            <tbody>
+                @{ int sr = 1; }
+                @foreach (var s in d.Sessions)
+                {
+                    <tr><td>@(sr++)</td><td>@s.Title<div><span class="ei-code">@s.Code</span></div></td><td>@Dt(s.SessionDate)</td><td>@s.StartTime - @s.EndTime</td>
+                        <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="s.Status" /></td>
+                        <td class="num">@s.Marked / @d.Enrolled</td><td class="num">@s.Present</td>
+                        <td class="act"><a asp-action="Mark" asp-route-sessionId="@s.Id" class="btn btn-default" title="@(Model.CanMark ? "Mark attendance" : "View")"><i class="@(Model.CanMark ? "icon-pencil7" : "icon-eye")"></i></a></td></tr>
+                }
+                @if (!d.Sessions.Any()) { <tr><td colspan="8" class="tt-empty">No sessions scheduled for this batch.</td></tr> }
+            </tbody></table></div></div></div>
+        <div class="training-tab-pane flush" id="tab-summary"><div class="training-table-container" style="border:0;margin:0;border-radius:0"><div class="tt-scroll"><table class="ei-table">
+            <thead><tr><th style="width:60px">Sr. No.</th><th>Trainee Code</th><th>Name</th><th class="num">Held</th><th class="num">Present</th><th class="num">Late</th><th class="num">Absent</th><th class="num">Excused</th><th>Attendance %</th></tr></thead>
+            <tbody>
+                @{ int sr2 = 1; }
+                @foreach (var t in d.Summary)
+                {
+                    <tr><td>@(sr2++)</td><td><span class="ei-code">@t.TraineeCode</span></td><td>@t.FullName</td><td class="num">@t.SessionsHeld</td><td class="num">@t.Present</td><td class="num">@t.Late</td><td class="num">@t.Absent</td><td class="num">@t.Excused</td>
+                        <td>@t.Percentage.ToString("0.#")%<div class="training-progress"><span style="width:@(Math.Min(100, (int)t.Percentage))%"></span></div></td></tr>
+                }
+                @if (!d.Summary.Any()) { <tr><td colspan="9" class="tt-empty">No enrolled trainees.</td></tr> }
+            </tbody></table></div></div></div>
+    }
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

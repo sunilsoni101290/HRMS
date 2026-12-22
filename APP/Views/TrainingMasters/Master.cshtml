@@ -1,0 +1,102 @@
+@using APP.Models.UI
+@model APP.Models.TrainingMasterPageVm
+@{
+    ViewData["Title"] = Model.Title;
+    ViewData["Crumbs"] = new[] { "Masters", Model.Title };
+    var header = new IndexHeaderModel { Title = Model.Title, Subtitle = Model.Subtitle, Icon = Model.Icon };
+    bool trainers = Model.Kind == "trainers", locations = Model.Kind == "locations", skills = Model.Kind == "skills";
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page" id="trnMaster" data-kind="@Model.Kind" data-base="@Url.Content("~/TrainingMasters/")"
+     data-can-edit="@Model.CanEdit.ToString().ToLower()" data-can-delete="@Model.CanDelete.ToString().ToLower()">
+    <form id="trnToken" method="post" style="display:none">@Html.AntiForgeryToken()</form>
+    <partial name="_TrainingHeader" model="header" />
+
+    <div class="training-page-toolbar">
+        <span class="tp-spacer"></span>
+        @if (Model.CanExport) { <a id="mExport" class="btn btn-default" href="#"><i class="icon-file-excel position-left"></i>Export Excel</a> }
+        @if (Model.CanAdd) { <button type="button" id="mAdd" class="btn bg-primary"><i class="icon-plus22 position-left"></i>Add @Model.Title</button> }
+    </div>
+
+    <div class="training-filter-panel"><div class="tf-grid">
+        <div class="training-form-group"><label class="training-form-label">Search</label><input id="mSearch" class="form-control training-form-control" placeholder="Code, name ..." /></div>
+        <div class="training-form-group"><label class="training-form-label">Status</label>
+            <select id="mStatus" class="form-control training-form-control no-search"><option value="">All</option><option value="active">Active</option><option value="inactive">Inactive</option></select></div>
+        <div class="tf-actions"><button type="button" id="mApply" class="btn btn-primary">Search</button><button type="button" id="mReset" class="btn btn-default">Clear Filter</button></div>
+    </div></div>
+
+    <div class="training-table-container">
+        <div class="tt-scroll"><table class="ei-table" id="mTable">
+            <thead><tr>
+                <th style="width:60px">Sr. No.</th><th>Code</th><th>Name</th>
+                @if (skills) { <th>Skill Group</th> }
+                @if (locations) { <th>Type</th><th>Branch</th><th class="num">Capacity</th> }
+                @if (trainers) { <th>Type</th><th>Employee / Organization</th><th>Expertise</th><th>Contact</th> }
+                @if (!trainers && !locations && !skills) { <th>Description</th> }
+                <th>Status</th><th class="act">Actions</th>
+            </tr></thead>
+            <tbody id="mBody"><tr><td colspan="12" class="tt-empty">Loading...</td></tr></tbody>
+        </table></div>
+        <div class="training-pager">
+            <span id="mInfo"></span>
+            <span class="tg-nav">
+                <span>Rows <select id="mPageSize" class="form-control training-form-control no-search"><option>10</option><option selected>25</option><option>50</option><option>100</option></select></span>
+                <button class="btn btn-default btn-xs" id="mPrev">&laquo; Prev</button><b id="mPage">Page 1</b><button class="btn btn-default btn-xs" id="mNext">Next &raquo;</button>
+            </span>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="mModal" tabindex="-1" role="dialog" data-backdrop="static">
+    <div class="modal-dialog modal-lg"><div class="modal-content">
+        <div class="modal-header bg-primary">
+            <button type="button" class="close" data-dismiss="modal">&times;</button>
+            <h5 class="modal-title" id="mTitle">@Model.Title</h5>
+        </div>
+        <div class="modal-body">
+            <div class="alert alert-danger" id="mError" style="display:none"></div>
+            <input type="hidden" id="fId" />
+            <div class="training-form-grid cols-2">
+                <div class="training-form-group"><label class="training-form-label">Code</label><input id="fCode" class="form-control training-form-control" maxlength="30" placeholder="Auto-generated if blank" /></div>
+                <div class="training-form-group span-2"><label class="training-form-label">Name <span class="req">*</span></label><input id="fName" class="form-control training-form-control" maxlength="150" /></div>
+                @if (skills) { <div class="training-form-group"><label class="training-form-label">Skill Group</label><input id="fSkillGroup" class="form-control training-form-control" maxlength="100" placeholder="e.g. Technical, Soft Skills" /></div> }
+                @if (locations)
+                {
+                    <div class="training-form-group"><label class="training-form-label">Location Type</label><select id="fLocationType" class="form-control training-form-control no-search">@foreach (var t in Application.DTOs.Training.TrainingOptions.LocationTypes) { <option>@t</option> }</select></div>
+                    <div class="training-form-group"><label class="training-form-label">Branch</label><select id="fBranchId" class="form-control training-form-control js-searchable" data-search-type="branches" data-placeholder="Select branch"></select></div>
+                    <div class="training-form-group"><label class="training-form-label">Capacity</label><input id="fCapacity" type="number" min="0" class="form-control training-form-control" /></div>
+                    <div class="training-form-group span-all"><label class="training-form-label">Address</label><input id="fAddress" class="form-control training-form-control" maxlength="300" /></div>
+                    <div class="training-form-group span-all"><label class="training-form-label">Facilities</label><input id="fFacilities" class="form-control training-form-control" maxlength="500" placeholder="Projector, machines, safety equipment ..." /></div>
+                }
+                @if (trainers)
+                {
+                    <div class="training-form-group"><label class="training-form-label">Trainer Type <span class="req">*</span></label><select id="fTrainerType" class="form-control training-form-control no-search">@foreach (var t in Application.DTOs.Training.TrainingOptions.TrainerTypes) { <option>@t</option> }</select></div>
+                    <div class="training-form-group span-2" id="gEmployee"><label class="training-form-label">Employee (internal trainer)</label><select id="fEmployeeId" class="form-control training-form-control js-searchable" data-search-type="employees" data-placeholder="Select employee"></select></div>
+                    <div class="training-form-group span-2" id="gOrg"><label class="training-form-label">Organization (external trainer)</label><input id="fOrganization" class="form-control training-form-control" maxlength="150" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Email</label><input id="fEmail" type="email" class="form-control training-form-control" maxlength="150" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Phone</label><input id="fPhone" class="form-control training-form-control" maxlength="20" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Expertise</label><input id="fExpertise" class="form-control training-form-control" maxlength="300" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Qualification</label><input id="fQualification" class="form-control training-form-control" maxlength="200" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Experience (years)</label><input id="fExperienceYears" type="number" min="0" step="0.5" class="form-control training-form-control" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Hourly Rate</label><input id="fHourlyRate" type="number" min="0" step="0.01" class="form-control training-form-control" /></div>
+                }
+                @if (!trainers && !locations)
+                {
+                    <div class="training-form-group span-all"><label class="training-form-label">Description</label><input id="fDescription" class="form-control training-form-control" maxlength="500" /></div>
+                    <div class="training-form-group"><label class="training-form-label">Sort Order</label><input id="fSortOrder" type="number" class="form-control training-form-control" value="0" /></div>
+                }
+                <div class="training-form-group"><label class="training-form-label">Status</label><select id="fIsActive" class="form-control training-form-control no-search"><option value="true">Active</option><option value="false">Inactive</option></select></div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="mSave">Save</button>
+        </div>
+    </div></div>
+</div>
+
+@section Scripts {
+    <script src="~/js/training-masters.js" asp-append-version="true"></script>
+}

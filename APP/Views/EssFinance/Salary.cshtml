@@ -1,0 +1,35 @@
+@using Application.DTOs.Ess
+@model EssSalaryDto
+@{
+    ViewData["Title"] = "Salary & CTC";
+    string M(decimal v) => v.ToString("N2");
+    var p = Model.Payroll;
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-coins"></i> Salary &amp; CTC</h4><p>Your current salary structure as set by HR.</p></div></div>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @await Html.PartialAsync("_Nav")
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else if (!p.HasStructure) { <div class="alert alert-info">No salary structure is assigned to you yet. Please contact HR.</div> }
+    else
+    {
+        <div class="ess-grid">
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Monthly earnings</div><div style="font-size:22px;font-weight:600">₹ @M(p.MonthlyEarnings)</div></div></div>
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Monthly deductions</div><div style="font-size:22px;font-weight:600">₹ @M(p.MonthlyDeductions)</div></div></div>
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Annual gross / CTC</div><div style="font-size:22px;font-weight:600">₹ @M(p.AnnualGross)</div></div></div>
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Effective from</div><div style="font-size:18px;font-weight:600">@p.EffectiveFrom?.ToString("dd MMM yyyy")</div><div class="text-muted" style="font-size:12px">@p.TemplateName</div></div></div>
+        </div>
+        <div class="ess-card"><header><h5>Components</h5></header><div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Component</th><th>Type</th><th style="text-align:right">Monthly</th><th style="text-align:right">Annual</th></tr></thead>
+            <tbody>
+            @foreach (var c in p.Components) { <tr><td>@c.Name</td><td>@(c.IsEarning ? "Earning" : "Deduction")</td><td style="text-align:right">@M(c.Amount)</td><td style="text-align:right">@M(c.Amount * 12)</td></tr> }
+            </tbody></table></div></div>
+        @if (p.History.Count > 0)
+        {
+            <div class="ess-card"><header><h5>Revision history</h5></header><div class="ess-scroll"><table class="ess-table">
+                <thead><tr><th>From</th><th>To</th><th>Template</th><th>Remarks</th></tr></thead>
+                <tbody>@foreach (var h in p.History) { <tr><td>@h.EffectiveFrom.ToString("dd MMM yyyy")</td><td>@(h.EffectiveTo?.ToString("dd MMM yyyy") ?? "Current")</td><td>@h.Template</td><td>@h.Remarks</td></tr> }</tbody></table></div></div>
+        }
+    }
+</div>

@@ -184,6 +184,22 @@ namespace Application.Services.Dashboard
 
             }
 
+            // ---------- Pending own requests (ESS KPI) - every query is filtered by the signed-in employee ----------
+            if (wantCore)
+            {
+                var pend = await _context.LeaveApplications.CountAsync(x => x.EmployeeId == employeeId && x.Status == ApprovalStatus.Pending && !x.IsDeleted);
+                pend += await _context.AttendanceRegularizations.CountAsync(x => x.EmployeeId == employeeId && x.Status == ApprovalStatus.Pending && !x.IsDeleted);
+                pend += await _context.WfhRequests.CountAsync(x => x.EmployeeId == employeeId && x.Status == WfhRequestStatus.Pending && !x.IsDeleted);
+                pend += await _context.OnDutyRequests.CountAsync(x => x.EmployeeId == employeeId && x.Status == OnDutyRequestStatus.Pending && !x.IsDeleted);
+                pend += await _context.ShortLeaveRequests.CountAsync(x => x.EmployeeId == employeeId && x.Status == ShortLeaveRequestStatus.Pending && !x.IsDeleted);
+                pend += await _context.PayslipRequests.CountAsync(x => x.EmployeeId == employeeId && x.Status == PayslipRequestStatus.PendingManagerApproval && !x.IsDeleted);
+                dto.PendingRequestCount = pend;
+                var todayD = DateTime.Today;
+                dto.UpcomingTrainingCount = await _context.TrainingNominations.CountAsync(n => n.EmployeeId == employeeId && !n.IsDeleted && n.Status == Domain.Entities.NominationStatus.Approved && n.TrainingBatch!.EndDate >= todayD);
+                if (!wantExtra)
+                    dto.PendingTaskCount = await _context.EmployeeTasks.CountAsync(t => t.EmployeeId == employeeId && !t.IsDeleted && t.Status != "Completed");
+            }
+
             // ---------- Recent Payslip ----------
             var payroll = await _context.Payrolls.AsNoTracking()
                 .Where(p => p.EmployeeId == employeeId && !p.IsDeleted)

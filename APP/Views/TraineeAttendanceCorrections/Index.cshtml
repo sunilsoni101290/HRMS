@@ -1,0 +1,89 @@
+﻿@using APP.Models.UI
+@model List<Application.DTOs.Training.AttendanceCorrectionItem>
+@{
+    ViewData["Title"] = "Trainee Attendance Corrections";
+    ViewData["Crumbs"] = new[] { "Training", "Attendance Corrections" };
+    bool canEdit = ViewBag.CanEdit == true;
+    string status = ViewBag.Status as string ?? "";
+    string Pill(string s) => s switch { "Approved" => "label-success", "Pending" => "label-warning", _ => "label-default" };
+    var header = new IndexHeaderModel
+    {
+        Title = "Trainee Attendance Corrections",
+        Subtitle = "Corrections requested by trainees from the Self Service Portal. Approving changes the trainee's attendance mark for that session.",
+        Icon = "bi bi-calendar-check",
+        Actions = { new IndexAction { Text = "Trainee List", Url = Url.Action("Index", "Trainee")! } }
+    };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+
+    <form method="get" class="form-inline" style="margin-bottom:10px">
+        <select name="status" class="form-control">
+            <option value="" selected="@(status == "")">All statuses</option>
+            @foreach (var s in new[] { "Pending", "Approved", "Rejected", "Cancelled" }) { <option value="@s" selected="@(status == s)">@s</option> }
+        </select>
+        <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Trainee, batch or session" style="min-width:260px" />
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a asp-action="Index" class="btn btn-default">Reset</a>
+    </form>
+
+    <div class="panel panel-flat">
+        <table class="table table-bordered table-hover">
+            <thead><tr><th>Requested</th><th>Trainee</th><th>Session</th><th>Change</th><th>Reason</th><th>Status</th><th>Decision</th><th style="width:150px">Actions</th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0) { <tr><td colspan="8" class="text-center text-muted">No requests found.</td></tr> }
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td>@r.RequestedOn.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
+                        <td>@r.TraineeCode - @r.TraineeName<br /><small class="text-muted">@r.Branch</small></td>
+                        <td>@r.SessionTitle<br /><small class="text-muted">@r.SessionDate.ToString("dd-MMM-yyyy") | @r.BatchCode | @r.ProgramName</small></td>
+                        <td>@r.CurrentStatus &rarr; <b>@r.RequestedStatus</b></td>
+                        <td>@r.Reason</td>
+                        <td><span class="label @Pill(r.Status)">@r.Status</span></td>
+                        <td>@(r.DecisionRemarks ?? "-")@if (r.DecidedOn.HasValue) { <br /><small class="text-muted">@r.DecidedOn.Value.ToLocalTime().ToString("dd-MMM-yyyy")</small> }</td>
+                        <td>
+                            @if (canEdit && r.Status == "Pending")
+                            {
+                                <button type="button" class="btn btn-success btn-xs js-approve" data-id="@r.Id" data-name="@r.TraineeName" data-info="@r.SessionTitle: @r.CurrentStatus to @r.RequestedStatus">Approve</button>
+                                <button type="button" class="btn btn-danger btn-xs js-reject" data-id="@r.Id" data-name="@r.TraineeName" data-info="@r.SessionTitle: @r.CurrentStatus to @r.RequestedStatus">Reject</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="mdlApprove" tabindex="-1"><div class="modal-dialog"><form asp-action="Approve" method="post" class="modal-content">
+    <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Approve correction</h5></div>
+    <div class="modal-body">
+        <input type="hidden" name="Id" id="aId" />
+        <p id="aText" class="text-semibold"></p>
+        <div class="form-group"><label>Remarks (optional)</label><input type="text" name="Remarks" class="form-control" maxlength="500" /></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-success">Approve and update attendance</button></div>
+</form></div></div>
+
+<div class="modal fade" id="mdlReject" tabindex="-1"><div class="modal-dialog"><form asp-action="Reject" method="post" class="modal-content">
+    <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title">Reject correction</h5></div>
+    <div class="modal-body">
+        <input type="hidden" name="Id" id="jId" />
+        <p id="jText" class="text-semibold"></p>
+        <div class="form-group"><label>Reason <span class="text-danger">*</span></label><input type="text" name="Remarks" class="form-control" maxlength="500" required /></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger">Reject</button></div>
+</form></div></div>
+
+@section Scripts {
+    <script>
+        $(function () {
+            $('.js-approve').on('click', function () { var b = $(this); $('#aId').val(b.data('id')); $('#aText').text(b.data('name') + ' - ' + b.data('info')); $('#mdlApprove').modal('show'); });
+            $('.js-reject').on('click', function () { var b = $(this); $('#jId').val(b.data('id')); $('#jText').text(b.data('name') + ' - ' + b.data('info')); $('#mdlReject').modal('show'); });
+        });
+    </script>
+}

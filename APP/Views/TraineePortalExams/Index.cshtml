@@ -1,0 +1,79 @@
+﻿@model Application.DTOs.Training.TraineeExamsPage
+@{
+    ViewData["Title"] = "Assessments";
+    string Pill(string? s) => s switch { "Pass" => "", "Submitted" => "info", "Available" => "warn", "InProgress" => "warn", "Fail" => "bad", "Absent" => "bad", "Missed" => "bad", _ => "info" };
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>Assessments</h3><p>Online exams for your batches and all your assessment results.</p></div></div>
+
+<div class="tp-card" style="margin-bottom:14px">
+    <h4>Online exams</h4>
+    @if (Model.Exams.Count == 0) { <div class="tp-empty">No online exam has been published for your batches.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Exam</th><th>Program / batch</th><th>Window</th><th>Duration</th><th>Marks</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var x in Model.Exams)
+            {
+                <tr>
+                    <td><b>@x.Title</b><br /><small class="text-muted">@x.Code | @x.AssessmentType | @x.QuestionCount questions</small></td>
+                    <td>@x.ProgramName<br /><small class="text-muted">@x.BatchName</small></td>
+                    <td>@(x.OpensOn.HasValue ? x.OpensOn.Value.ToString("dd-MMM hh:mm tt") : "Any time")@(x.ClosesOn.HasValue ? " to " + x.ClosesOn.Value.ToString("dd-MMM hh:mm tt") : "")</td>
+                    <td>@x.DurationMinutes min</td>
+                    <td>@(x.Score.HasValue ? x.Score.Value.ToString("0.##") + " / " : "Max ")@x.MaxMarks.ToString("0.##")<br /><small class="text-muted">Pass @x.PassMarks.ToString("0.##")</small></td>
+                    <td><span class="tp-pill @Pill(x.Result ?? x.MyStatus)">@(x.MyStatus == "Submitted" ? x.Result : x.MyStatus)</span></td>
+                    <td class="text-right">
+                        @if (x.MyStatus == "Available" || x.MyStatus == "InProgress")
+                        {
+                            var isNew = x.MyStatus == "Available"; var flag = isNew ? "1" : "0";
+                            <form asp-action="Start" asp-route-id="@x.AssessmentId" method="post" style="display:inline" class="js-start" data-new="@flag" data-min="@x.DurationMinutes">
+                                <button type="submit" class="btn btn-primary btn-xs">@(isNew ? "Start exam" : "Resume")</button>
+                            </form>
+                        }
+                        else if (x.MyStatus == "Submitted") { <a asp-action="Result" asp-route-id="@x.AssessmentId" class="btn btn-default btn-xs">View result</a> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+
+<div class="tp-card">
+    <h4>My results</h4>
+    @if (Model.Results.Count == 0) { <div class="tp-empty">No results have been recorded yet.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Assessment</th><th>Program / batch</th><th>Date</th><th>Marks</th><th>%</th><th>Result</th><th>Remarks</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model.Results)
+            {
+                <tr>
+                    <td><b>@r.Title</b><br /><small class="text-muted">@r.AssessmentType@(r.IsOnline ? " | Online" : "")</small></td>
+                    <td>@r.ProgramName<br /><small class="text-muted">@r.BatchName</small></td>
+                    <td>@r.AssessmentDate.ToString("dd-MMM-yyyy")</td>
+                    <td>@(r.IsAbsent ? "-" : (r.Marks?.ToString("0.##") ?? "-")) / @r.MaxMarks.ToString("0.##")<br /><small class="text-muted">Pass @r.PassMarks.ToString("0.##")</small></td>
+                    <td>@(r.Percent.HasValue ? r.Percent.Value.ToString("0.#") + "%" : "-")</td>
+                    <td><span class="tp-pill @Pill(r.Result)">@r.Result</span></td>
+                    <td>@r.Remarks</td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('form.js-start').forEach(function (f) {
+                f.addEventListener('submit', function (e) {
+                    if (f.getAttribute('data-new') === '1' && !confirm('Start the exam now? The timer (' + f.getAttribute('data-min') + ' minutes) begins immediately and cannot be paused.')) e.preventDefault();
+                });
+            });
+        });
+    </script>
+}

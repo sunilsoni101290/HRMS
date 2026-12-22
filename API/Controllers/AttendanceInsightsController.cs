@@ -17,11 +17,13 @@ namespace API.Controllers
     {
         private readonly IAttendanceService _attendanceService;
         private readonly IBranchEmployeeService _branchService;
+        private readonly Application.Interfaces.Ess.IProfileChangeService _ess;
 
-        public AttendanceInsightsController(IAttendanceService attendanceService, IBranchEmployeeService branchService)
+        public AttendanceInsightsController(IAttendanceService attendanceService, IBranchEmployeeService branchService, Application.Interfaces.Ess.IProfileChangeService ess)
         {
             _attendanceService = attendanceService;
             _branchService = branchService;
+            _ess = ess;
         }
 
         // TenantId/UserId are read from the JWT claims exactly like
@@ -38,6 +40,13 @@ namespace API.Controllers
 
             if (month < 1 || month > 12)
                 return BadRequest(new { Message = "month must be between 1 and 12." });
+
+            // A calendar is personal: only HR/admin (ATTENDANCE View) may open someone else's; everyone else gets their own only.
+            if (!await _attendanceService.IsHrOrAdminForAttendanceAsync(ActingUserId))
+            {
+                var me = await _ess.ResolveEmployeeIdAsync(ActingUserId ?? string.Empty);
+                if (string.IsNullOrEmpty(me) || !string.Equals(me, employeeId, StringComparison.Ordinal)) return Forbid();
+            }
 
             var result = await _attendanceService.GetCalendarAsync(employeeId, month, year, TenantId);
             return Ok(result);

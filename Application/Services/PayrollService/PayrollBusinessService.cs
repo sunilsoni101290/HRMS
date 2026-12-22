@@ -227,6 +227,7 @@ namespace Application.Services.PayrollService
                 .FirstOrDefaultAsync();
 
             var statA = await ResolveStatutoryIdsAsync(entity.EmployeeId, entity.SalaryYear, entity.SalaryMonth, pfDetail?.UANNumber, null, null);
+            var payslipAddress = await BuildPayslipAddressAsync(company, entity.BranchId ?? entity.Employee?.BranchId);
 
             var dto = new PayrollDto
             {
@@ -237,7 +238,7 @@ namespace Application.Services.PayrollService
                 EmployeePhotoUrl = entity.Employee?.FilePath,
 
                 CompanyName = company?.Name,
-                CompanyAddress = BuildCompanyAddress(company),
+                CompanyAddress = payslipAddress,
                 CompanyLogoUrl = company?.Logo,
 
                 DepartmentName = entity.Employee?.Department?.Name,
@@ -282,6 +283,27 @@ namespace Application.Services.PayrollService
         // "123 Business Park, Mumbai, Maharashtra" - Address + City + State,
         // matching the reference payslip's letterhead format. Any missing
         // piece is simply omitted rather than leaving a stray ", ,".
+        // Payslip letterhead address: the branch the payroll was run for (falls back to the employee's branch) when that branch has an address
+        // of its own; otherwise the company address, exactly as before.
+        private async Task<string?> BuildPayslipAddressAsync(Company? company, string? branchId)
+        {
+            if (!string.IsNullOrWhiteSpace(branchId))
+            {
+                var br = await _context.Branches.AsNoTracking()
+                    .Include(b => b.City).Include(b => b.State)
+                    .FirstOrDefaultAsync(b => b.Id == branchId && !b.IsDeleted);
+                if (br != null && !string.IsNullOrWhiteSpace(br.Address))
+                {
+                    var parts = new List<string> { br.Address.Trim() };
+                    if (!string.IsNullOrWhiteSpace(br.City?.Name)) parts.Add(br.City.Name.Trim());
+                    if (!string.IsNullOrWhiteSpace(br.State?.Name)) parts.Add(br.State.Name.Trim());
+                    var addr = string.Join(", ", parts);
+                    return string.IsNullOrWhiteSpace(br.Pincode) ? addr : addr + " - " + br.Pincode.Trim();
+                }
+            }
+            return BuildCompanyAddress(company);
+        }
+
         private static string? BuildCompanyAddress(Company? company)
         {
             if (company == null)
@@ -1161,6 +1183,7 @@ namespace Application.Services.PayrollService
                     .ToList();
 
                 var jwtSecret = _configuration["Jwt:Key"] ?? string.Empty;
+                var payslipAddress = await BuildPayslipAddressAsync(company, entity.BranchId ?? employee?.BranchId);
 
                 return new PayslipDto
                 {
@@ -1171,7 +1194,7 @@ namespace Application.Services.PayrollService
                     {
                         Name = company?.Name,
                         LogoUrl = company?.Logo,
-                        Address = BuildCompanyAddress(company),
+                        Address = payslipAddress,
                         Phone = company?.Phone,
                         Email = company?.Email,
                         Website = company?.WebsiteUrl

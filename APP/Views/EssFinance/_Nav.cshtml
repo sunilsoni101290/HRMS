@@ -1,0 +1,8 @@
+@{ var a = (ViewContext.RouteData.Values["action"]?.ToString() ?? "Index"); string Cls(string n) => string.Equals(a, n, StringComparison.OrdinalIgnoreCase) ? "btn bg-primary" : "btn btn-default"; }
+<div class="ess-actions" style="margin-bottom:12px;flex-wrap:wrap">
+    <a class="@Cls("Index")" asp-controller="EssFinance" asp-action="Index">Overview</a>
+    <a class="@Cls("Payslips")" asp-controller="EssFinance" asp-action="Payslips">Payslips</a>
+    <a class="@Cls("Salary")" asp-controller="EssFinance" asp-action="Salary">Salary &amp; CTC</a>
+    <a class="@Cls("Tax")" asp-controller="EssFinance" asp-action="Tax">Tax</a>
+    <a class="@Cls("Loans")" asp-controller="EssFinance" asp-action="Loans">Loans &amp; Advances</a>
+</div>

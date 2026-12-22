@@ -1,0 +1,72 @@
+@using Application.DTOs.Ess
+@model EssLeaveDto
+@{
+    ViewData["Title"] = "My Leave";
+    string N(decimal v) => v.ToString("0.##");
+    var y = Model.Year == 0 ? DateTime.Today.Year : Model.Year;
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head">
+        <div><h4><i class="icon-calendar52"></i> My Leave</h4><p>Balances and requests for @y.</p></div>
+        <div class="ess-actions">
+            <a class="btn btn-default" asp-action="Index" asp-route-year="@(y - 1)">&lsaquo; @(y - 1)</a>
+            <a class="btn btn-default" asp-action="Index" asp-route-year="@(y + 1)">@(y + 1) &rsaquo;</a>
+            <a class="btn bg-primary" asp-controller="LeaveApplication" asp-action="Create"><i class="icon-plus2 position-left"></i>Apply Leave</a>
+        </div>
+    </div>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+    @if (!Model.HasEmployee)
+    {
+        <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div>
+    }
+    else
+    {
+        <div class="ess-grid">
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Available</div><div style="font-size:24px;font-weight:600">@N(Model.TotalAvailable)</div></div></div>
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Used</div><div style="font-size:24px;font-weight:600">@N(Model.TotalUsed)</div></div></div>
+            <div class="ess-card"><div class="body"><div class="text-muted" style="font-size:12px">Awaiting approval</div><div style="font-size:24px;font-weight:600">@N(Model.TotalPending)</div></div></div>
+        </div>
+
+        <div class="ess-card">
+            <header><h5>Leave Balance</h5></header>
+            <div class="ess-scroll"><table class="ess-table">
+                <thead><tr><th>Leave Type</th><th>Opening</th><th>Allocated</th><th>Credited</th><th>Carry Fwd</th><th>Used</th><th>Pending</th><th>Available</th></tr></thead>
+                <tbody>
+                @foreach (var b in Model.Balances)
+                {
+                    <tr><td>@b.LeaveType</td><td>@N(b.Opening)</td><td>@N(b.Allocated)</td><td>@N(b.Credited)</td><td>@N(b.CarryForward)</td><td>@N(b.Used)</td><td>@N(b.Pending)</td><td><strong>@N(b.Available)</strong></td></tr>
+                }
+                @if (Model.Balances.Count == 0) { <tr><td colspan="8" class="ess-empty">No leave balance has been allotted for @y.</td></tr> }
+                </tbody></table></div>
+        </div>
+
+        <div class="ess-card">
+            <header><h5>My Leave Requests</h5><a class="btn btn-default btn-xs" asp-controller="LeaveApplication" asp-action="Calendar">Leave Calendar</a></header>
+            <div class="ess-scroll"><table class="ess-table">
+                <thead><tr><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th>Reason</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Requests)
+                {
+                    <tr>
+                        <td>@r.LeaveType</td><td>@r.FromDate.ToString("dd MMM yyyy")</td><td>@r.ToDate.ToString("dd MMM yyyy")</td><td>@N(r.Days)</td>
+                        <td><span class="ess-badge @(r.Status == "Approved" ? "approved" : r.Status == "Pending" ? "pending" : r.Status == "Rejected" ? "rejected" : "cancelled")">@r.Status</span></td>
+                        <td>@(string.IsNullOrEmpty(r.RejectedReason) ? r.Reason : r.RejectedReason)</td>
+                        <td>
+                            @if (r.CanCancel)
+                            {
+                                <form asp-action="Cancel" method="post" style="display:inline">@Html.AntiForgeryToken()<input type="hidden" name="id" value="@r.Id" /><input type="hidden" name="year" value="@y" />
+                                    <button class="btn btn-danger btn-xs" type="submit" data-once="1" data-confirm="Cancel this leave request?">Cancel</button></form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (Model.Requests.Count == 0) { <tr><td colspan="7" class="ess-empty">No leave requests in @y.</td></tr> }
+                </tbody></table></div>
+            <div class="ess-pager"><span>Approved leave can be cancelled until its start date. After that, contact HR.</span></div>
+        </div>
+    }
+</div>
+@section Scripts { <script src="~/js/ess-common.js" asp-append-version="true"></script> }

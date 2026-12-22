@@ -1,0 +1,75 @@
+@using APP.Helpers
+@model APP.Models.AssessmentDetailVm
+@{
+    var a = Model.A; ViewData["Title"] = "Assessment"; ViewData["Crumbs"] = new[] { "Assessment & Evaluation", "Assessments", "Details" };
+    bool scheduled = a.Status == "Scheduled";
+    bool canEnter = Model.CanEdit && scheduled && a.BatchStatus is "Ongoing" or "Completed" && a.AssessmentDate <= DateTime.Today;
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="asmPage" data-max="@a.MaxMarks.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-pass="@a.PassMarks.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+    <ul class="training-breadcrumb" style="justify-content:flex-end;margin:0 0 8px"><li>Training &amp; Development</li><li>Assessment &amp; Evaluation</li><li>Details</li></ul>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="training-detail-header"><div><div class="td-name">@a.Title <span class="td-code">@a.Code</span> <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="a.Status ?? string.Empty" /></div>
+        <div class="td-sub">@a.BatchName · @a.AssessmentType · @a.AssessmentDate?.ToString("dd-MMM-yyyy") · Max @a.MaxMarks.ToString("0.##"), Pass @a.PassMarks.ToString("0.##")</div></div>
+        <div class="td-actions">
+            <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8 position-left"></i>Back</a>
+            @if (Model.CanEdit && scheduled) { <a asp-action="Edit" asp-route-id="@a.Id" class="btn btn-default"><i class="icon-pencil7 position-left"></i>Edit</a>
+                <button type="button" class="btn btn-success js-asm-status" data-status="Completed">Complete</button>
+                <button type="button" class="btn btn-default text-danger js-asm-status" data-status="Cancelled">Cancel</button> }
+            @if (Model.CanDelete && scheduled && a.EvaluatedCount == 0) { <form method="post" asp-action="Delete" asp-route-id="@a.Id" style="display:inline" onsubmit="return confirm('Delete this assessment?');"><button class="btn btn-danger"><i class="icon-trash position-left"></i>Delete</button>@Html.AntiForgeryToken()</form> }
+        </div></div>
+    <div class="training-summary-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-users4"></i></div><div><div class="num">@a.EvaluatedCount / @a.EnrolledCount</div><div class="lbl">Evaluated</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-checkmark-circle"></i></div><div><div class="num">@a.PassCount</div><div class="lbl">Pass</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-cross-circle"></i></div><div><div class="num">@a.FailCount</div><div class="lbl">Fail</div></div></div>
+        <div class="ei-card ei-stat warn"><div class="ico"><i class="icon-user-minus"></i></div><div><div class="num">@a.AbsentCount</div><div class="lbl">Absent</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-stats-bars"></i></div><div><div class="num">@(a.AveragePercentage?.ToString("0.#") ?? "-")@(a.AveragePercentage.HasValue ? "%" : "")</div><div class="lbl">Average</div></div></div>
+    </div>
+    <ul class="training-tabs"><li class="active"><a data-tab="#tab-results">Results</a></li><li><a data-tab="#tab-history">History</a></li></ul>
+    <div class="training-tab-pane flush active" id="tab-results">
+        @if (Model.CanEdit && scheduled && !canEnter) { <div class="alert alert-info" style="margin:12px">Marks can be entered once the assessment date has arrived and the batch is Ongoing or Completed.</div> }
+        <form method="post" asp-action="SaveResults" asp-route-id="@a.Id">
+            <div class="training-table-container" style="border:0;margin:0;border-radius:0"><div class="tt-scroll"><table class="ei-table training-mark-table">
+                <thead><tr><th style="width:60px">Sr. No.</th><th>Trainee Code</th><th>Name</th><th>Absent</th><th>Marks (of @a.MaxMarks.ToString("0.##"))</th><th>Percentage</th><th>Result</th><th>Remarks</th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < a.Results.Count; i++)
+                    {
+                        var r = a.Results[i];
+                        <tr data-row><td>@(i + 1)<input type="hidden" name="rows[@i].TraineeId" value="@r.TraineeId" /></td><td><span class="ei-code">@r.TraineeCode</span></td><td>@r.FullName</td>
+                            @if (canEnter)
+                            {
+                                <td><input type="checkbox" class="js-absent" name="rows[@i].IsAbsent" value="true" checked="@r.IsAbsent" /></td>
+                                <td><input type="number" step="0.01" min="0" max="@a.MaxMarks.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control marks js-marks" name="rows[@i].MarksObtained" value="@r.MarksObtained?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" /></td>
+                                <td class="js-pct">@(r.Percentage?.ToString("0.#") ?? "-")</td><td class="js-res"><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="r.Result" /></td>
+                                <td><input name="rows[@i].Remarks" class="form-control" maxlength="300" value="@r.Remarks" /></td>
+                            }
+                            else
+                            {
+                                <td>@(r.IsAbsent ? "Yes" : "")</td><td>@r.MarksObtained?.ToString("0.##")</td><td>@(r.Percentage?.ToString("0.#") ?? "-")</td>
+                                <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="r.Result" /></td><td>@r.Remarks</td>
+                            }
+                        </tr>
+                    }
+                    @if (!a.Results.Any()) { <tr><td colspan="8" class="tt-empty">No enrolled trainees in this batch.</td></tr> }
+                </tbody></table></div></div>
+            @if (canEnter && a.Results.Any()) { <div class="training-action-footer"><button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>Save Results</button></div> }
+            @Html.AntiForgeryToken()
+        </form>
+    </div>
+    <div class="training-tab-pane" id="tab-history"><ul class="training-timeline">
+        @foreach (var h in Model.History) { <li><b>@h.Title</b> <span class="text-muted">- @h.By, @h.On.ToString("dd-MMM-yyyy HH:mm")</span><div>@h.Detail</div></li> }
+        @if (!Model.History.Any()) { <li class="text-muted">No history yet.</li> }
+    </ul></div>
+    @if (Model.CanEdit && scheduled)
+    {
+        <div class="modal fade" id="statusModal" tabindex="-1" role="dialog" data-backdrop="static"><div class="modal-dialog"><div class="modal-content">
+            <form method="post" asp-action="ChangeStatus" asp-route-id="@a.Id"><input type="hidden" name="status" id="stValue" />
+                <div class="modal-header bg-primary"><button type="button" class="close" data-dismiss="modal">&times;</button><h5 class="modal-title" id="stTitle">Change status</h5></div>
+                <div class="modal-body"><div class="training-form-group"><label class="training-form-label">Remarks <span id="stReq" class="text-muted">(optional)</span></label><textarea name="remarks" id="stRemarks" class="form-control training-form-control" rows="3" maxlength="500"></textarea></div></div>
+                <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Close</button><button class="btn btn-primary">Confirm</button></div>
+                @Html.AntiForgeryToken()</form></div></div></div>
+    }
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script><script src="~/js/training-ops.js" asp-append-version="true"></script> }

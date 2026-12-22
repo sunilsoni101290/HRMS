@@ -1,0 +1,9 @@
+@{ var a = (ViewContext.RouteData.Values["action"]?.ToString() ?? "Index"); string Cls(params string[] n) => n.Any(x => string.Equals(x, a, StringComparison.OrdinalIgnoreCase)) ? "btn bg-primary" : "btn btn-default"; }
+<div class="ess-actions" style="margin-bottom:12px;flex-wrap:wrap">
+    <a class="@Cls("Index")" asp-controller="EssPerformance" asp-action="Index">Overview</a>
+    <a class="@Cls("Goals","GoalEdit")" asp-controller="EssPerformance" asp-action="Goals">Goals &amp; KRA</a>
+    <a class="@Cls("Appraisals","AppraisalDetails")" asp-controller="EssPerformance" asp-action="Appraisals">Appraisal</a>
+    <a class="@Cls("Skills")" asp-controller="EssPerformance" asp-action="Skills">Skills</a>
+    <a class="@Cls("Feedback360","Feedback360Submit")" asp-controller="EssPerformance" asp-action="Feedback360">360 Feedback</a>
+    <a class="@Cls("Training")" asp-controller="EssPerformance" asp-action="Training">Training</a>
+</div>

@@ -1,0 +1,19 @@
+@using Application.DTOs.Performance
+@model List<AppraisalDto>
+@{ ViewData["Title"] = "Appraisal reviews"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>Appraisal reviews</h4><p>Your team's appraisals in open cycles.</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+        <thead><tr><th>Employee</th><th>Cycle</th><th>Status</th><th>Goal progress</th><th>Self</th><th>Review due</th><th></th></tr></thead>
+        <tbody>
+        @foreach (var a in Model)
+        {
+            <tr><td>@a.EmployeeName</td><td>@a.CycleName</td><td>@a.Status</td><td>@a.GoalProgress%</td><td>@(a.SelfRating?.ToString() ?? "—")</td><td>@a.ManagerReviewDue.ToString("dd MMM yyyy")</td>
+                <td><a class="btn btn-xs @(a.CanManager ? "bg-primary" : "btn-default")" asp-action="AppraisalDetails" asp-route-id="@a.Id">@(a.CanManager ? "Review" : "View")</a></td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="7" class="ess-empty">No team appraisals right now.</td></tr> }
+        </tbody></table></div></div>
+</div>

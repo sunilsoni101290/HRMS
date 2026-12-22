@@ -1,0 +1,143 @@
+/* =====================================================================
+   PROSAEC Total HRMS - smart sidebar navigation (final layer).
+   Loaded LAST in _LayoutMain.cshtml: it refines the existing sidebar
+   (layout-header-sidebar.css / sidebar-flyout.css / sidebar-groups.css) and
+   is the single place for sidebar dimensions. Change a size -> change a variable.
+   ===================================================================== */
+:root{
+  --hx-sidebar-w:260px;            /* expanded width   */
+  --hx-sidebar-w-collapsed:68px;   /* icon-rail width  */
+  --hx-item-h:44px;                /* top-level row    */
+  --hx-subitem-h:38px;             /* sub-menu row     */
+  --hx-icon:19px;                  /* icon size        */
+  --hx-pad-x:12px;                 /* row side padding */
+  --hx-radius:10px;
+  --hx-nav-bg:#10224f;
+  --hx-nav-text:#cfd8e6;
+  --hx-nav-muted:#7f90b3;
+  --hx-nav-hover:rgba(255,255,255,.08);
+  --hx-nav-active:#1f62d6;
+  --hx-nav-active-soft:rgba(31,98,214,.30);
+  --hx-star:#f5b942;
+}
+
+/* ---------- shell: sidebar + content as a flex row ---------- */
+@media (min-width:769px){
+  body .page-content{display:flex;align-items:flex-start;width:100%}
+  body .content-wrapper{display:block;flex:1 1 0;min-width:0;width:auto}
+  body .sidebar-main{display:block;flex:0 0 var(--hx-sidebar-w);width:var(--hx-sidebar-w);
+    position:sticky;top:var(--hx-header-h);align-self:flex-start;
+    height:calc(100vh - var(--hx-header-h));height:calc(100dvh - var(--hx-header-h));min-height:0;overflow:visible}
+  body:not(.sidebar-xs) .sidebar-main{width:var(--hx-sidebar-w)}
+  body.sidebar-xs .sidebar-main{flex-basis:var(--hx-sidebar-w-collapsed);width:var(--hx-sidebar-w-collapsed)}
+}
+
+/* sidebar column: [search] [scrolling menu] [fixed footer] */
+body .sidebar-main .sidebar-content.hx-sidebar-inner{display:flex;flex-direction:column;height:100%;min-height:0;
+  position:static;max-height:none;overflow:hidden;background:var(--hx-nav-bg)}
+.hx-sidebar-search{flex:0 0 auto;padding:12px 12px 6px}
+.hx-sidebar-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.hx-sidebar-scroll::-webkit-scrollbar{width:6px}
+.hx-sidebar-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:6px}
+.hx-sidebar-scroll::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.3)}
+.hx-sidebar-footer{flex:0 0 auto;padding:8px 12px 12px;border-top:1px solid rgba(255,255,255,.08);background:var(--hx-nav-bg)}
+body .sidebar-main .navigation-main{padding:4px 0 16px}
+
+/* search + collapse buttons */
+.hx-search-btn,.hx-collapse-btn{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 12px;border-radius:var(--hx-radius);
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--hx-nav-text);font-size:13px;cursor:pointer;
+  transition:background .15s,border-color .15s;text-align:left}
+.hx-search-btn:hover,.hx-collapse-btn:hover{background:rgba(255,255,255,.12);color:#fff}
+.hx-search-btn:focus-visible,.hx-collapse-btn:focus-visible{outline:2px solid #8ab8ff;outline-offset:2px}
+.hx-search-btn i,.hx-collapse-btn i{font-size:16px;flex:0 0 auto}
+.hx-search-btn .hx-search-text{flex:1 1 auto;color:#9fb0d0;white-space:nowrap}
+.hx-search-btn kbd,.hx-palette kbd{font-weight:600;font-size:10.5px;line-height:1;font-family:inherit;color:#c3cfe6;background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.18);border-bottom-width:2px;border-radius:5px;padding:3px 6px}
+.hx-collapse-btn{border-color:transparent;background:rgba(255,255,255,.05)}
+.hx-collapse-btn i{transition:transform .2s}
+
+/* ---------- section headings ---------- */
+body .navigation-main>li.navigation-header.hx-section{padding:16px 20px 6px;margin:0;color:var(--hx-nav-muted);font-size:10.5px;
+  font-weight:700;letter-spacing:.9px;text-transform:uppercase}
+body .navigation-main>li.navigation-header.hx-section>i{display:none}
+
+/* ---------- rows: one consistent height / icon / padding ---------- */
+@media (min-width:769px){
+  body:not(.sidebar-xs) .navigation-main>li>a{height:var(--hx-item-h);padding:0 var(--hx-pad-x)}
+  body:not(.sidebar-xs) .navigation-main>li>a>i:first-child{font-size:var(--hx-icon);min-width:22px;margin-right:12px}
+  body:not(.sidebar-xs) .navigation-main li>ul>li>a{height:var(--hx-subitem-h)}
+}
+body .navigation-main>li>a{outline:none}
+body .navigation-main li a:focus-visible{outline:2px solid #8ab8ff;outline-offset:-2px}
+/* sub-menu: the left rail is a hairline, not a heavy box; active row = soft blue */
+body:not(.sidebar-xs) .navigation-main li>ul{margin:2px 0 6px;padding:4px 6px;background:rgba(0,0,0,.18);border-radius:var(--hx-radius)}
+body .navigation-main li>ul>li.active:not(.has-children)>a,
+body .navigation-main li>ul>li.is-current>a{background:var(--hx-nav-active-soft);color:#fff;font-weight:600}
+/* group chevron: down when closed, up when open */
+body:not(.sidebar-xs) .navigation-main>li.has-children>a:after{content:"\f282";transform:none}
+body:not(.sidebar-xs) .navigation-main>li.has-children.active>a:after{transform:rotate(180deg)}
+/* submenus never widen the sidebar */
+body .navigation-main li>ul{overflow:hidden}
+body .navigation-main a .nav-label{min-width:0}
+
+/* Favorites / Recently visited groups */
+.navigation-main li.nav-special>a>i:first-child.bi-star-fill{color:var(--hx-star)}
+.navigation-main li>ul>li.nav-empty{padding:8px 10px;color:var(--hx-nav-muted);font-size:12px;line-height:1.4;cursor:default}
+.navigation-main li>ul>li>a .fav-handle{margin-left:4px;color:#7f90b3;cursor:grab;opacity:0;font-size:13px;padding:2px;flex:0 0 auto}
+.navigation-main li>ul>li>a:hover .fav-handle,.navigation-main li>ul>li>a:focus-visible .fav-handle{opacity:.9}
+.navigation-main li>ul>li.hx-dragging{opacity:.4}
+.navigation-main li>ul>li.hx-drop-before{box-shadow:0 -2px 0 #4e9cff}
+.navigation-main li>ul>li.hx-drop-after{box-shadow:0 2px 0 #4e9cff}
+.navigation-main li>ul>li>a .favorite-star.is-favorite{color:var(--hx-star)}
+
+/* ---------- collapsed rail (icons only; tooltips + flyouts come from sidebar-flyout.js) ---------- */
+@media (min-width:769px){
+  body.sidebar-xs .sidebar-main .navigation-main>li>a{margin:3px 12px;height:var(--hx-item-h);padding:0;border-radius:var(--hx-radius)}
+  body.sidebar-xs .sidebar-main .navigation-main>li>a>i:not(.favorite-star){font-size:var(--hx-icon)}
+  body.sidebar-xs .hx-sidebar-search{padding:12px 12px 6px}
+  body.sidebar-xs .hx-search-btn{justify-content:center;padding:0;height:var(--hx-item-h)}
+  body.sidebar-xs .hx-search-btn .hx-search-text,body.sidebar-xs .hx-search-btn kbd,
+  body.sidebar-xs .hx-collapse-btn span{display:none}
+  body.sidebar-xs .hx-collapse-btn{justify-content:center;padding:0;height:var(--hx-item-h)}
+  body.sidebar-xs .hx-collapse-btn i{transform:rotate(180deg)}
+  body.sidebar-xs .sidebar-main .navigation-main>li.active:not(.has-children)>a{background:var(--hx-nav-active)}
+  body.sidebar-xs .sidebar-main .navigation-main>li.has-children.active>a{background:rgba(255,255,255,.1);box-shadow:inset 3px 0 0 #4e9cff}
+}
+
+/* ---------- mobile: off-canvas drawer ---------- */
+@media (max-width:768px){
+  body .page-content{display:block}
+  body .sidebar-main{display:block!important;position:fixed;top:0;left:0;bottom:0;height:100vh;height:100dvh;width:min(86vw,300px);
+    z-index:1060;transform:translateX(-102%);transition:transform .2s ease;box-shadow:none}
+  body.sidebar-mobile-main .sidebar-main{transform:none;box-shadow:0 0 40px rgba(0,0,0,.45)}
+  body .sidebar-main .sidebar-content.hx-sidebar-inner{padding-top:0}
+  .hx-sidebar-footer{display:none}
+  .sidebar-mobile-overlay{z-index:1050}
+}
+@media (prefers-reduced-motion:reduce){body .sidebar-main{transition:none!important}}
+
+/* ---------- Ctrl+K command palette ---------- */
+.hx-palette{position:fixed;inset:0;z-index:1200;display:none}
+.hx-palette.open{display:block}
+.hx-palette-backdrop{position:absolute;inset:0;background:rgba(10,20,45,.55)}
+.hx-palette-box{position:relative;margin:12vh auto 0;width:min(640px,calc(100vw - 24px));max-height:70vh;display:flex;flex-direction:column;
+  background:#fff;border-radius:14px;box-shadow:0 24px 64px rgba(5,12,32,.45);overflow:hidden;font-family:inherit}
+.hx-palette-input{display:flex;align-items:center;gap:10px;padding:0 16px;height:54px;border-bottom:1px solid #e5eaf3}
+.hx-palette-input>i{color:#6b7a99;font-size:17px}
+.hx-palette-input input{flex:1 1 auto;border:0;outline:0;background:transparent;font-size:15px;color:#0f2150;height:100%;box-shadow:none}
+.hx-palette-input kbd{color:#6b7a99;background:#f1f4fa;border-color:#d9e0ee}
+.hx-palette-list{list-style:none;margin:0;padding:6px;overflow-y:auto;min-height:0;flex:1 1 auto}
+.hx-palette-list .hx-pl-head{padding:10px 12px 4px;font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#8492af}
+.hx-palette-list a{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:9px;color:#1c2b4d;text-decoration:none}
+.hx-palette-list a>i{width:22px;text-align:center;color:#1f62d6;font-size:16px;flex:0 0 auto}
+.hx-palette-list .hx-pl-main{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
+.hx-palette-list .hx-pl-main b{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-palette-list .hx-pl-main small{color:#7a89a8;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hx-palette-list li.sel a,.hx-palette-list a:hover{background:#eaf1ff}
+.hx-palette-list li.sel a>i:last-child.hx-enter{opacity:1}
+.hx-palette-list .hx-enter{opacity:0;color:#6b7a99;font-size:13px;margin-left:auto}
+.hx-palette-list .hx-pl-empty{padding:26px 12px;text-align:center;color:#7a89a8;font-size:13px}
+.hx-palette-foot{display:flex;gap:16px;padding:9px 16px;border-top:1px solid #e5eaf3;background:#f7f9fd;color:#7a89a8;font-size:11.5px}
+.hx-palette-foot kbd{color:#55627f;background:#fff;border-color:#d9e0ee;margin-right:4px}
+@media (max-width:768px){.hx-palette-box{margin-top:8vh}.hx-palette-foot{display:none}}

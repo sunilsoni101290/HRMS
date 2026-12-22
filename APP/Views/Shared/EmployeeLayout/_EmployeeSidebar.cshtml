@@ -45,14 +45,51 @@
     };
     var leave = new[]
     {
+        L("My Leave Balance", "EssLeave", "Index"),
         L("Apply Leave", "LeaveApplication", "Create", null, null, "Resubmit"),
         L("My Leave History", "LeaveApplication", "EmployeeLeaves", new { employeeId }, null, "Details"),
     };
     var payroll = new[]
     {
-        L("My Payslips", "PayslipRequest", "MyPayslips"),
+        L("Finance Overview", "EssFinance", "Index"),
+        L("My Payslips", "EssFinance", "Payslips"),
+        L("Salary & CTC", "EssFinance", "Salary"),
+        L("Tax Summary", "EssFinance", "Tax"),
+        L("Loans & Advances", "EssFinance", "Loans"),
         L("Request Payslip", "PayslipRequest", "Create"),
         L("Tax Declaration", "TaxDeclaration", "MyDeclaration", null, null, "CreateOrEdit", "Details"),
+    };
+    // ---- ESS menu groups (spec: My Workspace / Attendance & Time / Leave / Payroll & Finance / Performance & Development / Employee Services).
+    // A sub-item whose action does not exist in this application is skipped (Group) - nothing here is a dummy page.
+    var workspace = new[]
+    {
+        L("Documents", "EmployeeDocument", "MyDocuments", null, null, "Details", "Create"),
+        L("Tasks", "EmployeeTask", "MyTasks", null, "tasks", "Details", "Create"),
+        L("Announcements", "Announcement", "Index", null, null, "Details"),
+        L("Notifications", "Notification", "Index"),
+    };
+    var timeAttendance = new[]
+    {
+        L("Punch In / Out", "Attendance", "Create"),
+        L("My Attendance", "Attendance", "MyAttendance"),
+        L("Attendance Calendar", "EssAttendance", "Calendar"),
+        L("Regularization", "AttendanceRegularization", "Create", null, null, "Resubmit"),
+        L("Overtime", "OvertimeRequest", "Index", null, null, "Create", "Details"),
+        L("Weekly Working Hours", "WeeklyWorkingHours", "Index"),
+        L("Comp Off", "CompOff", "MyHistory", null, null, "Details"),
+        L("Team Attendance", "TeamAttendance", "Index"),
+    };
+    var servicesList = new[]
+    {
+        L("My Requests (All)", "EssRequests", "Index"),
+        L("Payslip Requests", "PayslipRequest", "MyRequests", null, null, "Details"),
+        L("Regularization Requests", "AttendanceRegularization", "MyRequests", null, null, "Details"),
+        L("Work From Home", "WfhRequest", "MyRequests", null, null, "Create", "Details"),
+        L("On Duty", "OnDutyRequest", "MyRequests", null, null, "Create", "Details"),
+        L("Short Leave", "ShortLeaveRequest", "MyRequests", null, null, "Create", "Details"),
+        L("Helpdesk - My Tickets", "SupportTicket", "MyTickets", null, null, "Details"),
+        L("Raise Ticket / Service Request", "SupportTicket", "Create"),
+        L("FAQ", "Faq", "Browse"),
     };
     var approvals = new[]
     {
@@ -143,17 +180,14 @@
             <ul>
                 @{ var dashCur = Is("EmployeeDashboard", "Index") || path == "/employeedashboard"; }
                 @{ Leaf("Dashboard", "layout-dashboard", "EmployeeDashboard", "Index", null, null, dashCur); }
-                @{ Leaf("My Profile", "user-round", "Employee", "Details", new { id = employeeId }, null, Is("Employee", "Details")); }
-                @{ Group("Attendance", "calendar-check", null, attendance); }
+                @{ Leaf("My Profile", "user-round", "EssProfile", "Index", null, null, path.StartsWith("/essprofile")); }
+                @{ Group("My Workspace", "layout-grid", null, workspace); }
+                @{ Group("Attendance & Time", "calendar-check", null, timeAttendance); }
                 @{ Group("Leave", "calendar-days", null, leave); }
-                @{ Group("Payroll", "wallet-cards", null, payroll); }
-                @{ Leaf("Documents", "file-text", "EmployeeDocument", "MyDocuments", null, null, Is("EmployeeDocument", "MyDocuments") || Is("EmployeeDocument", "Details") || Is("EmployeeDocument", "Create")); }
-                @{ Leaf("Tasks", "list-checks", "EmployeeTask", "MyTasks", null, "tasks", Is("EmployeeTask", "MyTasks") || Is("EmployeeTask", "Details") || Is("EmployeeTask", "Create")); }
+                @{ Group("Payroll & Finance", "wallet-cards", null, payroll); }
                 @{ Group("Approvals", "square-check-big", "approvals", approvals); }
-                @{ Group("Requests", "file-input", null, requests); }
-                @{ Leaf("Training", "graduation-cap", "Training", "Index", null, null, Is("Training", "Index")); }
-                @{ Leaf("Benefits", "shield-check", "Benefits", "Index", null, null, Is("Benefits", "Index")); }
-                @{ Group("Help & Support", "circle-help", null, help); }
+                @{ Leaf("Performance & Development", "graduation-cap", "EssPerformance", "Index", null, null, path.StartsWith("/essperformance") || path.StartsWith("/essgrowth")); }
+                @{ Group("Employee Services", "life-buoy", null, servicesList); }
             </ul>
         </nav>
     </div>

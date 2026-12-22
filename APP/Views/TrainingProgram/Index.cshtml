@@ -1,0 +1,68 @@
+@using APP.Models.UI
+@model APP.Models.ProgramIndexVm
+@{
+    var r = Model.Result; var q = Model.Query; var sum = r.Summary;
+    ViewData["Title"] = "Training Programs"; ViewData["Crumbs"] = new[] { "Training Planning", "Programs" };
+    int pages = Math.Max(1, (int)Math.Ceiling(r.TotalCount / (double)Math.Max(1, r.PageSize)));
+    string Pg(int p) => Url.Action("Index", new { q.Search, q.CategoryId, q.Status, Page = p, PageSize = r.PageSize })!;
+    var header = new IndexHeaderModel { Title = "Training Programs", Icon = "bi bi-journal-bookmark",
+        Subtitle = "Reusable training curricula. Batches are created from a program.",
+        Actions = {
+            new IndexAction { Text = "Export Excel", Url = Url.Action("Export", new { q.Search, q.CategoryId, q.Status })!, Icon = "icon-file-excel", Visible = Model.CanExport },
+            new IndexAction { Text = "Add Program", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = Model.CanAdd } } };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    <div class="training-summary-cards">
+        <div class="ei-card ei-stat"><div class="ico"><i class="icon-books"></i></div><div><div class="num">@sum.Total</div><div class="lbl">Total Programs</div></div></div>
+        <div class="ei-card ei-stat ok"><div class="ico"><i class="icon-checkmark-circle"></i></div><div><div class="num">@sum.Active</div><div class="lbl">Active</div></div></div>
+        <div class="ei-card ei-stat alt"><div class="ico"><i class="icon-pencil7"></i></div><div><div class="num">@sum.Draft</div><div class="lbl">Draft</div></div></div>
+        <div class="ei-card ei-stat off"><div class="ico"><i class="icon-archive"></i></div><div><div class="num">@sum.Retired</div><div class="lbl">Retired</div></div></div>
+    </div>
+    <form method="get" asp-action="Index" class="training-filter-panel">
+        <input type="hidden" name="PageSize" value="@r.PageSize" />
+        <div class="tf-grid">
+            <div><label>Search</label><input name="Search" class="form-control" value="@q.Search" placeholder="Code or program name" /></div>
+            <div><label>Category</label><select name="CategoryId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>
+                @foreach (var c in Model.Lookups.Categories) { <option value="@c.Id" selected="@(q.CategoryId == c.Id)">@c.Name</option> }</select></div>
+            <div><label>Status</label><select name="Status" class="form-control no-search"><option value="">All</option>
+                @foreach (var s in Domain.Entities.TrainingProgramStatus.All) { <option selected="@(q.Status == s)">@s</option> }</select></div>
+            <div class="tf-actions"><button type="submit" class="btn btn-primary">Search</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+        </div>
+    </form>
+    <div class="training-table-container">
+        <div class="tt-scroll"><table class="ei-table">
+            <thead><tr><th style="width:60px">Sr. No.</th><th>Code</th><th>Program</th><th>Category</th><th>Type</th><th class="num">Days</th><th class="num">Hours</th><th class="num">Pass %</th><th class="num">Batches</th><th>Status</th><th class="act">Actions</th></tr></thead>
+            <tbody>
+                @{ int sr = (r.Page - 1) * r.PageSize + 1; }
+                @foreach (var p in r.Items)
+                {
+                    <tr>
+                        <td>@(sr++)</td><td><span class="ei-code">@p.Code</span></td>
+                        <td><a asp-action="Details" asp-route-id="@p.Id" class="text-semibold">@p.Name</a></td>
+                        <td>@p.CategoryName</td><td>@p.TypeName</td>
+                        <td class="num">@p.DurationDays</td><td class="num">@p.TotalHours.ToString("0.##")</td><td class="num">@p.PassPercentage?.ToString("0.##")</td><td class="num">@p.BatchCount</td>
+                        <td><partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="p.Status" /></td>
+                        <td class="act">
+                            <a asp-action="Details" asp-route-id="@p.Id" class="btn btn-default" title="View"><i class="icon-eye"></i></a>
+                            @if (Model.CanEdit) { <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-default" title="Edit"><i class="icon-pencil7"></i></a> }
+                        </td>
+                    </tr>
+                }
+                @if (!r.Items.Any()) { <tr><td colspan="11" class="tt-empty">No programs found.</td></tr> }
+            </tbody>
+        </table></div>
+        <div class="training-pager">
+            <span>Showing @(r.TotalCount == 0 ? 0 : (r.Page - 1) * r.PageSize + 1) - @Math.Min(r.Page * r.PageSize, r.TotalCount) of @r.TotalCount records</span>
+            <span class="tg-nav">
+                <span>Rows <select class="form-control no-search js-page-size">@foreach (var n in new[] { 10, 25, 50, 100 }) { <option value="@n" selected="@(r.PageSize == n)">@n</option> }</select></span>
+                @if (r.Page > 1) { <a class="btn btn-default btn-xs" href="@Pg(r.Page - 1)">&laquo; Prev</a> }
+                <b>Page @r.Page of @pages</b>
+                @if (r.Page < pages) { <a class="btn btn-default btn-xs" href="@Pg(r.Page + 1)">Next &raquo;</a> }
+            </span>
+        </div>
+    </div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

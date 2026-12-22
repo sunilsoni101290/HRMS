@@ -1,0 +1,43 @@
+@using Application.DTOs.Ess
+@model EssRequestsDto
+@{
+    ViewData["Title"] = "My Requests";
+    string type = ViewBag.Type as string ?? "";
+    string state = ViewBag.State as string ?? "";
+    var rows = Model.Rows.Where(r => (type == "" || r.Type == type) && (state == "" || (state == "pending" ? r.IsPending : !r.IsPending))).ToList();
+}
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4><i class="icon-list2"></i> My Requests</h4><p>Everything you have submitted, in one place. @Model.PendingCount awaiting action.</p></div>
+        <div class="ess-actions">
+            <a class="btn bg-primary" asp-controller="SupportTicket" asp-action="Create">Raise helpdesk ticket</a>
+            <a class="btn btn-default" asp-controller="SupportTicket" asp-action="MyTickets">My tickets</a>
+            <a class="btn btn-default" asp-controller="Faq" asp-action="Browse">FAQ</a>
+        </div></div>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @if (!Model.HasEmployee) { <div class="alert alert-warning">Your login is not linked to an employee record yet. Please contact HR.</div> }
+    else
+    {
+        <form method="get" class="ess-actions" style="margin-bottom:10px;flex-wrap:wrap">
+            <select name="type" class="form-control" style="width:200px" onchange="this.form.submit()">
+                <option value="">All types</option>
+                @foreach (var t in Model.Types) { <option value="@t" selected="@(t == type)">@t</option> }
+            </select>
+            <select name="state" class="form-control" style="width:160px" onchange="this.form.submit()">
+                <option value="">All</option>
+                <option value="pending" selected="@(state == "pending")">In progress</option>
+                <option value="closed" selected="@(state == "closed")">Closed</option>
+            </select>
+        </form>
+        <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Type</th><th>For</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in rows)
+            {
+                <tr><td>@r.Type</td><td>@r.Period</td><td>@r.Status</td><td>@r.SubmittedOn.ToString("dd MMM yyyy")</td>
+                    <td>@if (r.DetailsController != "") { <a class="btn btn-xs btn-default" asp-controller="@r.DetailsController" asp-action="@r.DetailsAction" asp-route-id="@r.Id">View</a> }</td></tr>
+            }
+            @if (rows.Count == 0) { <tr><td colspan="5" class="ess-empty">No requests found.</td></tr> }
+            </tbody></table></div></div>
+    }
+</div>

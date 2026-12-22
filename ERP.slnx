@@ -6,4 +6,6 @@
   <Project Path="Infrastructure/Infrastructure.csproj" />
   <Project Path="BiometricAgent/BiometricAgent.csproj" />
   <Project Path="Tests/APP.Tests/APP.Tests.csproj" />
+  <Project Path="Tests/Training.Tests/Training.Tests.csproj" />
+  <Project Path="Tests/Ess.Tests/Ess.Tests.csproj" />
 </Solution>

@@ -181,7 +181,7 @@ namespace APP.Controllers
                     dateLong = now.ToString("ddd, dd MMM yyyy", CultureInfo.InvariantCulture),
                     week = ISOWeek.GetWeekOfYear(now),
                     financialYear = fy,
-                    profileUrl = hasEmployee ? Link("Employee", "Details", new { id = d.EmployeeId }) : null,
+                    profileUrl = hasEmployee ? (Link("EssProfile", "Index") ?? Link("Employee", "Details", new { id = d.EmployeeId })) : null,
                     unreadNotifications = d.UnreadNotificationCount
                 },
                 attendance = new
@@ -208,6 +208,26 @@ namespace APP.Controllers
                     items = leaveItems,
                     applyUrl = Link("LeaveApplication", "Create"),
                     historyUrl = Link("LeaveApplication", "EmployeeLeaves") ?? Link("LeaveApplication", "Index")
+                },
+                // Header KPI strip (Employee Self Service). Every figure comes from the signed-in employee's own data.
+                kpis = new
+                {
+                    attendancePercent = d.AttendancePercent,
+                    presentDays = d.PresentDaysThisMonth,
+                    workingDays = d.WorkingDaysThisMonth,
+                    leaveBalance = d.TotalLeaveBalance,
+                    netSalary = d.RecentPayslip?.NetSalary,
+                    netSalaryMonth = d.RecentPayslip == null ? null : $"{d.RecentPayslip.MonthName} {d.RecentPayslip.Year}",
+                    payslipUrl = Link("PayslipRequest", "MyPayslips"),
+                    pendingRequests = d.PendingRequestCount,
+                    upcomingTraining = d.UpcomingTrainingCount,
+                    requestsUrl = Link("AttendanceRegularization", "MyRequests"),
+                    pendingTasks = d.PendingTaskCount,
+                    tasksUrl = Link("EmployeeTask", "MyTasks"),
+                    attendanceUrl = Link("EssAttendance", "Calendar") ?? Link("Attendance", "MyAttendance"),
+                    leaveUrl = Link("EssLeave", "Index") ?? Link("LeaveApplication", "EmployeeLeaves") ?? Link("LeaveApplication", "Index"),
+                    // Trainee-to-employee link is not available yet (Phase 5 of ESS) - the card then shows its empty state.
+                    trainingUrl = Link("EssPerformance", "Training")
                 },
                 payroll,
                 payrollLocked = d.PayrollLocked ? new
@@ -311,7 +331,7 @@ namespace APP.Controllers
             ("Work From Home",   "house",           "WfhRequest",       "MyRequests"),
             ("On Duty",          "briefcase",       "OnDutyRequest",    "MyRequests"),
             ("Short Leave",      "timer",           "ShortLeaveRequest","MyRequests"),
-            ("Attendance Calendar","calendar-days", "Attendance",       "Calendar"),
+            ("Attendance Calendar","calendar-days", "EssAttendance",  "Calendar"),
             ("Leave Approvals",  "check-check",     "LeaveApplication", "MyApprovals"),
             ("My Tasks",         "list-checks",     "EmployeeTask",     "MyTasks"),
             ("Announcements",    "megaphone",       "Announcement",     "Index"),

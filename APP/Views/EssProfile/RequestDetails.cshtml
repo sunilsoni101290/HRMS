@@ -1,0 +1,21 @@
+@using Application.DTOs.Ess
+@model ProfileChangeDetailDto
+@{ ViewData["Title"] = "Request " + Model.RequestNo; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head">
+        <div><h4><i class="icon-file-text2"></i> @Model.RequestNo <span class="ess-badge @Model.Status.ToLowerInvariant()">@Model.Status</span></h4>
+            <p>@Model.Category details &middot; submitted @Model.SubmittedOn.ToLocalTime().ToString("dd MMM yyyy HH:mm")</p></div>
+        <div class="ess-actions"><a class="btn btn-default" asp-action="MyRequests">Back</a></div>
+    </div>
+    <div class="ess-card">
+        <div class="ess-scroll"><table class="ess-table">
+            <thead><tr><th>Field</th><th>Current value</th><th>Requested value</th></tr></thead>
+            <tbody>@foreach (var i in Model.Items) { <tr><td>@i.FieldLabel</td><td class="old">@(string.IsNullOrEmpty(i.OldValue) ? "-" : i.OldValue)</td><td class="new">@(string.IsNullOrEmpty(i.NewValue) ? "(cleared)" : i.NewValue)</td></tr> }</tbody>
+        </table></div>
+        <div class="body">
+            @if (!string.IsNullOrEmpty(Model.Reason)) { <p><strong>Your reason:</strong> @Model.Reason</p> }
+            @if (Model.ReviewedOn.HasValue) { <p><strong>Reviewed:</strong> @Model.ReviewedOn.Value.ToLocalTime().ToString("dd MMM yyyy HH:mm")@(string.IsNullOrEmpty(Model.ReviewRemarks) ? "" : " - " + Model.ReviewRemarks)</p> }
+        </div>
+    </div>
+</div>

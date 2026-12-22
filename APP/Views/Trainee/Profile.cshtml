@@ -1,0 +1,133 @@
+@model APP.Models.TraineeProfileVm
+@{
+    var t = Model.T;
+    ViewData["Title"] = "Trainee Profile";
+    ViewData["Crumbs"] = new[] { "Trainee Management", "Trainee Profile" };
+    string Dt(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "";
+    string Size(long b) => b >= 1048576 ? (b / 1048576.0).ToString("0.0") + " MB" : Math.Max(1, b / 1024) + " KB";
+    bool canChange = Model.CanChangeStatus && t.Status != "Converted";
+}
+@functions {
+    // One place decides how a label/value pair and a missing value look on every detail screen.
+    Microsoft.AspNetCore.Html.IHtmlContent Item(string label, string? value) =>
+        new Microsoft.AspNetCore.Html.HtmlString(
+            "<div class=\"training-detail-item\"><div class=\"k\">" + System.Net.WebUtility.HtmlEncode(label) + "</div><div class=\"v" +
+            (string.IsNullOrWhiteSpace(value) ? " empty\">-" : "\">" + System.Net.WebUtility.HtmlEncode(value)) + "</div></div>");
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page">
+    <ul class="training-breadcrumb" style="justify-content:flex-end;margin:0 0 8px">
+        <li><a href="@Url.Content("~/")"><i class="icon-home2"></i> Home</a></li><li>Training &amp; Development</li><li>Trainee Management</li><li>Trainee Profile</li>
+    </ul>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+    <div class="training-detail-header">
+        <div>
+            <div class="td-name">@t.FullName <span class="td-code">@t.TraineeCode</span> <partial name="_TraineeBadge" model="t.Status ?? string.Empty" /></div>
+            <div class="td-sub">@(string.Join(" · ", new[] { t.TrainingCategoryName, t.BranchName, t.DepartmentName }.Where(x => !string.IsNullOrWhiteSpace(x))))</div>
+        </div>
+        <div class="td-actions">
+            <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8 position-left"></i>Back</a>
+            @if (Model.CanEdit) { <a asp-action="Edit" asp-route-id="@t.Id" class="btn btn-default"><i class="icon-pencil7 position-left"></i>Edit</a> }
+            @if (canChange) { <button type="button" class="btn btn-primary js-change-status" data-id="@t.Id" data-name="@t.FullName" data-status="@t.Status">Change Status</button> }
+            @if (Model.CanDelete && (t.Status == "Registered" || t.Status == "Discontinued"))
+            {
+                <form method="post" asp-action="Delete" asp-route-id="@t.Id" style="display:inline" onsubmit="return confirm('Delete this trainee? This is a soft delete and is audited.');">
+                    <button type="submit" class="btn btn-danger"><i class="icon-trash position-left"></i>Delete</button>@Html.AntiForgeryToken()
+                </form>
+            }
+        </div>
+    </div>
+
+    @* Tabs shown only when relevant to this record / this user. Attendance, Assessment and Stipend tabs arrive with their phases. *@
+    <ul class="training-tabs">
+        <li class="active"><a data-tab="#tab-personal">Personal Information</a></li>
+        <li><a data-tab="#tab-training">Training Details</a></li>
+        <li><a data-tab="#tab-education">Education</a></li>
+        @if (Model.CanViewDocuments) { <li><a data-tab="#tab-documents">Documents (@t.Documents.Count)</a></li> }
+        <li><a data-tab="#tab-history">History</a></li>
+    </ul>
+
+    <div class="training-tab-pane active" id="tab-personal"><div class="training-detail-grid">
+        @Item("Gender", t.Gender) @Item("Date of birth", Dt(t.DateOfBirth)) @Item("Mobile", t.Mobile)
+        @Item("Email", t.Email) @Item("Address", t.Address)
+        @Item("Emergency contact", string.Join(" ", new[] { t.EmergencyContactName, string.IsNullOrEmpty(t.EmergencyContactRelation) ? null : "(" + t.EmergencyContactRelation + ")", t.EmergencyContactPhone }.Where(x => !string.IsNullOrWhiteSpace(x))))
+    </div></div>
+
+    <div class="training-tab-pane" id="tab-training"><div class="training-detail-grid">
+        @Item("Category", t.TrainingCategoryName) @Item("Training type", t.TrainingTypeName) @Item("Legal classification", t.LegalClassification)
+        @Item("Branch", t.BranchName) @Item("Department", t.DepartmentName) @Item("Designation", t.DesignationName)
+        @Item("Reporting manager", t.ReportingManagerName) @Item("Assigned trainer", t.AssignedTrainerName) @Item("Duration", t.DurationDays.HasValue ? t.DurationDays + " days" : "")
+        @Item("Joining date", Dt(t.JoiningDate)) @Item("Training start", Dt(t.TrainingStartDate)) @Item("Expected end", Dt(t.ExpectedEndDate))
+        @Item("Actual end", Dt(t.ActualEndDate)) @Item("Remarks", t.Remarks)
+    </div></div>
+
+    <div class="training-tab-pane flush" id="tab-education">
+        <div class="training-table-container" style="border:0;margin:0"><div class="tt-scroll"><table class="ei-table">
+            <thead><tr><th>Qualification</th><th>Institute</th><th>University / Board</th><th class="num">Year</th><th class="num">%</th><th>Specialization</th></tr></thead><tbody>
+                @foreach (var e in t.Education) { <tr><td>@e.Qualification</td><td>@e.Institute</td><td>@e.UniversityBoard</td><td class="num">@e.PassingYear</td><td class="num">@e.Percentage</td><td>@e.Specialization</td></tr> }
+                @if (!t.Education.Any()) { <tr><td colspan="6" class="tt-empty">No education details recorded.</td></tr> }
+            </tbody></table></div></div>
+    </div>
+
+    @if (Model.CanViewDocuments)
+    {
+        <div class="training-tab-pane flush" id="tab-documents">
+            <div class="training-table-container" style="border:0;margin:0"><div class="tt-scroll"><table class="ei-table">
+                <thead><tr><th>Type</th><th>File</th><th class="num">Size</th><th>Uploaded</th><th>Remarks</th><th class="act">Actions</th></tr></thead><tbody>
+                    @foreach (var d in t.Documents)
+                    {
+                        <tr>
+                            <td>@d.DocumentType</td><td>@d.FileName</td><td class="num">@Size(d.FileSize)</td><td>@d.UploadedOn.ToString("dd-MMM-yyyy")</td><td>@d.Remarks</td>
+                            <td class="act">
+                                <a class="btn btn-default" asp-action="DownloadDocument" asp-route-id="@t.Id" asp-route-documentId="@d.Id" title="Download"><i class="icon-download"></i></a>
+                                @if (Model.CanDeleteDocuments)
+                                {
+                                    <form method="post" asp-action="DeleteDocument" asp-route-id="@t.Id" asp-route-documentId="@d.Id" style="display:inline" onsubmit="return confirm('Delete this document?');">
+                                        <button class="btn btn-default text-danger" title="Delete"><i class="icon-trash"></i></button>@Html.AntiForgeryToken()
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!t.Documents.Any()) { <tr><td colspan="6" class="tt-empty">No documents uploaded.</td></tr> }
+                </tbody></table></div></div>
+            @if (Model.CanUploadDocuments)
+            {
+                <form method="post" asp-action="UploadDocument" asp-route-id="@t.Id" enctype="multipart/form-data" style="padding:14px 16px;border-top:1px solid #e2e8f0">
+                    <div class="training-repeat-row doc-upload" style="margin:0">
+                        <select name="documentType" class="form-control training-form-control no-search">@foreach (var d in Application.DTOs.Training.TrainingOptions.DocumentTypes) { <option>@d</option> }</select>
+                        <input type="file" name="file" class="form-control training-form-control" required />
+                        <input name="remarks" class="form-control training-form-control" placeholder="Remarks (optional)" maxlength="300" />
+                        <button class="btn btn-primary" style="height:36px">Upload</button>
+                    </div>@Html.AntiForgeryToken()
+                </form>
+            }
+        </div>
+    }
+
+    <div class="training-tab-pane" id="tab-history">
+        @if (Model.History.Count == 0) { <span class="text-muted">No history yet.</span> }
+        else
+        {
+            <ul class="training-timeline">
+                @foreach (var h in Model.History)
+                {
+                    <li class="@h.Kind.ToLowerInvariant()">
+                        <div class="t">@h.Title</div>
+                        @if (!string.IsNullOrEmpty(h.Detail)) { <div class="d">@h.Detail</div> }
+                        <div class="m">@h.On.ToString("dd-MMM-yyyy HH:mm") @(string.IsNullOrEmpty(h.By) ? "" : "· " + h.By)</div>
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+</div>
+@if (canChange) { <partial name="_StatusModal" model='"profile"' /> }
+@section Scripts {
+    <script src="~/js/trainee-status.js" asp-append-version="true"></script>
+    <script src="~/js/training-ui.js" asp-append-version="true"></script>
+}

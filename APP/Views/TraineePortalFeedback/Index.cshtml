@@ -1,0 +1,68 @@
+﻿@model List<Application.DTOs.Training.TraineeFeedbackItem>
+@{
+    ViewData["Title"] = "Feedback";
+    string Stars(int n) => n <= 0 ? "-" : new string('*', n) + " (" + n + "/5)";
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>Feedback</h3><p>Tell us how your training is going. Your feedback helps improve the programs.</p></div></div>
+
+<div class="tp-card">
+    @if (Model.Count == 0) { <div class="tp-empty">You are not enrolled in any batch yet.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Program / batch</th><th>Batch status</th><th>Content</th><th>Trainer</th><th>Facility</th><th>Overall</th><th>Feedback</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var f in Model)
+            {
+                <tr>
+                    <td><b>@f.ProgramName</b><br /><small class="text-muted">@f.BatchName</small></td>
+                    <td>@f.BatchStatus</td>
+                    <td>@Stars(f.ContentRating)</td><td>@Stars(f.TrainerRating)</td><td>@Stars(f.FacilityRating)</td><td>@Stars(f.OverallRating)</td>
+                    <td>@if (f.Submitted) { <span class="tp-pill">Submitted</span> @if (f.SubmittedOn.HasValue) { <br /><small class="text-muted">@f.SubmittedOn.Value.ToLocalTime().ToString("dd-MMM-yyyy")</small> } } else { <span class="tp-pill warn">Pending</span> }
+                        @if (!string.IsNullOrEmpty(f.Note)) { <br /><small class="text-muted">@f.Note</small> }</td>
+                    <td class="text-right">
+                        @if (f.CanSubmit)
+                        {
+                            <button type="button" class="btn btn-primary btn-xs js-fb" data-batch="@f.BatchId" data-title="@(f.ProgramName + " - " + f.BatchName)" data-c="@f.ContentRating" data-t="@f.TrainerRating" data-f="@f.FacilityRating" data-o="@f.OverallRating" data-rec="@(f.WouldRecommend == true ? "yes" : f.WouldRecommend == false ? "no" : "")" data-comments="@f.Comments">@(f.Submitted ? "Edit" : "Give feedback")</button>
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
+
+<div class="modal fade" id="mdlFb" tabindex="-1"><div class="modal-dialog"><form asp-action="Save" method="post" class="modal-content">
+    <input type="hidden" name="BatchId" id="fbBatch" />
+    <div class="modal-header"><button type="button" class="close" data-dismiss="modal">&times;</button><h4 class="modal-title" id="fbTitle">Feedback</h4></div>
+    <div class="modal-body">
+        <div class="row">
+            <div class="col-sm-6 form-group"><label>Content</label><select name="ContentRating" id="fbC" class="form-control" required><option value="">Rate</option><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - Average</option><option value="2">2 - Poor</option><option value="1">1 - Very poor</option></select></div>
+            <div class="col-sm-6 form-group"><label>Trainer</label><select name="TrainerRating" id="fbT" class="form-control" required><option value="">Rate</option><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - Average</option><option value="2">2 - Poor</option><option value="1">1 - Very poor</option></select></div>
+            <div class="col-sm-6 form-group"><label>Facility</label><select name="FacilityRating" id="fbF" class="form-control" required><option value="">Rate</option><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - Average</option><option value="2">2 - Poor</option><option value="1">1 - Very poor</option></select></div>
+            <div class="col-sm-6 form-group"><label>Overall</label><select name="OverallRating" id="fbO" class="form-control" required><option value="">Rate</option><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - Average</option><option value="2">2 - Poor</option><option value="1">1 - Very poor</option></select></div>
+        </div>
+        <div class="form-group"><label>Would you recommend this training?</label>
+            <select name="WouldRecommend" id="fbR" class="form-control"><option value="">No answer</option><option value="true">Yes</option><option value="false">No</option></select></div>
+        <div class="form-group"><label>Comments</label><textarea name="Comments" id="fbComments" class="form-control" rows="3" maxlength="1000"></textarea></div>
+    </div>
+    <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save feedback</button></div>
+</form></div></div>
+
+@section Scripts {
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            $('.js-fb').on('click', function () {
+                var b = $(this);
+                $('#fbBatch').val(b.data('batch')); $('#fbTitle').text(b.data('title'));
+                $('#fbC').val(b.data('c') || ''); $('#fbT').val(b.data('t') || ''); $('#fbF').val(b.data('f') || ''); $('#fbO').val(b.data('o') || '');
+                var r = b.data('rec'); $('#fbR').val(r === 'yes' ? 'true' : (r === 'no' ? 'false' : ''));
+                $('#fbComments').val(b.attr('data-comments') || '');
+                $('#mdlFb').modal('show');
+            });
+        });
+    </script>
+}

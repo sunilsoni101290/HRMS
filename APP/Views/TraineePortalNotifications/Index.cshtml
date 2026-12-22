@@ -1,0 +1,28 @@
+﻿@model Application.DTOs.Training.TraineeNotificationsPage
+@{
+    ViewData["Title"] = "Notifications";
+    bool unreadOnly = ViewBag.UnreadOnly == true;
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>Notifications</h3><p>@(Model.Unread == 0 ? "You are all caught up." : Model.Unread + " unread")</p></div>
+    <div style="margin-left:auto;display:flex;gap:8px">
+        <a asp-action="Index" asp-route-unreadOnly="@(!unreadOnly)" class="btn btn-default">@(unreadOnly ? "Show all" : "Unread only")</a>
+        @if (Model.Unread > 0) { <form asp-action="ReadAll" method="post" style="display:inline"><button type="submit" class="btn btn-primary">Mark all as read</button></form> }
+    </div></div>
+
+<div class="tp-card">
+    @if (Model.Items.Count == 0) { <div class="tp-empty">@(unreadOnly ? "No unread notifications." : "Nothing here yet. You will be notified about assignments, exams, decisions, stipend and certificates.")</div> }
+    else
+    {
+        foreach (var n in Model.Items)
+        {
+            var target = Url.Action("Open", new { id = n.Id, to = n.LinkUrl });
+            <a href="@target" style="display:block;padding:10px 12px;border-bottom:1px solid #eef1f6;color:inherit;text-decoration:none;@(n.IsRead ? "" : "background:#f3f7ff;")">
+                <div><span class="tp-pill info">@n.Category</span> <b>@n.Title</b>@if (!n.IsRead) { <span class="tp-pill warn" style="margin-left:6px">New</span> }</div>
+                @if (!string.IsNullOrEmpty(n.Message)) { <div class="text-muted" style="margin-top:2px">@n.Message</div> }
+                <small class="text-muted">@n.EventOn.ToLocalTime().ToString("dd-MMM-yyyy hh:mm tt")</small>
+            </a>
+        }
+    }
+</div>

@@ -1,0 +1,27 @@
+@using Application.DTOs.Performance
+@model List<AppraisalDto>
+@{ ViewData["Title"] = "Cycle appraisals"; string cycleId = ViewBag.CycleId as string ?? ""; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>Cycle appraisals</h4></div><div class="ess-actions"><a class="btn btn-default" asp-action="Cycles">Back</a></div></div>
+    @await Html.PartialAsync("~/Views/EssPerformance/_Flash.cshtml")
+    <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+        <thead><tr><th>Employee</th><th>Status</th><th>Goals</th><th>Self</th><th>Manager</th><th>Final</th><th>HR review</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model)
+        {
+            <tr><td>@a.EmployeeName</td><td>@a.Status</td><td>@a.GoalProgress%</td><td>@(a.SelfRating?.ToString() ?? "—")</td><td>@(a.ManagerRating?.ToString() ?? "—")</td><td>@(a.FinalRating?.ToString() ?? "—")</td>
+                <td>@if (a.CanHr)
+                    {
+                        <form asp-action="Finalize" method="post" style="display:flex;gap:4px" data-once="1">
+                            <input type="hidden" name="id" value="@a.Id" /><input type="hidden" name="cycleId" value="@cycleId" />
+                            <select name="rating" class="form-control input-xs" style="width:70px" required><option value="">-</option>@for (var i = 1; i <= 5; i++) { <option value="@i">@i</option> }</select>
+                            <input name="remarks" class="form-control input-xs" placeholder="Remarks" maxlength="2000" />
+                            <button class="btn btn-xs bg-primary" data-confirm="Finalise this appraisal?">Finalise</button>
+                        </form>
+                    }</td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="7" class="ess-empty">No appraisals in this cycle (open it to create them).</td></tr> }
+        </tbody></table></div></div>
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

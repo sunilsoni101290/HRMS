@@ -1,0 +1,66 @@
+﻿@using APP.Models.UI
+@model List<Application.DTOs.Training.AssignmentListItem>
+@{
+    ViewData["Title"] = "Training Assignments";
+    ViewData["Crumbs"] = new[] { "Training", "Assignments" };
+    bool canAdd = ViewBag.CanAdd == true, canEdit = ViewBag.CanEdit == true, canDelete = ViewBag.CanDelete == true;
+    var batches = (List<Application.DTOs.Training.AssignmentBatchOption>)ViewBag.Batches;
+    string batchId = ViewBag.BatchId as string ?? "", status = ViewBag.Status as string ?? "";
+    string Pill(string s) => s switch { "Published" => "label-success", "Draft" => "label-default", _ => "label-warning" };
+    var header = new IndexHeaderModel
+    {
+        Title = "Training Assignments",
+        Subtitle = "Give tasks to the trainees of a batch, review their submissions and grade them. Trainees see an assignment only when it is Published.",
+        Icon = "bi bi-pencil-square",
+        Actions = { new IndexAction { Text = "New Assignment", Url = Url.Action("Create")!, Style = "primary", Icon = "icon-plus22", Visible = canAdd } }
+    };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    <form method="get" class="form-inline" style="margin-bottom:10px">
+        <select name="batchId" class="form-control" style="max-width:320px">
+            <option value="" selected="@(batchId == "")">All batches</option>
+            @foreach (var b in batches) { <option value="@b.Id" selected="@(batchId == b.Id)">@b.Label</option> }
+        </select>
+        <select name="status" class="form-control">
+            <option value="" selected="@(status == "")">All statuses</option>
+            @foreach (var s in new[] { "Draft", "Published", "Closed" }) { <option value="@s" selected="@(status == s)">@s</option> }
+        </select>
+        <input type="text" name="search" value="@ViewBag.Search" class="form-control" placeholder="Title or code" />
+        <button type="submit" class="btn btn-primary">Search</button>
+        <a asp-action="Index" class="btn btn-default">Reset</a>
+    </form>
+
+    <div class="panel panel-flat">
+        <table class="table table-bordered table-hover">
+            <thead><tr><th>Code</th><th>Title</th><th>Program / batch</th><th>Due</th><th>Max</th><th>Status</th><th>Submitted</th><th>Graded</th><th style="width:230px">Actions</th></tr></thead>
+            <tbody>
+                @if (Model.Count == 0) { <tr><td colspan="9" class="text-center text-muted">No assignments found.</td></tr> }
+                @foreach (var a in Model)
+                {
+                    <tr>
+                        <td>@a.Code</td>
+                        <td>@a.Title</td>
+                        <td>@a.ProgramName<br /><small class="text-muted">@a.BatchName</small></td>
+                        <td>@a.DueDate.ToString("dd-MMM-yyyy HH:mm")</td>
+                        <td>@a.MaxMarks.ToString("0.##")</td>
+                        <td><span class="label @Pill(a.Status)">@a.Status</span></td>
+                        <td>@a.Submitted / @a.Enrolled</td>
+                        <td>@a.Graded</td>
+                        <td>
+                            <a asp-action="Submissions" asp-route-id="@a.Id" class="btn btn-primary btn-xs">Submissions</a>
+                            @if (canEdit) { <a asp-action="Edit" asp-route-id="@a.Id" class="btn btn-default btn-xs">Edit</a> }
+                            @if (canDelete && a.Submitted == 0)
+                            {
+                                <form asp-action="Delete" asp-route-id="@a.Id" method="post" style="display:inline" onsubmit="return confirm('Delete this assignment?');"><button type="submit" class="btn btn-danger btn-xs">Delete</button></form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

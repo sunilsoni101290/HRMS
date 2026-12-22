@@ -144,6 +144,8 @@ builder.Services.AddControllers(options =>
         // Phase 9 (Validation) - global FluentValidation pass, additive
         // for every controller (see API/Filters/FluentValidationActionFilter.cs).
         options.Filters.Add<API.Filters.FluentValidationActionFilter>();
+        // Security: actingUserId/tenantId action arguments always come from the JWT, never from the caller.
+        options.Filters.Add<API.Filters.JwtIdentityArgumentFilter>();
     })
     .AddJsonOptions(options =>
     {
@@ -312,6 +314,33 @@ builder.Services.AddScoped<IDropdownService,DropdownService>();
 builder.Services.AddScoped<IDropdownSearchService, DropdownSearchService>();
 builder.Services.AddScoped<Application.Interfaces.IBranchEmployeeService, Application.Services.BranchEmployeeService>();
 builder.Services.AddScoped<Application.Interfaces.Payroll.IPayrollMatrixReportService, Application.Services.PayrollService.PayrollMatrixReportService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingMasterService, Application.Services.Training.TrainingMasterService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeService, Application.Services.Training.TraineeService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineePortalService, Application.Services.Training.TraineePortalService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeAccessService, Application.Services.Training.TraineeAccessService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeSelfService, Application.Services.Training.TraineeSelfService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeEnrollmentAdminService, Application.Services.Training.TraineeEnrollmentAdminService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeLearningService, Application.Services.Training.TraineeLearningService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeAttendanceCorrectionAdminService, Application.Services.Training.TraineeAttendanceCorrectionAdminService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeCourseworkService, Application.Services.Training.TraineeCourseworkService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingAssignmentAdminService, Application.Services.Training.TrainingAssignmentAdminService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeExamService, Application.Services.Training.TraineeExamService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingExamAdminService, Application.Services.Training.TrainingExamAdminService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeOutcomeService, Application.Services.Training.TraineeOutcomeService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeStipendService, Application.Services.Training.TraineeStipendService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITraineeNotificationService, Application.Services.Training.TraineeNotificationService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingPlanningService, Application.Services.Training.TrainingPlanningService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingOperationsService, Application.Services.Training.TrainingOperationsService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingStipendService, Application.Services.Training.TrainingStipendService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingCompletionService, Application.Services.Training.TrainingCompletionService>();
+builder.Services.AddScoped<Application.Interfaces.Ess.IProfileChangeService, Application.Services.Ess.ProfileChangeService>();
+builder.Services.AddScoped<Application.Interfaces.Ess.IEssAttendanceService, Application.Services.Ess.EssAttendanceService>();
+builder.Services.AddScoped<Application.Interfaces.Ess.IEssLeaveService, Application.Services.Ess.EssLeaveService>();
+builder.Services.AddScoped<Application.Interfaces.Ess.IEssFinanceService, Application.Services.Ess.EssFinanceService>();
+builder.Services.AddScoped<Application.Interfaces.Ess.IEssGrowthService, Application.Services.Ess.EssGrowthService>();
+builder.Services.AddScoped<Application.Interfaces.Ess.IEssRequestsService, Application.Services.Ess.EssRequestsService>();
+builder.Services.AddScoped<Application.Interfaces.Performance.IPerformanceService, Application.Services.Performance.PerformanceService>();
+builder.Services.AddScoped<Application.Interfaces.Training.ITrainingReportService, Application.Services.Training.TrainingReportService>();
 builder.Services.AddScoped<IShiftService, ShiftService>();
 builder.Services.AddScoped<IEmployeeShiftMappingService, EmployeeShiftMappingService>();
 builder.Services.AddScoped<IHolidayGroupService, HolidayGroupService>();
@@ -460,7 +489,13 @@ builder.Services.AddHostedService<API.BackgroundServices.HistoricalAttendanceSyn
 // ======================================================
 builder.Services.AddEndpointsApiExplorer();
 
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(c =>
+{
+    // Several DTOs share a short name across namespaces (PayslipDto, StipendAssignmentDto, AttendanceRowDto...). Full-name schema ids stop
+    // Swagger failing with "Conflicting schemaIds"; the first action wins if two actions ever share a method + path.
+    c.CustomSchemaIds(type => (type.FullName ?? type.Name).Replace("+", "."));
+    c.ResolveConflictingActions(descriptions => descriptions.First());
+});
 
 var app = builder.Build();
 

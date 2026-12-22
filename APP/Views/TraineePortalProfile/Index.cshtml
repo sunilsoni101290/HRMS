@@ -1,0 +1,83 @@
+﻿@model Application.DTOs.Training.TraineeProfileFullDto
+@{
+    ViewData["Title"] = "My Profile";
+    string D(DateTime? d) => d.HasValue ? d.Value.ToString("dd-MMM-yyyy") : "-";
+    string V(string? s) => string.IsNullOrWhiteSpace(s) ? "-" : s;
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>My Profile</h3><p>Your registration details. You can update your contact details; everything else is maintained by HR.</p></div></div>
+
+<div class="tp2-two">
+    <div class="tp-card">
+        <h4>Contact details <span class="tp-note">Editable</span></h4>
+        <form asp-controller="TraineePortalProfile" asp-action="Update" method="post" autocomplete="off">
+            <div class="tp2-form">
+                <div><label>Trainee code</label><div class="ro">@Model.TraineeCode</div></div>
+                <div><label>Full name</label><div class="ro">@Model.FullName</div></div>
+                <div><label>Gender</label><div class="ro">@V(Model.Gender)</div></div>
+                <div><label>Date of birth</label><div class="ro">@D(Model.DateOfBirth)</div></div>
+                <div><label>Mobile</label><input type="text" name="Mobile" value="@Model.Mobile" class="form-control" maxlength="20" /></div>
+                <div><label>Email</label><input type="email" name="Email" value="@Model.Email" class="form-control" maxlength="150" /></div>
+                <div class="full"><label>Address</label><textarea name="Address" class="form-control" rows="2" maxlength="500">@Model.Address</textarea></div>
+                <div><label>Emergency contact name</label><input type="text" name="EmergencyContactName" value="@Model.EmergencyContactName" class="form-control" maxlength="150" /></div>
+                <div><label>Emergency contact phone</label><input type="text" name="EmergencyContactPhone" value="@Model.EmergencyContactPhone" class="form-control" maxlength="20" /></div>
+                <div><label>Relation</label><input type="text" name="EmergencyContactRelation" value="@Model.EmergencyContactRelation" class="form-control" maxlength="50" /></div>
+            </div>
+            <div style="margin-top:12px"><button type="submit" class="btn btn-primary">Save changes</button></div>
+        </form>
+    </div>
+
+    <div class="tp-card">
+        <h4>Training details <span class="tp-pill info">@Model.Status</span></h4>
+        <dl class="tp-kv">
+            <dt>Category</dt><dd>@V(Model.Category)</dd>
+            <dt>Training type</dt><dd>@V(Model.TrainingType)</dd>
+            <dt>Classification</dt><dd>@V(Model.LegalClassification)</dd>
+            <dt>Branch</dt><dd>@V(Model.Branch)</dd>
+            <dt>Department</dt><dd>@V(Model.Department)</dd>
+            <dt>Designation</dt><dd>@V(Model.Designation)</dd>
+            <dt>Assigned trainer</dt><dd>@V(Model.Trainer)</dd>
+            <dt>Joining date</dt><dd>@D(Model.JoiningDate)</dd>
+            <dt>Training start</dt><dd>@D(Model.TrainingStartDate)</dd>
+            <dt>Expected end</dt><dd>@D(Model.ExpectedEndDate)</dd>
+        </dl>
+        <p class="tp-note" style="margin-top:10px">To correct your name, date of birth or training details, please contact HR.</p>
+    </div>
+</div>
+
+<div class="tp2-two">
+    <div class="tp-card">
+        <h4>Education</h4>
+        @if (Model.Education.Count == 0) { <div class="tp-empty">No education details recorded.</div> }
+        else
+        {
+            <table class="tp2-tbl">
+                <thead><tr><th>Qualification</th><th>Institute / Board</th><th>Year</th><th>%</th></tr></thead>
+                <tbody>
+                @foreach (var e in Model.Education)
+                {
+                    <tr><td>@e.Qualification@(string.IsNullOrWhiteSpace(e.Specialization) ? "" : " - " + e.Specialization)</td><td>@V(e.Institute)<br /><small class="text-muted">@e.UniversityBoard</small></td><td>@(e.PassingYear?.ToString() ?? "-")</td><td>@(e.Percentage?.ToString("0.##") ?? "-")</td></tr>
+                }
+                </tbody>
+            </table>
+        }
+    </div>
+    <div class="tp-card">
+        <h4>Documents on file</h4>
+        @if (Model.Documents.Count == 0) { <div class="tp-empty">No documents uploaded.</div> }
+        else
+        {
+            <table class="tp2-tbl">
+                <thead><tr><th>Type</th><th>File</th><th>Uploaded</th></tr></thead>
+                <tbody>
+                @foreach (var d in Model.Documents)
+                {
+                    <tr><td>@d.DocumentType</td><td>@d.FileName</td><td>@D(d.UploadedOn)</td></tr>
+                }
+                </tbody>
+            </table>
+        }
+        <p class="tp-note" style="margin-top:8px">Documents are uploaded by HR. Contact HR to add or replace one.</p>
+    </div>
+</div>

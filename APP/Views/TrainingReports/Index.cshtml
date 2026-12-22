@@ -1,0 +1,44 @@
+@using APP.Models.UI
+@model APP.Models.TrainingReportsVm
+@{
+    var q = Model.Query; var r = Model.Result; var lk = Model.Lookups;
+    ViewData["Title"] = "Training Reports"; ViewData["Crumbs"] = new[] { "Reports" };
+    var header = new IndexHeaderModel { Title = "Training Reports", Icon = "bi bi-file-earmark-bar-graph",
+        Subtitle = "Pick a report, narrow it with filters, view it here or export to Excel. Date filter applies to the report's own date (joining, effective, issue, period or batch dates).",
+        Actions = { new IndexAction { Text = "Export Excel", Url = Url.Action("Export", new { q.Type, q.From, q.To, q.BranchId, q.DepartmentId, q.ProgramId, q.BatchId, q.Status })!, Icon = "icon-file-excel", Visible = Model.CanExport && r != null } } };
+    string Sel(string? a, string? b) => a == b ? "selected" : "";
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    @if (!string.IsNullOrEmpty(Model.Error)) { <div class="alert alert-danger">@Model.Error</div> }
+    <form method="get" asp-action="Index" class="training-filter-panel"><div class="tf-grid">
+        <div><label>Report <span class="req">*</span></label><select name="Type" class="form-control js-searchable" data-placeholder="Select report" required><option value="">Select report</option>
+            @foreach (var t in lk.Types) { <option value="@t.Key" selected="@(q.Type == t.Key)">@t.Name</option> }</select></div>
+        <div><label>From</label><input type="date" name="From" class="form-control" value="@q.From?.ToString("yyyy-MM-dd")" /></div>
+        <div><label>To</label><input type="date" name="To" class="form-control" value="@q.To?.ToString("yyyy-MM-dd")" /></div>
+        <div><label>Branch</label><select name="BranchId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>@foreach (var x in lk.Branches) { <option value="@x.Id" selected="@(q.BranchId == x.Id)">@x.Name</option> }</select></div>
+        <div><label>Department</label><select name="DepartmentId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>@foreach (var x in lk.Departments) { <option value="@x.Id" selected="@(q.DepartmentId == x.Id)">@x.Name</option> }</select></div>
+        <div><label>Program</label><select name="ProgramId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>@foreach (var x in lk.Programs) { <option value="@x.Id" selected="@(q.ProgramId == x.Id)">@x.Name</option> }</select></div>
+        <div><label>Batch</label><select name="BatchId" class="form-control js-searchable" data-placeholder="All"><option value="">All</option>@foreach (var x in lk.Batches) { <option value="@x.Id" selected="@(q.BatchId == x.Id)">@x.Name</option> }</select></div>
+        <div><label>Trainee status</label><select name="Status" class="form-control no-search"><option value="">All</option>@foreach (var s in new[] { "Registered", "In Training", "On Hold", "Extended", "Completed", "Failed", "Discontinued", "Converted" }) { <option selected="@(q.Status == s)">@s</option> }</select></div>
+        <div class="tf-actions"><button type="submit" class="btn btn-primary">Run Report</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+    </div></form>
+    <div class="training-report-note">Filters that a report does not use are ignored (for example trainee status on a batch report).</div>
+    @if (r == null && string.IsNullOrEmpty(Model.Error)) { <div class="training-table-container"><div class="tt-empty" style="padding:28px;text-align:center">Select a report and click Run Report.</div></div> }
+    @if (r != null)
+    {
+        <div class="training-table-container"><div class="tt-scroll"><table class="ei-table">
+            <thead><tr><th style="width:60px">Sr. No.</th>@foreach (var c in r.Columns) { <th>@c</th> }</tr></thead>
+            <tbody>
+                @{ int sr = 1; }
+                @foreach (var row in r.Rows) { <tr><td>@(sr++)</td>@foreach (var cell in row) { <td>@cell</td> }</tr> }
+                @if (!r.Rows.Any()) { <tr><td colspan="@(r.Columns.Count + 1)" class="tt-empty">No records for these filters.</td></tr> }
+            </tbody></table></div>
+            <div class="training-pager"><span>@r.Title · @r.Rows.Count rows@(r.Truncated ? " (limited to the first 5000 - narrow the filters)" : "") · generated @r.GeneratedOn.ToString("dd-MMM-yyyy HH:mm")</span></div>
+        </div>
+    }
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

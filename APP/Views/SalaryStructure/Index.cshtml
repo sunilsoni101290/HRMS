@@ -32,7 +32,7 @@
     <div class="panel-body">
         <div class="row">
             <div class="col-md-4">
-                <input type="text" id="searchInput" class="form-control" placeholder="Search employee..." />
+                <input type="text" id="searchInput" class="form-control" placeholder="Search by employee name or code..." />
             </div>
         </div>
     </div>
@@ -59,7 +59,7 @@
                     {
                         <tr>
                             <td>@sr</td>
-                            <td><strong>@item.EmployeeName</strong></td>
+                            <td><strong>@item.EmployeeName</strong>@if (!string.IsNullOrWhiteSpace(item.EmployeeCode)) { <br /><small class="text-muted">@item.EmployeeCode</small> }</td>
                             <td>@item.EffectiveFrom.ToString("dd MMM yyyy")</td>
                             <td class="text-center"><span class="label bg-info">@item.ComponentCount</span></td>
                             <td class="text-right text-success">₹ @item.TotalEarnings.ToString("N2")</td>

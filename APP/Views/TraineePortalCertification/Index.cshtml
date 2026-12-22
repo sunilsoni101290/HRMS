@@ -1,0 +1,61 @@
+﻿@model Application.DTOs.Training.TraineeCertificationPage
+@{
+    ViewData["Title"] = "Certification";
+    string Pill(string s) => s switch { "Completed" => "", "Issued" => "", "In Progress" => "info", "Extended" => "warn", "On Hold" => "warn", _ => "bad" };
+    string Tick(bool b) => b ? "Met" : "Not met";
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>Certification</h3><p>Your completion progress and certificates. Completion is decided by the training team.</p></div></div>
+
+<div class="tp-card" style="margin-bottom:14px">
+    <h4>Completion progress</h4>
+    @if (Model.Completions.Count == 0) { <div class="tp-empty">Your completion status will appear here once the training team evaluates your batch.</div> }
+    else
+    {
+        foreach (var c in Model.Completions)
+        {
+            <div style="border:1px solid #e3e8f0;border-radius:10px;padding:10px 12px;margin-bottom:10px">
+                <div><b>@c.ProgramName</b> <small class="text-muted">@c.BatchName</small> <span class="tp-pill @Pill(c.Status)">@c.Status</span>
+                    @if (c.CompletionDate.HasValue) { <small class="text-muted"> | Completed on @c.CompletionDate.Value.ToString("dd-MMM-yyyy")</small> }
+                    @if (!string.IsNullOrEmpty(c.Grade)) { <small> | Grade <b>@c.Grade</b></small> }</div>
+                <table class="tp2-tbl" style="margin-top:6px">
+                    <thead><tr><th>Criterion</th><th>Your status</th><th>Result</th></tr></thead>
+                    <tbody>
+                        <tr><td>Attendance</td><td>@c.AttendancePercentage.ToString("0.#")% (@c.SessionsAttended of @c.SessionsHeld sessions)</td><td><span class="tp-pill @(c.AttendanceMet ? "" : "warn")">@Tick(c.AttendanceMet)</span></td></tr>
+                        <tr><td>Sessions</td><td>@c.PendingSessions session(s) pending</td><td><span class="tp-pill @(c.SessionsMet ? "" : "warn")">@Tick(c.SessionsMet)</span></td></tr>
+                        <tr><td>Assessments</td><td>@c.AssessmentsPassed of @c.AssessmentsTotal passed</td><td><span class="tp-pill @(c.AssessmentMet ? "" : "warn")">@Tick(c.AssessmentMet)</span></td></tr>
+                        <tr><td>Practical</td><td>-</td><td><span class="tp-pill @(c.PracticalMet ? "" : "warn")">@Tick(c.PracticalMet)</span></td></tr>
+                        <tr><td>Trainer approval</td><td>-</td><td><span class="tp-pill @(c.TrainerApproved ? "" : "warn")">@(c.TrainerApproved ? "Approved" : "Pending")</span></td></tr>
+                    </tbody>
+                </table>
+                @if (!string.IsNullOrEmpty(c.Remarks)) { <div class="text-muted" style="margin-top:6px"><small>Remarks: @c.Remarks</small></div> }
+            </div>
+        }
+    }
+</div>
+
+<div class="tp-card">
+    <h4>My certificates</h4>
+    @if (Model.Certificates.Count == 0) { <div class="tp-empty">No certificate has been issued to you yet.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Certificate no.</th><th>Program / batch</th><th>Completed</th><th>Issued</th><th>Grade</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.Certificates)
+            {
+                <tr>
+                    <td><b>@c.CertificateNumber</b><br /><small class="text-muted">Verification code @c.VerificationCode</small></td>
+                    <td>@c.ProgramName<br /><small class="text-muted">@c.BatchName</small></td>
+                    <td>@c.CompletionDate.ToString("dd-MMM-yyyy")</td>
+                    <td>@c.IssuedOn.ToLocalTime().ToString("dd-MMM-yyyy")</td>
+                    <td>@c.Grade</td>
+                    <td><span class="tp-pill @Pill(c.Status == "Issued" ? "Issued" : "Cancelled")">@c.Status</span></td>
+                    <td class="text-right"><a asp-action="Certificate" asp-route-id="@c.Id" class="btn btn-primary btn-xs">View / Print</a></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>

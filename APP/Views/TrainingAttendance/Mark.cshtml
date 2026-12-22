@@ -1,0 +1,39 @@
+@model APP.Models.AttendanceMarkVm
+@{
+    var s = Model.Sheet; bool can = Model.CanEdit && s.CanMark;
+    ViewData["Title"] = "Mark Attendance"; ViewData["Crumbs"] = new[] { "Training Operations", "Attendance", "Mark" };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="attPage">
+    <ul class="training-breadcrumb" style="justify-content:flex-end;margin:0 0 8px"><li>Training &amp; Development</li><li>Attendance</li><li>@s.SessionCode</li></ul>
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="training-detail-header"><div><div class="td-name">@s.Title <span class="td-code">@s.SessionCode</span> <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="s.SessionStatus" /></div>
+        <div class="td-sub">@s.BatchName (@s.BatchCode) · @s.SessionDate.ToString("dd-MMM-yyyy") · @s.StartTime - @s.EndTime</div></div>
+        <div class="td-actions"><a asp-action="Index" asp-route-batchId="@s.BatchId" class="btn btn-default"><i class="icon-arrow-left8 position-left"></i>Back</a></div></div>
+    @if (!string.IsNullOrEmpty(s.LockReason) && !s.CanMark) { <div class="alert alert-warning">@s.LockReason</div> }
+    <form method="post" asp-action="Save">
+        <input type="hidden" name="sessionId" value="@s.SessionId" /><input type="hidden" name="batchId" value="@s.BatchId" />
+        <div class="training-table-container">
+            @if (can) { <div style="padding:10px 16px;border-bottom:1px solid #e2e8f0;display:flex;gap:8px;align-items:center"><b>Mark all:</b>
+                <button type="button" class="btn btn-default js-mark-all" data-status="Present">Present</button><button type="button" class="btn btn-default js-mark-all" data-status="Absent">Absent</button></div> }
+            <div class="tt-scroll"><table class="ei-table training-mark-table">
+                <thead><tr><th style="width:60px">Sr. No.</th><th>Trainee Code</th><th>Name</th><th style="width:170px">Status</th><th>Remarks</th></tr></thead>
+                <tbody>
+                    @for (int i = 0; i < s.Rows.Count; i++)
+                    {
+                        var r = s.Rows[i];
+                        <tr><td>@(i + 1)<input type="hidden" name="rows[@i].TraineeId" value="@r.TraineeId" /></td><td><span class="ei-code">@r.TraineeCode</span></td><td>@r.FullName</td>
+                            <td>@if (can) { <select name="rows[@i].Status" class="form-control no-search js-att-status"><option value="">- Not marked -</option>
+                                    @foreach (var st in Domain.Entities.TrainingAttendanceStatus.All) { <option selected="@(r.Status == st)">@st</option> }</select> }
+                                else if (!string.IsNullOrEmpty(r.Status)) { <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="r.Status" /> } else { <span class="text-muted">Not marked</span> }</td>
+                            <td>@if (can) { <input name="rows[@i].Remarks" class="form-control" maxlength="300" value="@r.Remarks" /> } else { @r.Remarks }</td></tr>
+                    }
+                    @if (!s.Rows.Any()) { <tr><td colspan="5" class="tt-empty">No enrolled trainees in this batch.</td></tr> }
+                </tbody></table></div>
+        </div>
+        @if (can) { <div class="training-action-footer"><a asp-action="Index" asp-route-batchId="@s.BatchId" class="btn btn-default">Cancel</a><button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>Save Attendance</button></div> }
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script><script src="~/js/training-ops.js" asp-append-version="true"></script> }

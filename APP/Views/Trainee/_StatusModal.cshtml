@@ -1,0 +1,30 @@
+@* Change-status dialog shared by the status screen and the profile. Posts to Trainee/ChangeStatus (anti-forgery, TRAINEE_STATUS Edit). *@
+@model string
+<div class="modal fade" id="stModal" tabindex="-1" role="dialog" data-backdrop="static">
+    <div class="modal-dialog"><div class="modal-content">
+        <form method="post" asp-controller="Trainee" asp-action="ChangeStatus">
+            <input type="hidden" name="id" id="stId" />
+            <input type="hidden" name="returnTo" value="@Model" />
+            <div class="modal-header bg-primary">
+                <button type="button" class="close" data-dismiss="modal">&times;</button>
+                <h5 class="modal-title">Change Status - <span id="stName"></span></h5>
+            </div>
+            <div class="modal-body training-modal-body">
+                <p class="text-muted">Current status: <b id="stCurrent"></b>. Only valid transitions are accepted; every change is kept in the status history.</p>
+                <div class="training-form-group"><label class="training-form-label">New status <span class="text-danger">*</span></label>
+                    <select name="status" id="stNew" class="form-control training-form-control no-search" required>
+                        <option value="">Select status</option>
+                        @foreach (var s in Domain.Entities.TraineeStatus.All) { <option>@s</option> }
+                    </select></div>
+                <div class="training-form-group"><label class="training-form-label">Effective date</label><input type="date" name="effectiveDate" class="form-control training-form-control" value="@DateTime.Today.ToString("yyyy-MM-dd")" /></div>
+                <div class="training-form-group"><label class="training-form-label">Remarks <small class="text-muted">(required for On Hold, Failed and Discontinued)</small></label>
+                    <textarea name="remarks" class="form-control training-form-control" rows="3" maxlength="500"></textarea></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Change Status</button>
+            </div>
+            @Html.AntiForgeryToken()
+        </form>
+    </div></div>
+</div>

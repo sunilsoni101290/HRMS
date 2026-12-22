@@ -1,5 +1,8 @@
 ﻿using Application.DTOs.Leaves;
+using Application.Interfaces.Ess;
 using Application.Interfaces.Leaves;
+using Application.Interfaces.Permissions;
+using Domain.Helper;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -12,10 +15,14 @@ namespace API.Controllers
     public class LeaveApplicationController : ControllerBase
     {
         private readonly ILeaveApplicationService _leaveApplicationService;
+        private readonly IProfileChangeService _ess;
+        private readonly IPermissionService _permissions;
 
-        public LeaveApplicationController(ILeaveApplicationService leaveApplicationService)
+        public LeaveApplicationController(ILeaveApplicationService leaveApplicationService, IProfileChangeService ess, IPermissionService permissions)
         {
             _leaveApplicationService = leaveApplicationService;
+            _ess = ess;
+            _permissions = permissions;
         }
 
         #region CRUD
@@ -172,6 +179,21 @@ namespace API.Controllers
         [HttpPost("cancel")]
         public async Task<IActionResult> CancelLeave([FromBody] CancelLeaveRequestDto request)
         {
+            // Security: the canceller is always the signed-in user, and a leave may only be cancelled by its owner
+            // or by someone holding the leave approval permission (the APP check alone could be bypassed by calling the API directly).
+            var userId = User.FindFirst("UserId")?.Value;
+            if (string.IsNullOrEmpty(userId)) return Unauthorized();
+            request.CancelledBy = userId;
+
+            var leave = await _leaveApplicationService.GetByIdAsync(request.LeaveApplicationId);
+            if (leave == null) return NotFound();
+            var me = await _ess.ResolveEmployeeIdAsync(userId);
+            var isOwner = !string.IsNullOrEmpty(me) && string.Equals(me, leave.EmployeeId, StringComparison.Ordinal);
+            if (!isOwner
+                && !await _permissions.HasPermissionAsync(userId, AppFeatureConstants.LEAVE_APPROVAL, Actions.Approve)
+                && !await _permissions.HasPermissionAsync(userId, AppFeatureConstants.LEAVE_APPLICATION, Actions.Approve))
+                return Forbid();
+
             var result =
                 await _leaveApplicationService
                     .CancelLeaveAsync(request);

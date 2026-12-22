@@ -1,0 +1,34 @@
+@using APP.Models.UI
+@model APP.Models.AssessmentFormVm
+@{
+    var a = Model.A; bool edit = Model.IsEdit;
+    ViewData["Title"] = edit ? "Edit Assessment" : "Create Assessment"; ViewData["Crumbs"] = new[] { "Assessment & Evaluation", "Assessments", edit ? "Edit" : "Create" };
+    var header = new IndexHeaderModel { Title = ViewData["Title"]!.ToString()!, Icon = "bi bi-clipboard2-data", Subtitle = "The assessment date must fall within the batch dates. Results are entered after it is created." };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <partial name="_TrainingHeader" model="header" />
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <form method="post" asp-action="Save" novalidate class="training-form-container">
+        <input type="hidden" name="Id" value="@a.Id" />
+        <div class="training-form-header"><div class="tfh-title"><i class="bi bi-clipboard2-data"></i>@(edit ? "Edit Assessment" : "New Assessment")
+            @if (edit) { <span class="tfh-code">@a.Code</span> } else { <span class="tfh-code">Code: auto-generated</span> }</div>
+            <a asp-action="Index" class="btn btn-default tfh-close" title="Close"><i class="icon-cross2"></i></a></div>
+        <div class="training-form-body"><div class="training-form-section"><h5><i class="bi bi-info-circle"></i>Assessment Details</h5><div class="training-form-grid">
+            <div class="training-form-group span-2"><label class="training-form-label">Title <span class="req">*</span></label><input name="Title" class="form-control training-form-control" value="@a.Title" maxlength="200" required /></div>
+            <div class="training-form-group"><label class="training-form-label">Type <span class="req">*</span></label><select name="AssessmentType" class="form-control training-form-control no-search">
+                @foreach (var t in Domain.Entities.TrainingOpsOptions.AssessmentTypes) { <option selected="@(a.AssessmentType == t)">@t</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Batch <span class="req">*</span></label><select name="TrainingBatchId" class="form-control training-form-control js-searchable" required data-placeholder="Select batch"><option value="">Select</option>
+                @foreach (var c in Model.Ops.Batches) { <option value="@c.Id" selected="@(a.TrainingBatchId == c.Id)">@c.Name</option> }
+                @if (edit && !Model.Ops.Batches.Any(x => x.Id == a.TrainingBatchId)) { <option value="@a.TrainingBatchId" selected>@a.BatchName</option> }</select></div>
+            <div class="training-form-group"><label class="training-form-label">Date <span class="req">*</span></label><input name="AssessmentDate" type="date" class="form-control training-form-control" value="@a.AssessmentDate?.ToString("yyyy-MM-dd")" required /></div>
+            <div class="training-form-group"><label class="training-form-label">Max marks <span class="req">*</span></label><input name="MaxMarks" type="number" step="0.01" min="0.01" class="form-control training-form-control" value="@a.MaxMarks.ToString("0.##")" required /></div>
+            <div class="training-form-group"><label class="training-form-label">Pass marks <span class="req">*</span></label><input name="PassMarks" type="number" step="0.01" min="0" class="form-control training-form-control" value="@a.PassMarks.ToString("0.##")" required /></div>
+            <div class="training-form-group span-all"><label class="training-form-label">Remarks</label><input name="Remarks" class="form-control training-form-control" value="@a.Remarks" maxlength="500" /></div>
+        </div></div></div>
+        <div class="training-action-footer"><a asp-action="Index" class="btn btn-default">Cancel</a><button type="submit" class="btn btn-primary"><i class="icon-checkmark3 position-left"></i>@(edit ? "Update Assessment" : "Create Assessment")</button></div>
+        @Html.AntiForgeryToken()
+    </form>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

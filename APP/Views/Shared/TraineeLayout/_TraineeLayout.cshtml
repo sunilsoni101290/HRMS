@@ -1,0 +1,143 @@
+﻿@using APP.Helpers
+@{
+    Layout = null;
+    // payslips, certificates, results and exam pages are personal: never keep them in the browser or proxy cache
+    Context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+    Context.Response.Headers["Pragma"] = "no-cache";
+    var fullName = SessionHelper.GetActiveFullName;
+    if (string.IsNullOrWhiteSpace(fullName)) fullName = "Trainee";
+    var initials = string.Concat(fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpperInvariant(x[0])));
+    var ctl = (ViewContext.RouteData.Values["controller"]?.ToString() ?? "").ToLowerInvariant();
+    var act = (ViewContext.RouteData.Values["action"]?.ToString() ?? "").ToLowerInvariant();
+    bool IsDash = ctl == "traineeportal" && act == "dashboard";
+    bool IsProfile = ctl == "traineeportalprofile";
+    bool IsEnroll = ctl == "traineeportalenrollment";
+    bool IsLearn = ctl == "traineeportallearning";
+    bool IsAtt = ctl == "traineeportalattendance";
+    bool IsMat = ctl == "traineeportalmaterials";
+    bool IsAsg = ctl == "traineeportalassignments";
+    bool IsExam = ctl == "traineeportalexams";
+    bool IsFb = ctl == "traineeportalfeedback";
+    bool IsCert = ctl == "traineeportalcertification";
+
+    bool IsStipend = ctl == "traineeportalstipend";
+    bool IsNote = ctl == "traineeportalnotifications";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" sizes="32x32" href="~/images/favicon_io/favicon-32x32.png" />
+    <title>@(ViewData["Title"] ?? "Trainee Portal") | PROSAEC TOTAL HRMS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+    <link href="~/global_assets/css/icons/icomoon/styles.css" rel="stylesheet" />
+    <link href="~/assets/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="~/assets/css/core.min.css" rel="stylesheet" />
+    <link href="~/assets/css/components.min.css" rel="stylesheet" />
+    <link href="~/css/trainee-portal.css" rel="stylesheet" asp-append-version="true" />
+    @RenderSection("Styles", false)
+</head>
+<body class="tp-body">
+    <header class="tp-header">
+        <button type="button" class="tp-burger" id="tpBurger" aria-label="Toggle menu"><i class="bi bi-list"></i></button>
+        <a class="tp-brand" asp-controller="TraineePortal" asp-action="Dashboard">
+            <span class="tp-logo"><img src="~/images/PT-01.png" alt="Company logo" /></span>
+            <span class="tp-brand-t"><b>PROSAEC TOTAL</b><small>HRMS</small></span>
+        </a>
+        <div class="tp-title">Trainee Self Service Portal</div>
+        <div class="tp-spacer"></div>
+        <a class="tp-bell @(IsNote ? "active" : "")" href="#" data-toggle="modal" data-target="#tpNoteModal" title="Notifications"><i class="bi bi-bell"></i><em id="tpNoteBadge" style="display:none"></em></a>
+        <div class="dropdown tp-user">
+            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
+                <span class="tp-avatar">@initials</span>
+                <span class="tp-uname"><b>@fullName</b><small>Trainee</small></span>
+                <i class="bi bi-chevron-down"></i>
+            </a>
+            <ul class="dropdown-menu dropdown-menu-right">
+                <li><a asp-controller="Auth" asp-action="ChangePassword"><i class="icon-lock"></i> Change Password</a></li>
+                <li class="divider"></li>
+                <li><a asp-controller="Auth" asp-action="Logout"><i class="icon-switch2"></i> Logout</a></li>
+            </ul>
+        </div>
+    </header>
+
+    <aside class="tp-side" id="tpSide">
+        <nav>
+            <a class="tp-nav @(IsDash ? "active" : "")" asp-controller="TraineePortal" asp-action="Dashboard"><i class="bi bi-house-door-fill"></i><span>Dashboard</span></a>
+            <a class="tp-nav @(IsProfile ? "active" : "")" asp-controller="TraineePortalProfile" asp-action="Index"><i class="bi bi-person"></i><span>My Profile</span></a>
+            <a class="tp-nav @(IsEnroll ? "active" : "")" asp-controller="TraineePortalEnrollment" asp-action="Index"><i class="bi bi-journal-plus"></i><span>Training Enrollment</span></a>
+            <a class="tp-nav @(IsLearn ? "active" : "")" asp-controller="TraineePortalLearning" asp-action="Index"><i class="bi bi-mortarboard"></i><span>My Learning</span></a>
+            <a class="tp-nav @(IsAtt ? "active" : "")" asp-controller="TraineePortalAttendance" asp-action="Index"><i class="bi bi-calendar-check"></i><span>Attendance</span></a>
+            <a class="tp-nav @(IsMat ? "active" : "")" asp-controller="TraineePortalMaterials" asp-action="Index"><i class="bi bi-folder2-open"></i><span>Learning Materials</span></a>
+            <a class="tp-nav @(IsAsg ? "active" : "")" asp-controller="TraineePortalAssignments" asp-action="Index"><i class="bi bi-pencil-square"></i><span>Assignments</span></a>
+            <a class="tp-nav @(IsExam ? "active" : "")" asp-controller="TraineePortalExams" asp-action="Index"><i class="bi bi-ui-checks"></i><span>Assessments</span></a>
+            <a class="tp-nav @(IsFb ? "active" : "")" asp-controller="TraineePortalFeedback" asp-action="Index"><i class="bi bi-chat-square-heart"></i><span>Feedback</span></a>
+            <a class="tp-nav @(IsCert ? "active" : "")" asp-controller="TraineePortalCertification" asp-action="Index"><i class="bi bi-award"></i><span>Certification</span></a>
+            <a class="tp-nav @(IsStipend ? "active" : "")" asp-controller="TraineePortalStipend" asp-action="Index"><i class="bi bi-wallet2"></i><span>Stipend &amp; Payslip</span></a>
+        </nav>
+    </aside>
+
+    <main class="tp-main">
+        @await Html.PartialAsync("_AlertMessage")
+        @RenderBody()
+    </main>
+
+    <div class="modal fade" id="tpNoteModal" tabindex="-1" role="dialog">
+        <div class="modal-dialog" style="margin-top:70px">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                    <h5 class="modal-title"><i class="bi bi-bell"></i> Notifications</h5>
+                </div>
+                <div class="modal-body" style="padding:0;max-height:60vh;overflow:auto">
+                    <ul class="tp-notes" id="tpModalNotes" style="padding:0 16px"><li class="m">Loading...</li></ul>
+                </div>
+                <div class="modal-footer">
+                    <a class="btn btn-default" data-dismiss="modal" href="#">Close</a>
+                    <a class="btn btn-primary" asp-controller="TraineePortalNotifications" asp-action="Index">View all</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/global_assets/js/core/libraries/jquery.min.js"></script>
+    <script src="~/global_assets/js/core/libraries/bootstrap.min.js"></script>
+    <script>document.getElementById('tpBurger').addEventListener('click', function () { document.getElementById('tpSide').classList.toggle('open'); });</script>
+    <script>
+        (function () {
+            try {
+                fetch('@Url.Action("Count", "TraineePortalNotifications")', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+                    if (d && d.unread > 0) { var b = document.getElementById('tpNoteBadge'); if (b) { b.textContent = d.unread > 99 ? '99+' : d.unread; b.style.display = ''; } }
+                }).catch(function () { });
+            } catch (e) { }
+        })();
+    </script>
+    <script>
+        (function () {
+            var ul = document.getElementById('tpModalNotes');
+            function load() {
+                ul.innerHTML = '<li class="m">Loading...</li>';
+                fetch('@Url.Action("Latest", "TraineePortalNotifications")?take=10', { credentials: 'same-origin' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (d) {
+                        ul.innerHTML = '';
+                        if (!d.items || d.items.length === 0) { var e = document.createElement('li'); e.className = 'm'; e.style.padding = '14px 0'; e.textContent = 'No notifications yet.'; ul.appendChild(e); return; }
+                        d.items.forEach(function (n) {
+                            var li = document.createElement('li'); var a = document.createElement('a'); a.href = n.url || '#';
+                            var t = document.createElement('div'); t.className = 't'; t.textContent = n.title;
+                            if (!n.isRead) { var nw = document.createElement('span'); nw.className = 'new'; nw.textContent = 'New'; t.appendChild(nw); }
+                            var m = document.createElement('div'); m.className = 'm'; m.textContent = (n.message ? n.message + ' - ' : '') + n.when;
+                            a.appendChild(t); a.appendChild(m); li.appendChild(a); ul.appendChild(li);
+                        });
+                    })
+                    .catch(function () { ul.innerHTML = '<li class="m">Notifications could not be loaded.</li>'; });
+            }
+            document.addEventListener('DOMContentLoaded', function () { if (window.jQuery) { window.jQuery('#tpNoteModal').on('show.bs.modal', load); } });
+        })();
+    </script>
+    @RenderSection("Scripts", false)
+</body>
+</html>

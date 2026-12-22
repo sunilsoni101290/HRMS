@@ -1,0 +1,38 @@
+@using APP.Helpers
+@model APP.Models.ProgramDetailVm
+@{
+    var p = Model.P; ViewData["Title"] = "Training Program";
+    ViewData["Crumbs"] = new[] { "Training Planning", "Programs", "Details" };
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page">
+    <ul class="training-breadcrumb" style="justify-content:flex-end;margin:0 0 8px"><li><a href="@Url.Content("~/")"><i class="icon-home2"></i> Home</a></li><li>Training &amp; Development</li><li>Training Planning</li><li>Program Details</li></ul>
+    @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
+    @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+    <div class="training-detail-header">
+        <div><div class="td-name">@p.Name <span class="td-code">@p.Code</span> <partial name="~/Views/Trainee/_TraineeBadge.cshtml" model="p.Status ?? string.Empty" /></div>
+            <div class="td-sub">@p.TrainingCategoryName @(string.IsNullOrEmpty(p.TrainingTypeName) ? "" : "· " + p.TrainingTypeName)</div></div>
+        <div class="td-actions">
+            <a asp-action="Index" class="btn btn-default"><i class="icon-arrow-left8 position-left"></i>Back</a>
+            @if (Model.CanEdit) { <a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-default"><i class="icon-pencil7 position-left"></i>Edit</a> }
+            @if (Model.CanCreateBatch && p.Status == "Active") { <a asp-controller="TrainingBatch" asp-action="Create" asp-route-programId="@p.Id" class="btn btn-primary"><i class="icon-plus22 position-left"></i>Create Batch</a> }
+            @if (Model.CanDelete && p.BatchCount == 0)
+            {
+                <form method="post" asp-action="Delete" asp-route-id="@p.Id" style="display:inline" onsubmit="return confirm('Delete this program?');"><button class="btn btn-danger"><i class="icon-trash position-left"></i>Delete</button>@Html.AntiForgeryToken()</form>
+            }
+        </div>
+    </div>
+    <ul class="training-tabs"><li class="active"><a data-tab="#tab-overview">Overview</a></li><li><a data-tab="#tab-history">History</a></li></ul>
+    <div class="training-tab-pane active" id="tab-overview"><div class="training-detail-grid">
+        @TrainingUi.Item("Category", p.TrainingCategoryName) @TrainingUi.Item("Training type", p.TrainingTypeName) @TrainingUi.Item("Status", p.Status)
+        @TrainingUi.Item("Duration", p.DurationDays > 0 ? p.DurationDays + " days" : "") @TrainingUi.Item("Total hours", p.TotalHours > 0 ? p.TotalHours.ToString("0.##") : "") @TrainingUi.Item("Pass percentage", p.PassPercentage?.ToString("0.##")) @TrainingUi.Item("Minimum attendance", p.MinAttendancePercentage?.ToString("0.##")) @TrainingUi.Item("Practical required", p.RequirePractical ? "Yes" : "No")
+        @TrainingUi.Item("Skills developed", string.Join(", ", p.Skills.Select(s => s.Name))) @TrainingUi.Item("Batches", p.BatchCount.ToString()) <div></div>
+        @TrainingUi.Item("Description", p.Description) @TrainingUi.Item("Objectives", p.Objectives)
+    </div></div>
+    <div class="training-tab-pane" id="tab-history">
+        @if (!Model.History.Any()) { <span class="text-muted">No history yet.</span> }
+        else { <ul class="training-timeline">@foreach (var h in Model.History) { <li class="@h.Kind.ToLowerInvariant()"><div class="t">@h.Title</div><div class="d">@h.Detail</div><div class="m">@h.On.ToString("dd-MMM-yyyy HH:mm") @(string.IsNullOrEmpty(h.By) ? "" : "· " + h.By)</div></li> }</ul> }
+    </div>
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

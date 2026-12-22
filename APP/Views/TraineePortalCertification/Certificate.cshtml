@@ -1,0 +1,29 @@
+﻿@model Application.DTOs.Training.CertificateDto
+@{
+    ViewData["Title"] = "Certificate " + Model.CertificateNumber;
+}
+@section Styles { <link rel="stylesheet" href="~/css/training.css" asp-append-version="true" /> }
+<div class="no-print" style="text-align:right;margin-bottom:8px">
+    <a asp-action="Index" class="btn btn-default">Back</a>
+    <button type="button" class="btn btn-primary" id="btnPrint">Print / Save as PDF</button>
+</div>
+@if (Model.Status == "Cancelled") { <div class="alert alert-danger no-print">This certificate has been cancelled@(string.IsNullOrEmpty(Model.CancelReason) ? "." : ": " + Model.CancelReason)</div> }
+<div class="training-cert-sheet">
+    <h1>CERTIFICATE OF COMPLETION</h1>
+    <div>This is to certify that</div>
+    <div class="cs-name">@Model.TraineeName</div>
+    <div>(Trainee ID: @Model.TraineeCode) has successfully completed the training program</div>
+    <h3 style="margin:14px 0">@Model.ProgramName</h3>
+    <div>Batch: @Model.BatchName | @Model.TrainingFrom.ToString("dd MMM yyyy") to @Model.TrainingTo.ToString("dd MMM yyyy")</div>
+    @if (!string.IsNullOrEmpty(Model.Grade)) { <div style="margin-top:8px">Grade: <b>@Model.Grade</b></div> }
+    <div style="margin-top:8px">Date of completion: <b>@Model.CompletionDate.ToString("dd MMM yyyy")</b></div>
+    <div style="display:flex;justify-content:space-between;margin-top:48px">
+        <div>@(string.IsNullOrEmpty(Model.TrainerName) ? "Trainer" : Model.TrainerName)<br /><small>Trainer</small></div>
+        <div>@(string.IsNullOrEmpty(Model.AuthorizedSignatory) ? "Authorized Signatory" : Model.AuthorizedSignatory)<br /><small>Authorized Signatory</small></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:24px;font-size:12px;color:#475569">
+        <div>Certificate No: <b>@Model.CertificateNumber</b><br />Issued: @Model.IssuedOn.ToLocalTime().ToString("dd MMM yyyy")</div>
+        <div style="text-align:right">Verification code: <b>@Model.VerificationCode</b></div>
+    </div>
+</div>
+@section Scripts { <script>document.addEventListener('DOMContentLoaded', function () { document.getElementById('btnPrint').addEventListener('click', function () { window.print(); }); });</script> }

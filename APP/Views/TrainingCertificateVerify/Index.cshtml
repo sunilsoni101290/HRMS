@@ -1,0 +1,28 @@
+@using APP.Helpers
+@using APP.Models.UI
+@model APP.Models.TrainingCertificateVerifyVm
+@{
+    ViewData["Title"] = "Certificate Verification"; ViewData["Crumbs"] = new[] { "Completion & Certification", "Verification" };
+    var header = new IndexHeaderModel { Title = "Certificate Verification", Icon = "bi bi-shield-check", Subtitle = "Enter a certificate number or verification code to confirm it is genuine and still valid." };
+    var c = Model.Cert;
+}
+<link rel="stylesheet" href="~/css/ctc-policy.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/training.css" asp-append-version="true" />
+<div class="training-page" id="completionPage">
+    <partial name="_TrainingHeader" model="header" />
+    <form method="get" asp-action="Index" class="training-filter-panel"><div class="tf-grid">
+        <div><label>Certificate number or verification code</label><input name="code" class="form-control" value="@Model.Code" maxlength="40" /></div>
+        <div class="tf-actions"><button type="submit" class="btn btn-primary">Verify</button><a asp-action="Index" class="btn btn-default">Clear Filter</a></div>
+    </div></form>
+    @if (Model.Searched && c == null) { <div class="alert alert-danger">@(Model.Message ?? "Not found.")</div> }
+    @if (c != null)
+    {
+        <div class="alert @(c.Status == "Issued" ? "alert-success" : "alert-danger")"><b>@(c.Status == "Issued" ? "Valid certificate" : "This certificate is " + c.Status)</b>@(string.IsNullOrEmpty(c.CancelReason) ? "" : " - " + c.CancelReason)</div>
+        <div class="training-detail-grid">
+            @TrainingUi.Item("Certificate number", c.CertificateNumber) @TrainingUi.Item("Trainee", c.TraineeName + " (" + c.TraineeCode + ")") @TrainingUi.Item("Program", c.ProgramName)
+            @TrainingUi.Item("Batch", c.BatchName) @TrainingUi.Item("Training period", c.TrainingFrom.ToString("dd-MMM-yyyy") + " to " + c.TrainingTo.ToString("dd-MMM-yyyy")) @TrainingUi.Item("Completion date", c.CompletionDate.ToString("dd-MMM-yyyy"))
+            @TrainingUi.Item("Grade", c.Grade) @TrainingUi.Item("Issued on", c.IssuedOn.ToString("dd-MMM-yyyy")) @TrainingUi.Item("Status", c.Status)
+        </div>
+    }
+</div>
+@section Scripts { <script src="~/js/training-ui.js" asp-append-version="true"></script> }

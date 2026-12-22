@@ -1,0 +1,25 @@
+@using Application.DTOs.Performance
+@model List<GoalDto>
+@{ ViewData["Title"] = "Goal approvals"; }
+<link rel="stylesheet" href="~/css/ess.css" asp-append-version="true" />
+<div class="ess-page">
+    <div class="ess-head"><div><h4>Goal approvals</h4><p>Goals waiting for your decision.</p></div></div>
+    @await Html.PartialAsync("_Flash")
+    @await Html.PartialAsync("_Nav")
+    <div class="ess-card"><div class="ess-scroll"><table class="ess-table">
+        <thead><tr><th>Employee</th><th>Goal</th><th>Type</th><th>Weight</th><th>Due</th><th>Decision</th></tr></thead>
+        <tbody>
+        @foreach (var g in Model)
+        {
+            <tr><td>@g.EmployeeName</td><td><strong>@g.Title</strong><div class="text-muted" style="font-size:12px">@g.Description @g.Target</div></td><td>@g.Type</td><td>@(g.Type == "KRA" ? g.Weightage.ToString("0.##") + "%" : "—")</td><td>@g.DueDate.ToString("dd MMM yyyy")</td>
+                <td><form asp-action="GoalDecide" method="post" style="display:flex;gap:4px" data-once="1">
+                    <input type="hidden" name="id" value="@g.Id" />
+                    <input name="remarks" class="form-control input-xs" placeholder="Remarks (needed to reject)" maxlength="500" />
+                    <button name="approve" value="true" class="btn btn-xs bg-success">Approve</button>
+                    <button name="approve" value="false" class="btn btn-xs bg-danger" data-confirm="Send this goal back?">Reject</button>
+                </form></td></tr>
+        }
+        @if (Model.Count == 0) { <tr><td colspan="6" class="ess-empty">Nothing is waiting for approval.</td></tr> }
+        </tbody></table></div></div>
+</div>
+<script src="~/js/ess-common.js" asp-append-version="true"></script>

@@ -1,0 +1,32 @@
+﻿@model List<Application.DTOs.Training.TraineeAssignmentItem>
+@{
+    ViewData["Title"] = "Assignments";
+    string Pill(string s) => s switch { "Graded" => "", "Submitted" => "info", "Pending" => "warn", "Returned" => "warn", _ => "bad" };
+    int todo = Model.Count(x => x.MyStatus is "Pending" or "Overdue" or "Returned");
+}
+@section Styles { <link rel="stylesheet" href="~/css/trainee-portal-p2.css" asp-append-version="true" /><link rel="stylesheet" href="~/css/trainee-portal-p3.css" asp-append-version="true" /> }
+
+<div class="tp-page-h"><div><h3>Assignments</h3><p>@(todo > 0 ? todo + " assignment(s) need your attention." : "You are up to date.")</p></div></div>
+
+<div class="tp-card">
+    @if (Model.Count == 0) { <div class="tp-empty">No assignments have been published for your batches yet.</div> }
+    else
+    {
+        <div style="overflow-x:auto"><table class="tp2-tbl">
+            <thead><tr><th>Assignment</th><th>Program / batch</th><th>Due</th><th>Marks</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var a in Model)
+            {
+                <tr>
+                    <td><b>@a.Title</b><br /><small class="text-muted">@a.Code</small></td>
+                    <td>@a.ProgramName<br /><small class="text-muted">@a.BatchName</small></td>
+                    <td>@a.DueDate.ToString("dd-MMM-yyyy hh:mm tt")@if (a.AllowLateSubmission) { <br /><small class="text-muted">Late allowed</small> }</td>
+                    <td>@(a.Marks.HasValue ? a.Marks.Value.ToString("0.##") + " / " : "Max ")@a.MaxMarks.ToString("0.##")</td>
+                    <td><span class="tp-pill @Pill(a.MyStatus)">@a.MyStatus</span>@if (a.IsLate) { <br /><small class="text-muted">Submitted late</small> }</td>
+                    <td class="text-right"><a asp-action="Detail" asp-route-id="@a.Id" class="btn @(a.MyStatus is "Pending" or "Overdue" or "Returned" ? "btn-primary" : "btn-default") btn-xs">@(a.MyStatus is "Pending" or "Overdue" or "Returned" ? "Open and submit" : "View")</a></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+    }
+</div>
