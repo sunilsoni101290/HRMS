@@ -1,0 +1,712 @@
+[
+ {
+  "view": "Views/TraineePortal/Dashboard.cshtml",
+  "headings": [
+   "Trainee Dashboard",
+   "My Training Programs View All",
+   "Upcoming Sessions View Calendar",
+   "Overall Training Progress",
+   "Pending Activities",
+   "Attendance Summary",
+   "Recent Learning Materials",
+   "Stipend Summary"
+  ],
+  "columns": [
+   "S",
+   "M",
+   "T",
+   "W",
+   "F"
+  ],
+  "labels": [],
+  "buttons": [
+   "Submit",
+   "Open",
+   "Give"
+  ],
+  "placeholders": [],
+  "hints": [
+   "You are not enrolled in an active batch yet.",
+   "No sessions scheduled.",
+   "Nothing is pending. Well done!",
+   "No attendance marked yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortal/NotLinked.cshtml",
+  "headings": [
+   "Your login is not linked to a trainee"
+  ],
+  "columns": [],
+  "labels": [],
+  "buttons": [
+   "Logout"
+  ],
+  "placeholders": [],
+  "hints": []
+ },
+ {
+  "view": "Views/TraineePortalAssignments/Detail.cshtml",
+  "headings": [
+   "My submission"
+  ],
+  "columns": [],
+  "labels": [],
+  "buttons": [
+   "Back",
+   "Submit"
+  ],
+  "placeholders": [],
+  "hints": [
+   "You have not submitted yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalAssignments/Index.cshtml",
+  "headings": [
+   "Assignments"
+  ],
+  "columns": [
+   "Assignment",
+   "Program / batch",
+   "Due",
+   "Marks",
+   "Status"
+  ],
+  "labels": [],
+  "buttons": [],
+  "placeholders": [],
+  "hints": [
+   "No assignments have been published for your batches yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalAttendance/Index.cshtml",
+  "headings": [
+   "My Attendance",
+   "My correction requests"
+  ],
+  "columns": [
+   "Date",
+   "Time",
+   "Program / session",
+   "Attendance",
+   "Remarks",
+   "Requested",
+   "Session",
+   "Change",
+   "Reason",
+   "Status",
+   "HR remarks"
+  ],
+  "labels": [],
+  "buttons": [
+   "Apply",
+   "Reset",
+   "Request correction",
+   "Cancel"
+  ],
+  "placeholders": [],
+  "hints": [
+   "No sessions in this period.",
+   "No correction requests."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalAttendance/_CorrectionModal.cshtml",
+  "headings": [],
+  "columns": [],
+  "labels": [
+   "Change to",
+   "Reason *"
+  ],
+  "buttons": [
+   "Close",
+   "Submit request"
+  ],
+  "placeholders": [
+   "Explain why the mark should be changed"
+  ],
+  "hints": []
+ },
+ {
+  "view": "Views/TraineePortalCertification/Certificate.cshtml",
+  "headings": [
+   "CERTIFICATE OF COMPLETION"
+  ],
+  "columns": [],
+  "labels": [],
+  "buttons": [
+   "Back",
+   "Print / Save as PDF"
+  ],
+  "placeholders": [],
+  "hints": []
+ },
+ {
+  "view": "Views/TraineePortalCertification/Index.cshtml",
+  "headings": [
+   "Certification",
+   "Completion progress",
+   "My certificates"
+  ],
+  "columns": [
+   "Criterion",
+   "Your status",
+   "Result",
+   "Certificate no.",
+   "Program / batch",
+   "Completed",
+   "Issued",
+   "Grade",
+   "Status"
+  ],
+  "labels": [],
+  "buttons": [
+   "View / Print"
+  ],
+  "placeholders": [],
+  "hints": [
+   "Your completion status will appear here once the training team evaluates your batch.",
+   "No certificate has been issued to you yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalEnrollment/Index.cshtml",
+  "headings": [
+   "Training Enrollment"
+  ],
+  "columns": [
+   "Requested",
+   "Program / batch",
+   "Dates",
+   "Status",
+   "HR remarks"
+  ],
+  "labels": [],
+  "buttons": [
+   "Search",
+   "Clear",
+   "Request enrollment",
+   "Cancel",
+   "Close",
+   "Submit request"
+  ],
+  "placeholders": [
+   "Search program name or code",
+   "Why do you want to join this batch?"
+  ],
+  "hints": [
+   "No training programs are available right now.",
+   "You have not made any enrollment request yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalExams/Index.cshtml",
+  "headings": [
+   "Assessments",
+   "Online exams",
+   "My results"
+  ],
+  "columns": [
+   "Exam",
+   "Program / batch",
+   "Window",
+   "Duration",
+   "Marks",
+   "Status",
+   "Assessment",
+   "Date",
+   "%",
+   "Result",
+   "Remarks"
+  ],
+  "labels": [],
+  "buttons": [
+   "View result"
+  ],
+  "placeholders": [],
+  "hints": [
+   "No online exam has been published for your batches.",
+   "No results have been recorded yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalExams/Result.cshtml",
+  "headings": [],
+  "columns": [],
+  "labels": [],
+  "buttons": [
+   "Back"
+  ],
+  "placeholders": [],
+  "hints": []
+ },
+ {
+  "view": "Views/TraineePortalExams/Take.cshtml",
+  "headings": [],
+  "columns": [],
+  "labels": [],
+  "buttons": [
+   "Submit exam"
+  ],
+  "placeholders": [],
+  "hints": [
+   "Your answers are saved as you go. The exam is submitted automatically when time is over."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalFeedback/Index.cshtml",
+  "headings": [
+   "Feedback"
+  ],
+  "columns": [
+   "Program / batch",
+   "Batch status",
+   "Content",
+   "Trainer",
+   "Facility",
+   "Overall",
+   "Feedback"
+  ],
+  "labels": [
+   "Content",
+   "Trainer",
+   "Facility",
+   "Overall",
+   "Would you recommend this training?",
+   "Comments"
+  ],
+  "buttons": [
+   "Cancel",
+   "Save feedback"
+  ],
+  "placeholders": [],
+  "hints": [
+   "You are not enrolled in any batch yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalLearning/Batch.cshtml",
+  "headings": [
+   "Sessions"
+  ],
+  "columns": [
+   "Date",
+   "Time",
+   "Session",
+   "Trainer / location",
+   "Status",
+   "My attendance"
+  ],
+  "labels": [],
+  "buttons": [
+   "Back",
+   "Request correction"
+  ],
+  "placeholders": [],
+  "hints": [
+   "No sessions have been scheduled for this batch yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalLearning/Calendar.cshtml",
+  "headings": [
+   "Session Calendar"
+  ],
+  "columns": [
+   "Mon",
+   "Tue",
+   "Wed",
+   "Thu",
+   "Fri",
+   "Sat",
+   "Sun"
+  ],
+  "labels": [],
+  "buttons": [
+   "My Learning",
+   "Today"
+  ],
+  "placeholders": [],
+  "hints": []
+ },
+ {
+  "view": "Views/TraineePortalLearning/Index.cshtml",
+  "headings": [
+   "My Learning"
+  ],
+  "columns": [],
+  "labels": [],
+  "buttons": [
+   "Session calendar",
+   "Open workspace"
+  ],
+  "placeholders": [],
+  "hints": [
+   "You are not enrolled in any batch yet. Browse programs and request enrollment."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalMaterials/Index.cshtml",
+  "headings": [
+   "Learning Materials"
+  ],
+  "columns": [
+   "Title",
+   "Type",
+   "Program / batch",
+   "Added"
+  ],
+  "labels": [],
+  "buttons": [
+   "Apply",
+   "Reset",
+   "Open link"
+  ],
+  "placeholders": [
+   "Search title"
+  ],
+  "hints": [
+   "No learning materials are available yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalNotifications/Index.cshtml",
+  "headings": [
+   "Notifications"
+  ],
+  "columns": [],
+  "labels": [],
+  "buttons": [
+   "Mark all as read"
+  ],
+  "placeholders": [],
+  "hints": []
+ },
+ {
+  "view": "Views/TraineePortalProfile/Index.cshtml",
+  "headings": [
+   "My Profile",
+   "Contact details Editable",
+   "Education",
+   "Documents on file"
+  ],
+  "columns": [
+   "Qualification",
+   "Institute / Board",
+   "Year",
+   "%",
+   "Type",
+   "File",
+   "Uploaded"
+  ],
+  "labels": [
+   "Trainee code",
+   "Full name",
+   "Gender",
+   "Date of birth",
+   "Mobile",
+   "Email",
+   "Address",
+   "Emergency contact name",
+   "Emergency contact phone",
+   "Relation"
+  ],
+  "buttons": [
+   "Save changes"
+  ],
+  "placeholders": [],
+  "hints": [
+   "No education details recorded.",
+   "No documents uploaded."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalStipend/Index.cshtml",
+  "headings": [
+   "Current stipend",
+   "Payments",
+   "Earlier stipend terms"
+  ],
+  "columns": [
+   "Month",
+   "Run",
+   "Payable days",
+   "Gross",
+   "Deductions",
+   "Net",
+   "Status",
+   "Structure",
+   "Amount",
+   "Effective"
+  ],
+  "labels": [],
+  "buttons": [
+   "Payslip"
+  ],
+  "placeholders": [],
+  "hints": [
+   "No active stipend is assigned to you at the moment.",
+   "No stipend payment has been approved yet."
+  ]
+ },
+ {
+  "view": "Views/TraineePortalStipend/Payslip.cshtml",
+  "headings": [],
+  "columns": [
+   "Structure",
+   "Rate",
+   "Period days",
+   "Payable days",
+   "Absent days",
+   "Hours",
+   "Earnings / deductions",
+   "Amount"
+  ],
+  "labels": [],
+  "buttons": [
+   "Back",
+   "Print / Save as PDF"
+  ],
+  "placeholders": [],
+  "hints": [
+   "This is a system generated payslip."
+  ]
+ },
+ {
+  "view": "Views/TraineeAccess/Index.cshtml",
+  "headings": [],
+  "columns": [
+   "Code",
+   "Trainee",
+   "Branch",
+   "Status",
+   "Portal login",
+   "Username",
+   "Last login",
+   "Actions"
+  ],
+  "labels": [
+   "Username",
+   "Initial password *",
+   "New password *",
+   "Reason *"
+  ],
+  "buttons": [
+   "Search",
+   "Clear",
+   "Create login",
+   "Reset password",
+   "Deactivate",
+   "Activate",
+   "Cancel"
+  ],
+  "placeholders": [
+   "Code, name, mobile, email"
+  ],
+  "hints": []
+ },
+ {
+  "view": "Views/TraineeAttendanceCorrections/Index.cshtml",
+  "headings": [],
+  "columns": [
+   "Requested",
+   "Trainee",
+   "Session",
+   "Change",
+   "Reason",
+   "Status",
+   "Decision",
+   "Actions"
+  ],
+  "labels": [
+   "Reason *"
+  ],
+  "buttons": [
+   "Search",
+   "Reset",
+   "Approve",
+   "Reject",
+   "Cancel",
+   "Approve and update attendance"
+  ],
+  "placeholders": [
+   "Trainee, batch or session"
+  ],
+  "hints": []
+ },
+ {
+  "view": "Views/TraineeEnrollmentRequests/Index.cshtml",
+  "headings": [],
+  "columns": [
+   "Requested",
+   "Trainee",
+   "Program / batch",
+   "Batch dates",
+   "Seats left",
+   "Status",
+   "Trainee note",
+   "Decision",
+   "Actions"
+  ],
+  "labels": [
+   "Reason *"
+  ],
+  "buttons": [
+   "Search",
+   "Reset",
+   "Approve",
+   "Reject",
+   "Cancel",
+   "Approve and enrol"
+  ],
+  "placeholders": [
+   "Trainee, batch or program"
+  ],
+  "hints": [
+   "The trainee is enrolled into the batch now. If the batch is full, closed or overlaps another batch, the request stays pending and the reason is shown."
+  ]
+ },
+ {
+  "view": "Views/TrainingAssignment/Form.cshtml",
+  "headings": [],
+  "columns": [],
+  "labels": [
+   "Batch *",
+   "Title *",
+   "Instructions",
+   "Due date and time *",
+   "Maximum marks *",
+   "Status",
+   "Accept late submissions",
+   "Remove it"
+  ],
+  "buttons": [
+   "Save",
+   "Cancel"
+  ],
+  "placeholders": [],
+  "hints": []
+ },
+ {
+  "view": "Views/TrainingAssignment/Index.cshtml",
+  "headings": [],
+  "columns": [
+   "Code",
+   "Title",
+   "Program / batch",
+   "Due",
+   "Max",
+   "Status",
+   "Submitted",
+   "Graded",
+   "Actions"
+  ],
+  "labels": [],
+  "buttons": [
+   "Search",
+   "Reset",
+   "Submissions",
+   "Edit",
+   "Delete"
+  ],
+  "placeholders": [
+   "Title or code"
+  ],
+  "hints": []
+ },
+ {
+  "view": "Views/TrainingAssignment/Submissions.cshtml",
+  "headings": [],
+  "columns": [
+   "Trainee",
+   "Status",
+   "Submitted",
+   "Answer / file",
+   "Marks",
+   "Feedback",
+   "Actions"
+  ],
+  "labels": [
+   "Feedback",
+   "What should the trainee fix? *"
+  ],
+  "buttons": [
+   "Grade",
+   "Return",
+   "Cancel",
+   "Save grade",
+   "Return to trainee"
+  ],
+  "placeholders": [],
+  "hints": []
+ },
+ {
+  "view": "Views/TrainingExam/Index.cshtml",
+  "headings": [],
+  "columns": [
+   "Assessment",
+   "Program / batch",
+   "Date",
+   "Max",
+   "Questions",
+   "Online status",
+   "Attempts",
+   "Status",
+   "Actions"
+  ],
+  "labels": [],
+  "buttons": [
+   "Search",
+   "Reset",
+   "Manage exam"
+  ],
+  "placeholders": [
+   "Assessment title or code"
+  ],
+  "hints": []
+ },
+ {
+  "view": "Views/TrainingExam/Manage.cshtml",
+  "headings": [],
+  "columns": [
+   "#",
+   "Question",
+   "Options",
+   "Answer",
+   "Marks",
+   "Actions",
+   "Trainee",
+   "Status",
+   "Started",
+   "Submitted",
+   "Correct",
+   "Score"
+  ],
+  "labels": [
+   "Opens on",
+   "Closes on",
+   "Show correct answers after submit",
+   "Question *",
+   "Option A *",
+   "Option B *",
+   "Option C",
+   "Option D",
+   "Correct option",
+   "Marks",
+   "Order"
+  ],
+  "buttons": [
+   "Save settings",
+   "Add question",
+   "Edit",
+   "Delete",
+   "Reset",
+   "Cancel",
+   "Save question"
+  ],
+  "placeholders": [],
+  "hints": []
+ }
+]

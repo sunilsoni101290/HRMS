@@ -1,0 +1,130 @@
+Dashboard|/Dashboard/I
+My Dashboard|/EmployeeDashboard/I
+Tasks|/EmployeeTask/I
+Organization>Company|/Company/I
+Organization>Department|/Department/I
+Organization>Designation|/Designation/I
+Organization>Branch|/Branch/I
+Organization>Location|/Location/I
+Employee Management>Employee|/Employee/I
+Employee Management>Employee Document|/EmployeeDocument/I
+Employee Management>Employee Shift|/EmployeeShiftMapping/I
+Employee Management>Employee Bank Details|/EmployeeBank/I
+Employee Management>Statutory Register|/EmployeeStatutory/I
+Employee Management>Profile Change Requests|/ProfileChangeApproval/I
+Employee Management>Performance Admin|/PerformanceAdmin/Cycles
+Recruitment>Job Openings|/JobOpening/I
+Recruitment>Candidates|/Candidate/I
+Recruitment>Applications|/CandidateApplication/I
+Recruitment>Interviews|/InterviewSchedule/I
+Recruitment>Recruitment Dashboard|/RecruitmentDashboard/I
+Onboarding>Onboarding Tracker|/Onboarding/I
+Onboarding>Onboarding Checklist Templates|/OnboardingTemplate/I
+Attendance Management>Historical Sync|/HistoricalAttendanceSync/I
+Attendance Management>Attendance|/Attendance/I
+Attendance Management>Attendance Log|/AttendanceLog/I
+Attendance Management>Shift|/Shift/I
+Attendance Management>Biometric Devices|/BiometricDevice/I
+Attendance Management>Device Health|/BiometricDevice/Health
+Attendance Management>Employee Biometric Mapping|/EmployeeBiometricMapping/I
+Attendance Management>Attendance Correction|/AttendanceRegularization/I
+Attendance Management>Attendance Policy|/AttendancePolicy/I
+Attendance Management>Attendance Calendar|/Attendance/Calendar
+Attendance Management>Team Attendance|/TeamAttendance/I
+Attendance Management>Attendance Summary|/AttendanceSummary/I
+Attendance Management>Attendance Dashboard|/AttendanceDashboard/I
+Attendance Management>Work From Home Request|/WfhRequest/I
+Attendance Management>On Duty Request|/OnDutyRequest/I
+Attendance Management>Short Leave Request|/ShortLeaveRequest/I
+Attendance Management>Comp Off|/CompOff/I
+Attendance Management>eSSL SQL Integration|/EsslAttendance/I
+Attendance Management>eSSL Sync|/EsslSync/I
+Leave Management>Leave Type|/LeaveType/I
+Leave Management>Leave Application|/LeaveApplication/I
+Leave Management>Leave Approval|/LeaveApprovalHistory/I
+Leave Management>Leave Balance|/LeaveBalance/I
+Leave Management>Leave Calendar|/LeaveApplication/Calendar
+Leave Management>Approval Delegation|/ApprovalDelegation/I
+Overtime (OT)>OT Apply Request|/OvertimeRequest/I
+Overtime (OT)>OT Approval|/OvertimeRequest/PendingApprovals
+Overtime (OT)>Weekly Working Hours|/WeeklyWorkingHours/I
+Overtime (OT)>OT Reports|/OvertimeReport/I
+Overtime (OT)>OT Policy|/OvertimePolicy/I
+Taxation>Tax Declaration|/TaxDeclaration/I
+Taxation>Tax Slabs|/TaxSlab/I
+Taxation>Tax Computation|/TaxComputation/I
+Payroll>Configuration & Masters>Salary Component|/SalaryComponent/I
+Payroll>Configuration & Masters>Salary Structure|/SalaryTemplate/I
+Payroll>Configuration & Masters>CTC Statutory Configuration|/CtcStatutory/I
+Payroll>Employee Salary Setup>Salary Assignments|/SalaryStructure/I
+Payroll>Employee Salary Setup>CTC Builder|/CtcBuilder/I
+Payroll>Payroll Operations>Reset Salary Configurations|/SalaryConfigReset/I
+Payroll>Payroll Operations>Payroll Processing|/Payroll/I
+Payroll>Reports & Dashboard>Payroll Dashboard|/Payroll/Dashboard
+Payroll>Reports & Dashboard>Employee Salary Component Matrix|/PayrollMatrixReport/I
+Payroll>Reports & Dashboard>Payroll Register|/Payroll/Report
+Loan & Advance>Loan Types|/LoanType/I
+Loan & Advance>Advance Types|/AdvanceType/I
+Loan & Advance>Loan Policies|/LoanPolicy/I
+Loan & Advance>Employee Loans|/EmployeeLoan/I
+Loan & Advance>Employee Advances|/EmployeeAdvance/I
+Loan & Advance>Loan & Advance Dashboard|/LoanAdvanceDashboard/I
+Loan & Advance>Loan & Advance Reports|/LoanAdvanceReport/I
+Loan & Advance>Loan & Advance Audit Log|/LoanAdvanceAuditLog/I
+Training & Development>Training Dashboard|/TrainingDashboard/I
+Training & Development>Masters>Training Category|/TrainingMasters/Categories
+Training & Development>Masters>Training Type|/TrainingMasters/Types
+Training & Development>Masters>Training Skills Master|/TrainingMasters/Skills
+Training & Development>Masters>Trainer Master|/TrainingMasters/Trainers
+Training & Development>Masters>Training Location|/TrainingMasters/Locations
+Training & Development>Trainee Management>Trainee Registration|/Trainee/Create
+Training & Development>Trainee Management>Trainee List|/Trainee/I
+Training & Development>Trainee Management>Trainee Status Management|/Trainee/Status
+Training & Development>Training Planning>Training Programs|/TrainingProgram/I
+Training & Development>Training Planning>Training Batches|/TrainingBatch/I
+Training & Development>Training Planning>Training Schedule|/TrainingSchedule/I
+Training & Development>Training Operations>Attendance|/TrainingAttendance/I
+Training & Development>Training Operations>Training Materials|/TrainingMaterial/I
+Training & Development>Training Operations>Training Feedback|/TrainingFeedback/I
+Training & Development>Assessment & Evaluation>Assessments|/TrainingAssessment/I
+Training & Development>Stipend Management>Trainee Stipend Assignment|/TrainingStipendAssignment/I
+Training & Development>Stipend Management>Trainee Stipend Processing|/TrainingStipendRun/I
+Training & Development>Completion & Certification>Training Completion|/TrainingCompletion/I
+Training & Development>Completion & Certification>Certificate Generation|/TrainingCertificate/I
+Training & Development>Completion & Certification>Certificate Verification|/TrainingCertificateVerify/I
+Training & Development>Completion & Certification>Employee Conversion|/TrainingConversion/I
+Training & Development>Reports>Training Reports|/TrainingReports/I
+System Management>Sync Biometric Attendance|/MonthWiseBiometricSync/I
+Master>Country|/Country/I
+Master>State|/State/I
+Master>City|/City/I
+Master>Holiday Group|/HolidayGroup/I
+Master>Week Off|/WeekOff/I
+Master>Financial Year|/FinancialYear/I
+Security>Roles & Permissions>Role List|/Role/I
+Security>User|/User/I
+Security>Permission Management|/Permission/I
+Security>Login History|/LoginHistory/I
+Security>RBAC Console|/Rbac/I
+Security>Feature Maintenance|/AppFeatures/I
+Error Log|/ErrorLog/I
+Database Management|/DatabaseManagement/I
+Statutory & Taxation Reports>Report Center|/StatutoryReport/I
+Statutory & Taxation Reports>Statutory Dashboard|/StatutoryReport/Dashboard
+Asset Management>Asset Category|/AssetCategory/I
+Asset Management>Asset|/Asset/I
+Asset Management>Asset Allocation|/AssetAllocation/I
+Communication>Announcements|/Announcement/I
+Communication>Events|/Event/I
+Communication>Notifications|/Notification/I
+Help & Support>Help Center|/Help/I
+Help & Support>User Manuals|/Help/Manuals
+Help & Support>Workflow Guides|/Help/Workflows
+Help & Support>Support Tickets|/SupportTicket/I
+Help & Support>FAQ / Knowledge Base|/Faq/I
+Help & Support>Manage Documentation|/HelpAdmin/I
+Probation & Confirmation>Probation Confirmation|/ProbationConfirmation/I
+Probation & Confirmation>PIP|/Pip/I
+Probation & Confirmation>Employee Transfer|/EmployeeTransfer/I
+Probation & Confirmation>Employee Feedback|/EmployeeFeedback/I
+Probation & Confirmation>Rejoining|/Rejoining/I

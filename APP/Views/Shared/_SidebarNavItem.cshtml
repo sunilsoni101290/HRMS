@@ -28,7 +28,8 @@
         ("Reports & Dashboard",     "bi bi-bar-chart-line", new[] { "Payroll Dashboard", "Payroll Register", "Employee Salary Component Matrix" })
     };
     // Hidden from the sidebar only (pages/routes/permissions untouched; reachable by URL and from other pages).
-    var payrollHidden = new[] { "CTC Salary Policies", "Component Master" };
+    // The four Payroll "Stipend ..." entries are hidden because Training & Development > Stipend Management is the single stipend module.
+    var payrollHidden = new[] { "CTC Salary Policies", "Component Master", "Stipend Salary Structure", "Stipend Assignment", "Stipend Processing", "Stipend Payslip" };
     bool groupPayroll = level == 0 && hasChild && string.Equals(item.Name?.Trim(), "Payroll", StringComparison.OrdinalIgnoreCase);
     var liClass = string.Join(" ", new[] { hasChild ? "has-children" : "", isActive ? "active" : "", "nav-level-" + level }.Where(x => x != ""));
 }

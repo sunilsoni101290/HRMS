@@ -1,41 +1,194 @@
 ﻿@model Application.DTOs.Training.TraineeStipendPayslip
+@using System.Globalization
 @{
     ViewData["Title"] = "Payslip " + Model.PeriodLabel;
-    string Money(decimal v) => v.ToString("N2");
+    var inr = new CultureInfo("en-IN");
+    string Money(decimal v) => "₹ " + v.ToString("N2", inr);
+    string Amt(decimal v) => v.ToString("N2", inr);
+    string Days(decimal v) => v.ToString("0.#", inr);
+    string Val(string? v) => string.IsNullOrWhiteSpace(v) ? "-" : v!;
+    string SafeName(string? v) => string.Concat((v ?? "").Trim().Where(c => char.IsLetterOrDigit(c) || c == '-' || c == '_'));
+    var pdfFileName = $"Payslip_{SafeName(Model.TraineeCode)}_{SafeName(Model.PeriodLabel)}";
+    string companyName = string.IsNullOrWhiteSpace(Model.CompanyName) ? "Company Name" : Model.CompanyName!;
+    DateTime payDate = Model.IsPaid && Model.PaidOn.HasValue ? Model.PaidOn.Value.ToLocalTime() : Model.PeriodTo;
+    string dedLabel = string.IsNullOrWhiteSpace(Model.DeductionRemarks) ? "Deductions" : "Deductions (" + Model.DeductionRemarks + ")";
+    var remarkList = new List<string> {
+        "This is a computer generated stipend payslip and does not require a signature.",
+        "No PF / ESI contributions are applicable to this stipend.",
+        "For any discrepancies, please contact the HR department." };
+    if (!string.IsNullOrWhiteSpace(Model.Breakdown)) { remarkList.Insert(0, "Calculation: " + Model.Breakdown); }
+    string Ico(string n, int s = 14)
+    {
+        string fill(string d) => "<path fill='currentColor' fill-rule='evenodd' d='" + d + "'/>";
+        string stroke(string d) => "<g fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>" + d + "</g>";
+        string body = n switch
+        {
+            "pin" => fill("M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"),
+            "phone" => fill("M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11 11 0 0 0 3.6.6 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"),
+            "mail" => fill("M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"),
+            "globe" => stroke("<circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/>"),
+            _ => ""
+        };
+        return "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='" + s + "' height='" + s + "'>" + body + "</svg>";
+    }
 }
 @section Styles {
-    <style>
-        .ps-sheet { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid #cfd8e6; border-radius: 10px; padding: 24px 28px; }
-        .ps-sheet h2 { margin: 0 0 4px; font-size: 22px; }
-        .ps-sheet table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        .ps-sheet td, .ps-sheet th { padding: 6px 8px; border-bottom: 1px solid #e3e8f0; text-align: left; }
-        .ps-sheet td.n, .ps-sheet th.n { text-align: right; }
-        .ps-total td { font-weight: 700; border-top: 2px solid #1e3a8a; }
-        @@media print { .tp-side, .tp-top, header, aside, .no-print { display: none !important; } .tp-main { margin: 0 !important; padding: 0 !important; } .ps-sheet { border: 0; } }
-    </style>
+    <link rel="stylesheet" href="~/css/payslip-v3.css" asp-append-version="true" />
+    <style>@@media print { .tp-side, .tp-top, header, aside, .no-print { display: none !important; } .tp-main { margin: 0 !important; padding: 0 !important; } }</style>
 }
-<div class="no-print" style="text-align:right;margin-bottom:8px">
+<div class="pv3-bg">
+<div class="pv3-toolbar hidden-print no-print">
+    <button type="button" onclick="window.print()" class="btn btn-primary">Print</button>
+    <button type="button" id="btnDownloadPdf" class="btn btn-default" data-file-name="@pdfFileName">Download PDF</button>
     <a asp-action="Index" class="btn btn-default">Back</a>
-    <button type="button" class="btn btn-primary" id="btnPrint">Print / Save as PDF</button>
 </div>
-<div class="ps-sheet">
-    <h2>Stipend Payslip - @Model.PeriodLabel</h2>
-    <div class="text-muted">@Model.TraineeName (@Model.TraineeCode) | Run @Model.RunNumber | Period @Model.PeriodFrom.ToString("dd-MMM-yyyy") to @Model.PeriodTo.ToString("dd-MMM-yyyy")</div>
-    <table>
-        <tr><th>Structure</th><td>@Model.StructureCode</td><th>Rate</th><td class="n">@Money(Model.Rate)</td></tr>
-        <tr><th>Period days</th><td>@Model.PeriodDays.ToString("0.##")</td><th>Payable days</th><td class="n">@Model.PayableDays.ToString("0.##")</td></tr>
-        <tr><th>Absent days</th><td>@Model.AbsentDays.ToString("0.##")</td><th>Hours</th><td class="n">@Model.Hours.ToString("0.##")</td></tr>
-    </table>
-    <table>
-        <tr><th>Earnings / deductions</th><th class="n">Amount</th></tr>
-        <tr><td>Gross stipend</td><td class="n">@Money(Model.Gross)</td></tr>
-        <tr><td>Deductions@(string.IsNullOrEmpty(Model.DeductionRemarks) ? "" : " (" + Model.DeductionRemarks + ")")</td><td class="n">@Money(Model.Deduction)</td></tr>
-        <tr class="ps-total"><td>Net stipend</td><td class="n">@Money(Model.Net)</td></tr>
-    </table>
-    @if (!string.IsNullOrEmpty(Model.Breakdown)) { <div class="text-muted" style="margin-top:10px"><small>Calculation: @Model.Breakdown</small></div> }
-    <div style="margin-top:14px">Payment method: <b>@Model.PaymentMethod</b> | Status: <b>@(Model.IsPaid ? "Paid" : "Approved, payment pending")</b>
-        @if (Model.IsPaid && Model.PaidOn.HasValue) { <span> on @Model.PaidOn.Value.ToLocalTime().ToString("dd-MMM-yyyy")</span> }
-        @if (!string.IsNullOrEmpty(Model.PaymentReference)) { <span> | Ref @Model.PaymentReference</span> }</div>
-    <div class="text-muted" style="margin-top:14px"><small>This is a system generated payslip.</small></div>
+<div class="pv3-stage" id="pv3Stage">
+<div class="pv3-doc" id="payslip">
+<div class="pv3-page">
+    <div class="pv3-header">
+        <div class="pv3-logo">
+            @if (!string.IsNullOrWhiteSpace(Model.CompanyLogoUrl)) { <img src="@Model.CompanyLogoUrl" alt="@companyName" crossorigin="anonymous" /> }
+            else { <span>LOGO</span> }
+        </div>
+        <div class="pv3-co">
+            <p class="pv3-co-name">@companyName</p>
+            <div class="pv3-contact">
+                @if (!string.IsNullOrWhiteSpace(Model.CompanyAddress)) { <span>@Html.Raw(Ico("pin"))@Model.CompanyAddress</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.CompanyPhone)) { <span>@Html.Raw(Ico("phone"))@Model.CompanyPhone</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.CompanyEmail)) { <span>@Html.Raw(Ico("mail"))@Model.CompanyEmail</span> }
+                @if (!string.IsNullOrWhiteSpace(Model.CompanyWebsite)) { <span>@Html.Raw(Ico("globe"))@Model.CompanyWebsite</span> }
+            </div>
+        </div>
+    </div>
+    <div class="pv3-titlebar">
+        <div>
+            <p class="pv3-doc-title">Stipend Payslip</p>
+            <p class="pv3-doc-sub">Stipend for the month of @Model.PeriodLabel</p>
+        </div>
+        <div class="pv3-period">
+            <div><span class="k">Pay Period</span><span>:</span><span>@Model.PeriodFrom.ToString("dd-MMM-yyyy") to @Model.PeriodTo.ToString("dd-MMM-yyyy")</span></div>
+            <div><span class="k">Payment Date</span><span>:</span><span>@payDate.ToString("dd-MMM-yyyy")</span></div>
+        </div>
+    </div>
+    <div class="pv3-card pv3-emp">
+        <div class="pv3-card-head">Trainee Information</div>
+        <div class="pv3-emp-grid">
+            <div class="pv3-kv"><span class="k">Trainee Name</span><span>:</span><span class="v">@Val(Model.TraineeName)</span></div>
+            <div class="pv3-kv"><span class="k">Trainee Code</span><span>:</span><span class="v">@Val(Model.TraineeCode)</span></div>
+            <div class="pv3-kv"><span class="k">Designation</span><span>:</span><span class="v">@Val(Model.Designation)</span></div>
+            <div class="pv3-kv"><span class="k">Department</span><span>:</span><span class="v">@Val(Model.Department)</span></div>
+            <div class="pv3-kv"><span class="k">Program</span><span>:</span><span class="v">@Val(Model.ProgramName)</span></div>
+            <div class="pv3-kv"><span class="k">Batch</span><span>:</span><span class="v">@Val(Model.BatchName)</span></div>
+            <div class="pv3-kv"><span class="k">Training Start</span><span>:</span><span class="v">@(Model.JoiningDate?.ToString("dd-MMM-yyyy") ?? "-")</span></div>
+            <div class="pv3-kv"><span class="k">Location</span><span>:</span><span class="v">@Val(Model.Location)</span></div>
+            <div class="pv3-kv"><span class="k">Structure</span><span>:</span><span class="v">@Val(Model.StructureCode)</span></div>
+            <div class="pv3-kv"><span class="k">Rate</span><span>:</span><span class="v">@Amt(Model.Rate)</span></div>
+            <div class="pv3-kv"><span class="k">Period Days</span><span>:</span><span class="v">@Days(Model.PeriodDays)</span></div>
+            <div class="pv3-kv"><span class="k">Payable Days</span><span>:</span><span class="v">@Days(Model.PayableDays)</span></div>
+            <div class="pv3-kv"><span class="k">Absent Days</span><span>:</span><span class="v">@Days(Model.AbsentDays)</span></div>
+            <div class="pv3-kv"><span class="k">Hours</span><span>:</span><span class="v">@Days(Model.Hours)</span></div>
+            <div class="pv3-kv"><span class="k">Run No.</span><span>:</span><span class="v">@Val(Model.RunNumber)</span></div>
+        </div>
+    </div>
+    <div class="pv3-pair pv3-pair-one">
+        <div class="pv3-card">
+            <div class="pv3-card-head">Payment Details</div>
+            <div class="pv3-pair-grid">
+                <div class="pv3-kv"><span class="k">Payment Method</span><span>:</span><span class="v">@Val(Model.PaymentMethod)</span></div>
+                <div class="pv3-kv"><span class="k">Status</span><span>:</span><span class="v">@(Model.IsPaid ? "Paid" : "Approved, payment pending")</span></div>
+                <div class="pv3-kv"><span class="k">Paid On</span><span>:</span><span class="v">@(Model.IsPaid && Model.PaidOn.HasValue ? Model.PaidOn.Value.ToLocalTime().ToString("dd-MMM-yyyy") : "-")</span></div>
+                <div class="pv3-kv"><span class="k">Reference</span><span>:</span><span class="v">@Val(Model.PaymentReference)</span></div>
+            </div>
+        </div>
+    </div>
+    <div class="pv3-ed">
+        <div class="pv3-tbl-wrap">
+            <table class="pv3-tbl">
+                <thead>
+                    <tr class="band"><th colspan="2">Earnings (Income)</th></tr>
+                    <tr class="cols"><th>Particulars</th><th class="num">Amount (₹)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Stipend</td><td class="num">@Amt(Model.Gross)</td></tr>
+                    <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr>
+                    <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr>
+                    <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr>
+                </tbody>
+                <tfoot><tr><td>Total Earnings (A)</td><td class="num">@Amt(Model.Gross)</td></tr></tfoot>
+            </table>
+        </div>
+        <div class="pv3-tbl-wrap">
+            <table class="pv3-tbl">
+                <thead>
+                    <tr class="band"><th colspan="2">Deductions</th></tr>
+                    <tr class="cols"><th>Particulars</th><th class="num">Amount (₹)</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>@dedLabel</td><td class="num">@Amt(Model.Deduction)</td></tr>
+                    <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr>
+                    <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr>
+                    <tr><td>&nbsp;</td><td class="num">&nbsp;</td></tr>
+                </tbody>
+                <tfoot><tr><td>Total Deductions (B)</td><td class="num">@Amt(Model.Deduction)</td></tr></tfoot>
+            </table>
+        </div>
+    </div>
+    <div class="pv3-net">
+        <div>
+            <div class="l">Net Stipend (A - B)</div>
+            <div class="w">(@Model.NetInWords)</div>
+        </div>
+        <div class="r">@Money(Model.Net)</div>
+    </div>
+    <div class="pv3-rem">
+        <div class="l">
+            <h4>Remarks:</h4>
+            <ul>@foreach (var rm in remarkList) { <li>@rm</li> }</ul>
+        </div>
+        <div class="pv3-sign">
+            <div class="co">For @companyName</div>
+            <div class="sg"></div>
+            <div class="lb">Authorised Signatory</div>
+        </div>
+    </div>
+    <div class="pv3-foot"><span>Generated On : @DateTime.Now.ToString("dd-MMM-yyyy hh:mm tt")</span><span>@companyName</span></div>
 </div>
-@section Scripts { <script>document.addEventListener('DOMContentLoaded', function () { document.getElementById('btnPrint').addEventListener('click', function () { window.print(); }); });</script> }
+</div>
+</div>
+</div>
+@section Scripts {
+    <script src="~/lib/html2pdf/html2pdf.bundle.min.js"></script>
+    <script>
+        (function () {
+            var st = document.getElementById('pv3Stage'), doc = document.getElementById('payslip');
+            function fit() {
+                var avail = st.parentElement.clientWidth - 24;
+                var s = Math.min(1, avail / 794);
+                doc.style.transform = s < 1 ? 'scale(' + s + ')' : '';
+                st.style.width = (794 * s) + 'px';
+                st.style.height = (doc.offsetHeight * s) + 'px';
+            }
+            window.pv3Fit = fit;
+            window.addEventListener('resize', fit);
+            window.addEventListener('load', fit);
+            fit();
+            var btn = document.getElementById('btnDownloadPdf');
+            btn.addEventListener('click', function () {
+                if (!window.html2pdf) { alert('The PDF component could not be loaded. Please refresh the page and try again.'); return; }
+                var name = (btn.getAttribute('data-file-name') || 'Payslip') + '.pdf', old = btn.textContent;
+                btn.disabled = true; btn.textContent = 'Preparing...';
+                window.scrollTo(0, 0);
+                doc.style.transform = '';
+                doc.classList.add('pv3-exporting');
+                function restore() { doc.classList.remove('pv3-exporting'); fit(); btn.disabled = false; btn.textContent = old; }
+                window.html2pdf().set({
+                    margin: 0, filename: name, image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+                    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }, pagebreak: { mode: [] }
+                }).from(doc).toPdf().get('pdf').then(function (pdf) {
+                    var n = pdf.internal.getNumberOfPages(); while (n > 1) { pdf.deletePage(n); n--; }
+                }).save().catch(function () { alert('The PDF could not be generated. Please try again.'); }).then(restore);
+            });
+        })();
+    </script>
+}

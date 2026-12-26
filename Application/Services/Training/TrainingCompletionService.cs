@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
@@ -333,7 +333,15 @@ namespace Application.Services.Training
             var c = await CertQuery(tenant, scope, new CertificateQuery()).FirstOrDefaultAsync(x => x.Id == id, ct);
             if (c == null) return null;
             var users = await UserNamesAsync(new[] { c.IssuedBy }, ct);
-            return Map(c, users);
+            return await WithBrandAsync(Map(c, users), tenant, ct);
+        }
+
+        /// <summary>Adds the institute name and logo from Company master (the same logo the rest of the application uses).</summary>
+        private async Task<CertificateDto> WithBrandAsync(CertificateDto dto, string tenant, CancellationToken ct)
+        {
+            var co = await _db.Companies.AsNoTracking().Where(x => x.TenantId == tenant).OrderBy(x => x.CreatedOn).Select(x => new { x.Name, x.Logo }).FirstOrDefaultAsync(ct);
+            dto.CompanyName = co?.Name; dto.CompanyLogoUrl = co?.Logo;
+            return dto;
         }
 
         /// <summary>Verification by certificate number or verification code. Tenant scoped (not branch scoped, so any HR user can verify).</summary>
@@ -343,7 +351,7 @@ namespace Application.Services.Training
             var key = numberOrCode?.Trim();
             if (string.IsNullOrEmpty(key)) return null;
             var c = await _db.TrainingCertificates.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == tenant && (x.CertificateNumber == key || x.VerificationCode == key), ct);
-            return c == null ? null : Map(c);
+            return c == null ? null : await WithBrandAsync(Map(c), tenant, ct);
         }
 
         private static string NewVerificationCode()

@@ -55,7 +55,12 @@ namespace APP.Controllers
         public async Task<IActionResult> Certificate(string id)
         {
             if (!SessionHelper.IsTraineeRole()) return RedirectToAction("Index", "Dashboard");
-            try { return View(await _api.GetAsync<CertificateDto>($"trainee-portal/certificates/{Uri.EscapeDataString(id ?? "")}") ?? new CertificateDto()); }
+            try
+            {
+                var cert = await _api.GetAsync<CertificateDto>($"trainee-portal/certificates/{Uri.EscapeDataString(id ?? "")}") ?? new CertificateDto();
+                APP.Helpers.CertificateVerifyHelper.Prepare(this, cert);
+                return View(cert);
+            }
             catch (Exception ex) when (ex is not ApiException { StatusCode: 401 }) { TempData["Error"] = TraineePortalProfileController.ApiMessage(ex); return RedirectToAction(nameof(Index)); }
         }
     }
