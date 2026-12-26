@@ -1,0 +1,7627 @@
+[
+ {
+  "module": "Dashboard",
+  "sub": "",
+  "screen": "Dashboard",
+  "url": "/Dashboard/Index",
+  "controller": "DashboardController",
+  "view": "Views/Dashboard/Index.cshtml",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Access",
+   "Widget"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "My Dashboard",
+  "sub": "",
+  "screen": "My Dashboard",
+  "url": "/EmployeeDashboard/Index",
+  "controller": "EmployeeDashboardController",
+  "view": "Views/EmployeeDashboard/Index.cshtml",
+  "title": "My Dashboard",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Data",
+   "NavBadges"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Tasks",
+  "sub": "",
+  "screen": "Tasks",
+  "url": "/EmployeeTask/Index",
+  "controller": "EmployeeTaskController",
+  "view": "Views/EmployeeTask/Index.cshtml",
+  "title": "",
+  "columns": [
+   "#",
+   "Task",
+   "Assigned To",
+   "Due Date",
+   "Priority",
+   "Status",
+   "Remarks",
+   "Action"
+  ],
+  "fields": [
+   "Status",
+   "Remarks"
+  ],
+  "required": [],
+  "buttons": [
+   "New Task",
+   "Cancel",
+   "Save",
+   "Back",
+   "? \"Update\" : \"Save\")",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyTasks",
+   "Create",
+   "Details",
+   "Edit",
+   "ChangeStatus",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Organization",
+  "sub": "",
+  "screen": "Company",
+  "url": "/Company/Index",
+  "controller": "CompanyController",
+  "view": "Views/Company/Index.cshtml",
+  "title": "Company Management",
+  "columns": [
+   "#",
+   "Logo",
+   "Company",
+   "Code",
+   "Phone",
+   "Email",
+   "Location",
+   "GST",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Company name",
+   "Code",
+   "GST number",
+   "Location",
+   "Status"
+  ],
+  "required": [],
+  "buttons": [
+   "Reset",
+   "Back to list",
+   "Edit",
+   "Manage Branches",
+   "? \"Deactivate\" : \"Activate\")",
+   "Print",
+   "Back",
+   "+ Add Branch",
+   "Remove",
+   "Undo",
+   "Cancel",
+   "Next"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "SetStatus",
+   "Delete",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "_CompanyForm.cshtml",
+   "_CompanyKv.cshtml",
+   "_CompanyStatusBadge.cshtml"
+  ],
+  "form_fields": [
+   "Company Logo",
+   "Country",
+   "State",
+   "City"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Organization",
+  "sub": "",
+  "screen": "Department",
+  "url": "/Department/Index",
+  "controller": "DepartmentController",
+  "view": "Views/Department/Index.cshtml",
+  "title": "Department Management",
+  "columns": [
+   "#",
+   "Department",
+   "Code",
+   "Company",
+   "Branch",
+   "Parent Department",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add Department",
+   "Filter",
+   "Back",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Organization",
+  "sub": "",
+  "screen": "Designation",
+  "url": "/Designation/Index",
+  "controller": "DesignationController",
+  "view": "Views/Designation/Index.cshtml",
+  "title": "Designation Management",
+  "columns": [
+   "#",
+   "Designation",
+   "Code",
+   "Department",
+   "Level",
+   "Min Salary",
+   "Max Salary",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add Designation",
+   "Search",
+   "Back",
+   "Reset",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Organization",
+  "sub": "",
+  "screen": "Branch",
+  "url": "/Branch/Index",
+  "controller": "BranchController",
+  "view": "Views/Branch/Index.cshtml",
+  "title": "Branch List",
+  "columns": [
+   "#",
+   "Branch",
+   "Company",
+   "Phone",
+   "Location",
+   "Head Office",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add Company",
+   "Add Branch",
+   "Search",
+   "Back",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit Branch",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Branch Type",
+   "Head Office",
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Organization",
+  "sub": "",
+  "screen": "Location",
+  "url": "/Location/Index",
+  "controller": "LocationController",
+  "view": "Views/Location/Index.cshtml",
+  "title": "Location Management",
+  "columns": [
+   "#",
+   "Location",
+   "Location Code",
+   "Company",
+   "Branch",
+   "Default",
+   "Modified",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add Location",
+   "Add Branch",
+   "Search",
+   "Back",
+   "Reset",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Set as Default Location",
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Employee Management",
+  "sub": "",
+  "screen": "Employee",
+  "url": "/Employee/Index",
+  "controller": "EmployeeController",
+  "view": "Views/Employee/Index.cshtml",
+  "title": "Employees",
+  "columns": [
+   "Employee",
+   "Department",
+   "Designation",
+   "Mobile",
+   "Joining Date",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Designation"
+  ],
+  "required": [],
+  "buttons": [
+   "Assign Salary Structure",
+   "Import",
+   "Export",
+   "Add Employee",
+   "Clear Filters",
+   "Back to List",
+   "Back to My Profile",
+   "Upload Photo",
+   "Remove",
+   "View Passport",
+   "Cancel",
+   "? \"Update\" : \"Save Employee\")",
+   "Back",
+   "Edit",
+   "Change Status",
+   "More Actions",
+   "View",
+   "Download",
+   "View History",
+   "Transfer Employee",
+   "View Feedback",
+   "Give Feedback"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "UploadProfilePhoto",
+   "Delete",
+   "ViewPassport",
+   "DownloadPassport",
+   "Import",
+   "DownloadImportTemplate",
+   "PreviewImport",
+   "CommitImport",
+   "DownloadImportErrors",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml",
+   "_StatutoryDetails.cshtml",
+   "_StatutoryForm.cshtml"
+  ],
+  "form_fields": [
+   "Email Verified",
+   "Mobile Verified",
+   "Employee Status",
+   "Existing Passport Document",
+   "New status",
+   "Reason (required for Inactive / On Hold)",
+   "Father's Name",
+   "Mother's Name",
+   "Category",
+   "Blood Group",
+   "Religion",
+   "Languages",
+   "Alternate Mobile",
+   "Personal Email",
+   "Current Address",
+   "Permanent Address",
+   "City",
+   "State",
+   "Choose an image (JPG, JPEG, PNG - max 2 MB)",
+   "Select filled Excel file (.xlsx)",
+   "UAN Number",
+   "PF Member ID",
+   "ESIC IP Number",
+   "PF Establishment Code",
+   "PF Establishment Name",
+   "Reason for PF change",
+   "New PF Member ID effective from",
+   "PF Applicability",
+   "PF Effective From",
+   "PF Effective To",
+   "UAN Verification",
+   "ESIC Applicability",
+   "ESIC Effective From",
+   "ESIC Effective To",
+   "ESIC Verification",
+   "Remarks"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Employee Management",
+  "sub": "",
+  "screen": "Employee Document",
+  "url": "/EmployeeDocument/Index",
+  "controller": "EmployeeDocumentController",
+  "view": "Views/EmployeeDocument/Index.cshtml",
+  "title": "Employee Documents",
+  "columns": [
+   "#",
+   "Employee Code",
+   "Employee Name",
+   "Department",
+   "Designation",
+   "Document Type",
+   "Document Number",
+   "Issue Date",
+   "Expiry Date",
+   "Status",
+   "Verification",
+   "Uploaded File",
+   "Uploaded On",
+   "Actions",
+   "File",
+   "Size",
+   "Employee",
+   "Document Type",
+   "Number",
+   "Issue"
+  ],
+  "fields": [
+   "Employee",
+   "Document Type",
+   "Status",
+   "Validity",
+   "Verification",
+   "Department",
+   "Issue From",
+   "Issue To",
+   "Expiry From",
+   "Expiry To",
+   "with manifest",
+   "Select employees",
+   "Excel mapping file",
+   "Employees",
+   "Default document type",
+   "Default issued by",
+   "Mapping workbook (.xlsx)",
+   "Issue Date",
+   "Expiry Date",
+   "Clear expiry date",
+   "Document Status",
+   "Verification Status",
+   "Remarks",
+   "Append to existing remarks",
+   "Reason (optional)",
+   "Type DELETE to confirm",
+   "Expiry date",
+   "Clear expiry date instead"
+  ],
+  "required": [],
+  "buttons": [
+   "Import (Excel)",
+   "Export",
+   "Add Document",
+   "Reset",
+   "Apply Filter",
+   "Bulk Upload",
+   "Bulk Update",
+   "Bulk Download",
+   "Bulk Delete",
+   "Change Status",
+   "Assign Expiry",
+   "Send Reminder",
+   "Clear selection",
+   "Next",
+   "Back",
+   "View current",
+   "Remove",
+   "Cancel",
+   "Save Add Another",
+   "Save Document",
+   "View",
+   "Download"
+  ],
+  "tabs": [
+   "All Documents",
+   "Bulk Upload",
+   "Bulk Update",
+   "Bulk Delete",
+   "Document Templates",
+   "Settings"
+  ],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Edit",
+   "Feature, Actions.Create",
+   "Feature, Actions.Delete",
+   "Feature, Actions.Approve",
+   "Feature, Actions.Export"
+  ],
+  "actions": [
+   "Index",
+   "Expired",
+   "Expiring",
+   "Data",
+   "Summary",
+   "MyDocuments",
+   "Details",
+   "Preview",
+   "Download",
+   "Reveal",
+   "Create",
+   "Edit",
+   "Delete",
+   "Verify",
+   "Reject",
+   "UnVerify",
+   "BulkUpdate",
+   "BulkDelete",
+   "BulkReminder",
+   "BulkUploadValidate",
+   "BulkUploadExecute",
+   "DownloadMappingTemplate",
+   "ParseMapping",
+   "BulkDownload",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Edit.cshtml",
+   "MyDocuments.cshtml",
+   "_CreateEdit.cshtml",
+   "_DocumentScripts.cshtml",
+   "_IndexScripts.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Document Type",
+   "Document Number",
+   "Document Name",
+   "Issue Date",
+   "Expiry Date",
+   "Issued By",
+   "Verification Status",
+   "Mark as Active",
+   "Set Expiry Reminder",
+   "Apply to Compliance (PF / ESIC / KYC)",
+   "Verified Document",
+   "Browse File"
+  ],
+  "form_required": [
+   "Employee",
+   "Document Type"
+  ]
+ },
+ {
+  "module": "Employee Management",
+  "sub": "",
+  "screen": "Employee Shift",
+  "url": "/EmployeeShiftMapping/Index",
+  "controller": "EmployeeShiftMappingController",
+  "view": "Views/EmployeeShiftMapping/Index.cshtml",
+  "title": "Employee Shift Mapping",
+  "columns": [
+   "#",
+   "Employee",
+   "Shift",
+   "Effective From",
+   "Effective To",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Assign Shift",
+   "Filter",
+   "Back",
+   "Reset",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Mapping Status",
+   "Active Mapping"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Employee Management",
+  "sub": "",
+  "screen": "Employee Bank Details",
+  "url": "/EmployeeBank/Index",
+  "controller": "EmployeeBankController",
+  "view": "Views/EmployeeBank/Index.cshtml",
+  "title": "Employee Bank Details",
+  "columns": [
+   "#",
+   "Employee",
+   "Bank",
+   "Account Number",
+   "IFSC Code",
+   "Type",
+   "Primary",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Bank Detail",
+   "Clear Filter",
+   "Search",
+   "Back",
+   "Save",
+   "Edit",
+   "Update"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Details",
+   "Create",
+   "Edit",
+   "Delete",
+   "SetPrimary"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Edit.cshtml"
+  ],
+  "form_fields": [
+   "Make this the primary account"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Employee Management",
+  "sub": "",
+  "screen": "Statutory Register",
+  "url": "/EmployeeStatutory/Index",
+  "controller": "EmployeeStatutoryController",
+  "view": "Views/EmployeeStatutory/Index.cshtml",
+  "title": "Statutory Register",
+  "columns": [
+   "Code",
+   "Employee",
+   "Department",
+   "UAN",
+   "PF Member ID",
+   "ESIC IP",
+   "PF",
+   "ESIC",
+   "UAN verif.",
+   "ESIC verif.",
+   "Pending"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Preview legacy PF/ESIC import",
+   "Import legacy PF/ESIC",
+   "Export",
+   "Filter",
+   "Clear"
+  ],
+  "tabs": [],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Export",
+   "Feature, Actions.Approve"
+  ],
+  "actions": [
+   "Index",
+   "Export",
+   "Reveal",
+   "BackfillLegacy"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Employee Management",
+  "sub": "",
+  "screen": "Profile Change Requests",
+  "url": "/ProfileChangeApproval/Index",
+  "controller": "ProfileChangeApprovalController",
+  "view": "Views/ProfileChangeApproval/Index.cshtml",
+  "title": "Profile Change Requests",
+  "columns": [
+   "Request No",
+   "Employee",
+   "Department",
+   "Section",
+   "Fields",
+   "Submitted",
+   "Status"
+  ],
+  "fields": [
+   "Status",
+   "Section",
+   "Search"
+  ],
+  "required": [],
+  "buttons": [
+   "Filter",
+   "== \"Pending\" ? \"Review\" : \"View\")",
+   "Prev",
+   "Next",
+   "Back to queue",
+   "Reject",
+   "Approve apply"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [],
+  "other_views": [
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Remarks (required when rejecting)"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Employee Management",
+  "sub": "",
+  "screen": "Performance Admin",
+  "url": "/PerformanceAdmin/Cycles",
+  "controller": "PerformanceAdminController",
+  "view": "Views/PerformanceAdmin/Cycles.cshtml",
+  "title": "Appraisal cycles",
+  "columns": [
+   "Cycle",
+   "Period",
+   "Self due",
+   "Manager due",
+   "Status",
+   "Done"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "New cycle",
+   "Skill master",
+   "360 requests",
+   "Appraisals",
+   "Open",
+   "Close",
+   "Back",
+   "Finalise",
+   "Save",
+   "Send requests",
+   "Add"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.PERFORMANCE_ADMIN, Actions.View"
+  ],
+  "actions": [
+   "Cycles",
+   "CycleCreate",
+   "CycleCreate",
+   "CycleOpen",
+   "CycleClose",
+   "CycleAppraisals",
+   "Finalize",
+   "Skills",
+   "SkillSave",
+   "Feedback360",
+   "Feedback360Create"
+  ],
+  "other_views": [
+   "CycleAppraisals.cshtml",
+   "CycleCreate.cshtml",
+   "Cycles.cshtml",
+   "Feedback360.cshtml",
+   "Skills.cshtml"
+  ],
+  "form_fields": [
+   "Name",
+   "Period start",
+   "Period end",
+   "Self review due",
+   "Manager review due",
+   "Feedback about",
+   "Reviewers are the employee's"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Recruitment",
+  "sub": "",
+  "screen": "Job Openings",
+  "url": "/JobOpening/Index",
+  "controller": "JobOpeningController",
+  "view": "Views/JobOpening/Index.cshtml",
+  "title": "Job Openings",
+  "columns": [
+   "#",
+   "Title",
+   "Department",
+   "Designation",
+   "Vacancies",
+   "Applicants",
+   "Posted",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Post Job",
+   "Back",
+   "Reset",
+   "? \"Update\" : \"Save\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Recruitment",
+  "sub": "",
+  "screen": "Candidates",
+  "url": "/Candidate/Index",
+  "controller": "CandidateController",
+  "view": "Views/Candidate/Index.cshtml",
+  "title": "Candidates",
+  "columns": [
+   "#",
+   "Name",
+   "Contact",
+   "Experience",
+   "Source",
+   "Applications",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Candidate",
+   "Back",
+   "Reset",
+   "? \"Update\" : \"Save\")",
+   "Resume",
+   "Edit",
+   "Create Employee Start Onboarding"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Resume (PDF / Word)"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Recruitment",
+  "sub": "",
+  "screen": "Applications",
+  "url": "/CandidateApplication/Index",
+  "controller": "CandidateApplicationController",
+  "view": "Views/CandidateApplication/Index.cshtml",
+  "title": "Applications",
+  "columns": [
+   "#",
+   "Candidate",
+   "Job",
+   "Applied",
+   "Interviews",
+   "Stage",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "New Application",
+   "Back",
+   "? \"Update\" : \"Save\")",
+   "Schedule Interview",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "ChangeStage",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Recruitment",
+  "sub": "",
+  "screen": "Interviews",
+  "url": "/IndexnterviewSchedule/Index",
+  "controller": "InterviewScheduleController",
+  "view": "Views/InterviewSchedule/Index.cshtml",
+  "title": "Interviews",
+  "columns": [
+   "#",
+   "Candidate",
+   "Job",
+   "Interviewer",
+   "Date",
+   "Mode",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Schedule Interview",
+   "Back",
+   "? \"Update\" : \"Schedule\")",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Complete",
+   "Cancel",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Recruitment",
+  "sub": "",
+  "screen": "Recruitment Dashboard",
+  "url": "/RecruitmentDashboard/Index",
+  "controller": "RecruitmentDashboardController",
+  "view": "Views/RecruitmentDashboard/Index.cshtml",
+  "title": "Recruitment Dashboard",
+  "columns": [
+   "Candidate",
+   "Job",
+   "Applied",
+   "Stage"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Onboarding",
+  "sub": "",
+  "screen": "Onboarding Tracker",
+  "url": "/Onboarding/Index",
+  "controller": "OnboardingController",
+  "view": "Views/Onboarding/Index.cshtml",
+  "title": "Onboarding Tracker",
+  "columns": [
+   "#",
+   "Employee",
+   "Department / Designation",
+   "Status",
+   "Progress",
+   "Start Date",
+   "Target Completion",
+   "Action"
+  ],
+  "fields": [
+   "Status",
+   "Department",
+   "Search"
+  ],
+  "required": [],
+  "buttons": [
+   "Start Onboarding",
+   "Filter",
+   "Back",
+   "Cancel",
+   "Back to Tracker",
+   "Hold",
+   "Reactivate",
+   "Add Checklist Item",
+   "Add Item",
+   "Confirm"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "AddChecklistItem",
+   "DeleteChecklistItem",
+   "UpdateStatus"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Overall Progress",
+   "Stage",
+   "Title",
+   "Description",
+   "Mandatory",
+   "Sort Order",
+   "Remarks"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Onboarding",
+  "sub": "",
+  "screen": "Onboarding Checklist Templates",
+  "url": "/OnboardingTemplate/Index",
+  "controller": "OnboardingTemplateController",
+  "view": "Views/OnboardingTemplate/Index.cshtml",
+  "title": "Onboarding Checklist Templates",
+  "columns": [
+   "Order",
+   "Title",
+   "Description",
+   "Mandatory",
+   "Active",
+   "Action"
+  ],
+  "fields": [
+   "Stage",
+   "Title",
+   "Description",
+   "Mandatory",
+   "Sort Order",
+   "Active"
+  ],
+  "required": [],
+  "buttons": [
+   "Add Item",
+   "Cancel",
+   "Save"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Delete"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Historical Sync",
+  "url": "/HistoricalAttendanceSync/Index",
+  "controller": "HistoricalAttendanceSyncController",
+  "view": "Views/HistoricalAttendanceSync/Index.cshtml",
+  "title": "Historical Attendance Sync",
+  "columns": [],
+  "fields": [
+   "From Date",
+   "To Date",
+   "Employee (optional)",
+   "Batch Size"
+  ],
+  "required": [
+   "From Date",
+   "To Date"
+  ],
+  "buttons": [
+   "Preview Records",
+   "Start Historical Sync",
+   "Refresh"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "History"
+  ],
+  "other_views": [
+   "_JobHistory.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Attendance",
+  "url": "/Attendance/Index",
+  "controller": "AttendanceController",
+  "view": "Views/Attendance/Index.cshtml",
+  "title": "Attendance Dashboard",
+  "columns": [
+   "Employee",
+   "Date",
+   "Shift",
+   "First In",
+   "Last Out",
+   "Working",
+   "Break",
+   "OT",
+   "Status",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Attendance",
+   "Back",
+   "Today",
+   "Apply Regularization",
+   "&lsaquo;",
+   "&rsaquo;",
+   "Monthly",
+   "Weekly",
+   "Daily",
+   "Export",
+   "Print",
+   "Punch In",
+   "Break Out",
+   "Break In",
+   "Punch Out",
+   "Edit",
+   "View My Attendance Calendar",
+   "Punch In / Out"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyAttendance",
+   "Details",
+   "Calendar",
+   "CalendarData",
+   "TrendData",
+   "Create",
+   "SavePunch"
+  ],
+  "other_views": [
+   "Calendar.cshtml",
+   "CalendarHr.cshtml",
+   "Create.cshtml",
+   "Details.cshtml",
+   "MyAttendance.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Punch Time",
+   "Location"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Attendance Log",
+  "url": "/AttendanceLog/Index",
+  "controller": "AttendanceLogController",
+  "view": "Views/AttendanceLog/Index.cshtml",
+  "title": "Attendance Logs",
+  "columns": [
+   "#",
+   "Employee",
+   "Punch Time",
+   "Punch Type",
+   "Device",
+   "OS",
+   "Browser",
+   "Manual",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Filter",
+   "Back"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Details"
+  ],
+  "other_views": [
+   "Details.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Shift",
+  "url": "/Shift/Index",
+  "controller": "ShiftController",
+  "view": "Views/Shift/Index.cshtml",
+  "title": "Shift Management",
+  "columns": [
+   "#",
+   "Shift",
+   "Start Time",
+   "End Time",
+   "Shift Type",
+   "Working Hours",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Shift",
+   "Filter",
+   "Back",
+   "Reset",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Shift Type",
+   "Night Shift",
+   "Active Shift"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Biometric Devices",
+  "url": "/BiometricDevice/Index",
+  "controller": "BiometricDeviceController",
+  "view": "Views/BiometricDevice/Index.cshtml",
+  "title": "Biometric Devices",
+  "columns": [
+   "#",
+   "Device",
+   "Company / Branch",
+   "Agent",
+   "Network",
+   "Last Seen",
+   "Last Sync",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Company",
+   "Status"
+  ],
+  "required": [],
+  "buttons": [
+   "Device Health",
+   "Biometric Simulator",
+   "Sync All Devices",
+   "Add Device",
+   "Clear",
+   "Back",
+   "? \"Update\" : \"Save\")",
+   "Test Connection",
+   "Sync Now",
+   "Edit",
+   "Back to Devices"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "SyncNow",
+   "Health",
+   "SyncAll",
+   "Delete",
+   "TestConnection"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Health.cshtml"
+  ],
+  "form_fields": [
+   "Status",
+   "Active Device"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Device Health",
+  "url": "/BiometricDevice/Health",
+  "controller": "BiometricDeviceController",
+  "view": "Views/BiometricDevice/Health.cshtml",
+  "title": "Biometric Device Health",
+  "columns": [
+   "Status",
+   "Device Name",
+   "Code",
+   "IP Address",
+   "Last Sync",
+   "Total Punches",
+   "Pending",
+   "Actions",
+   "Status",
+   "Device",
+   "Type",
+   "Started",
+   "Fetched",
+   "Inserted",
+   "Skipped",
+   "Failed",
+   "Error"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Back to Devices",
+   "Back",
+   "? \"Update\" : \"Save\")",
+   "Test Connection",
+   "Sync Now",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "SyncNow",
+   "Health",
+   "SyncAll",
+   "Delete",
+   "TestConnection"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Health.cshtml"
+  ],
+  "form_fields": [
+   "Status",
+   "Active Device"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Employee Biometric Mapping",
+  "url": "/EmployeeBiometricMapping/Index",
+  "controller": "EmployeeBiometricMappingController",
+  "view": "Views/EmployeeBiometricMapping/Index.cshtml",
+  "title": "Employee Biometric Mapping",
+  "columns": [
+   "Employee",
+   "Biometric Employee Code",
+   "Card Number",
+   "Status",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Bulk Mapping",
+   "Map Employee",
+   "Single Mapping List",
+   "Download Template",
+   "Import Excel",
+   "Export Current Mappings",
+   "Auto-map Exact Matches",
+   "Insert Selected",
+   "Clear Selection",
+   "Map",
+   "Back",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Back to Bulk Mapping",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Delete",
+   "Bulk",
+   "DownloadImportTemplate",
+   "Export",
+   "Import",
+   "Import"
+  ],
+  "other_views": [
+   "Bulk.cshtml",
+   "Create.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Active",
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Attendance Correction",
+  "url": "/AttendanceRegularization/Index",
+  "controller": "AttendanceRegularizationController",
+  "view": "Views/AttendanceRegularization/Index.cshtml",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Reports",
+   "Pending My Approval",
+   "Request Correction",
+   "Back",
+   "Cancel",
+   "Submit Request",
+   "Edit Resubmit",
+   "Export Excel",
+   "Print / Save as PDF",
+   "Run",
+   "Resubmit for Approval",
+   "Approve",
+   "Cancel Request",
+   "Filter",
+   "Reset",
+   "Reject",
+   "Send Back"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Approve",
+   "Reject",
+   "SendBack",
+   "Resubmit",
+   "MyApprovals",
+   "Cancel",
+   "Pending",
+   "Approved",
+   "Rejected",
+   "Cancelled",
+   "MyRequests",
+   "Filter",
+   "Report",
+   "ReportExport"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "EmbedDone.cshtml",
+   "Report.cshtml",
+   "Resubmit.cshtml",
+   "_ApproveModal.cshtml",
+   "_CancelModal.cshtml",
+   "_Filter.cshtml",
+   "_RegularizationList.cshtml",
+   "_RegularizationTypeSelect.cshtml",
+   "_RejectModal.cshtml",
+   "_SendBackModal.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Attendance Date",
+   "Request No.",
+   "Regularization Type",
+   "Shift",
+   "Scheduled In / Out",
+   "Original First In",
+   "Original Last Out",
+   "Requested First In",
+   "Requested Last Out",
+   "Approved First In",
+   "Approved Last Out",
+   "Applied On",
+   "Requested On",
+   "Approved By",
+   "Approved Date",
+   "Rejected Reason",
+   "Report",
+   "From",
+   "To",
+   "Department",
+   "Remarks",
+   "From Date",
+   "To Date",
+   "Reason"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Attendance Policy",
+  "url": "/AttendancePolicy/Index",
+  "controller": "AttendancePolicyController",
+  "view": "Views/AttendancePolicy/Index.cshtml",
+  "title": "Attendance Policy",
+  "columns": [
+   "#",
+   "Policy Name",
+   "Company",
+   "Effective From",
+   "Max Corrections / Month",
+   "Max WFH Days / Month",
+   "Late Mark Grace Count",
+   "Late Mark Penalty",
+   "Min. Attendance %",
+   "Comp-Off Extra Hrs",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Policy",
+   "Back",
+   "Save",
+   "Update"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Edit.cshtml"
+  ],
+  "form_fields": [
+   "Active",
+   "Require a supporting document",
+   "Salary divisor"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Attendance Calendar",
+  "url": "/Attendance/Calendar",
+  "controller": "AttendanceController",
+  "view": "Views/Attendance/Calendar.cshtml",
+  "title": "Attendance Calendar",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Back",
+   "Today",
+   "Apply Regularization",
+   "&lsaquo;",
+   "&rsaquo;",
+   "Monthly",
+   "Weekly",
+   "Daily",
+   "Export",
+   "Print",
+   "Punch In",
+   "Break Out",
+   "Break In",
+   "Punch Out",
+   "Edit",
+   "View My Attendance Calendar",
+   "Punch In / Out"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyAttendance",
+   "Details",
+   "Calendar",
+   "CalendarData",
+   "TrendData",
+   "Create",
+   "SavePunch"
+  ],
+  "other_views": [
+   "Calendar.cshtml",
+   "CalendarHr.cshtml",
+   "Create.cshtml",
+   "Details.cshtml",
+   "MyAttendance.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Punch Time",
+   "Location"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Team Attendance",
+  "url": "/TeamAttendance/Index",
+  "controller": "TeamAttendanceController",
+  "view": "Views/TeamAttendance/Index.cshtml",
+  "title": "Team Attendance",
+  "columns": [
+   "Employee",
+   "Department",
+   "Designation",
+   "First In",
+   "Last Out",
+   "Working Hours",
+   "Status"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Attendance Summary",
+  "url": "/AttendanceSummary/Index",
+  "controller": "AttendanceSummaryController",
+  "view": "Views/AttendanceSummary/Index.cshtml",
+  "title": "Attendance Summary",
+  "columns": [
+   "Employee",
+   "Department",
+   "Present",
+   "Absent",
+   "Late",
+   "Half Day",
+   "Leave",
+   "Holiday",
+   "Week Off",
+   "Working Hrs",
+   "OT Hrs",
+   "Corrections"
+  ],
+  "fields": [
+   "Month",
+   "Year"
+  ],
+  "required": [],
+  "buttons": [
+   "Export to Excel",
+   "Search"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Export"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Attendance Dashboard",
+  "url": "/AttendanceDashboard/Index",
+  "controller": "AttendanceDashboardController",
+  "view": "Views/AttendanceDashboard/Index.cshtml",
+  "title": "Attendance Dashboard",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Work From Home Request",
+  "url": "/WfhRequest/Index",
+  "controller": "WfhRequestController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Back",
+   "Cancel",
+   "Submit Request",
+   "Cancel Request",
+   "Reject",
+   "Approve",
+   "Pending My Approval",
+   "New Request",
+   "My Requests",
+   "Close"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyRequests",
+   "Create",
+   "Details",
+   "PendingApprovals",
+   "Approve",
+   "Reject",
+   "Cancel"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "MyRequests.cshtml",
+   "PendingApprovals.cshtml",
+   "_CancelModal.cshtml",
+   "_RejectModal.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Employee Code",
+   "Department",
+   "Reporting Manager",
+   "From Date",
+   "To Date",
+   "Total Days",
+   "Requested On",
+   "Approved By",
+   "Approved On",
+   "Rejected On",
+   "Rejected Reason",
+   "Cancelled On",
+   "Remarks",
+   "Reason"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "On Duty Request",
+  "url": "/OnDutyRequest/Index",
+  "controller": "OnDutyRequestController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Back",
+   "Cancel",
+   "Submit Request",
+   "Cancel Request",
+   "Reject",
+   "Approve",
+   "Pending My Approval",
+   "New Request",
+   "My Requests",
+   "Close"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyRequests",
+   "Create",
+   "Create",
+   "Details",
+   "PendingApprovals",
+   "Approve",
+   "Reject",
+   "Cancel"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "MyRequests.cshtml",
+   "PendingApprovals.cshtml",
+   "_CancelModal.cshtml",
+   "_RejectModal.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Employee Code",
+   "Department",
+   "Reporting Manager",
+   "From Date",
+   "To Date",
+   "Total Days",
+   "Location",
+   "Requested On",
+   "Approved By",
+   "Approved On",
+   "Rejected On",
+   "Rejected Reason",
+   "Cancelled On",
+   "Remarks",
+   "Reason"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Short Leave Request",
+  "url": "/ShortLeaveRequest/Index",
+  "controller": "ShortLeaveRequestController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Back",
+   "Cancel",
+   "Submit Request",
+   "Cancel Request",
+   "Reject",
+   "Approve",
+   "Pending My Approval",
+   "New Request",
+   "My Requests",
+   "Close"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyRequests",
+   "Create",
+   "Details",
+   "PendingApprovals",
+   "Approve",
+   "Reject",
+   "Cancel"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "MyRequests.cshtml",
+   "PendingApprovals.cshtml",
+   "_CancelModal.cshtml",
+   "_RejectModal.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Employee Code",
+   "Department",
+   "Reporting Manager",
+   "Leave Type",
+   "Date",
+   "From Time - To Time",
+   "Total Hours / Fractional Days",
+   "Requested On",
+   "Approved By",
+   "Approved On",
+   "Rejected On",
+   "Rejected Reason",
+   "Cancelled On",
+   "Remarks",
+   "Reason"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "Comp Off",
+  "url": "/CompOff/Index",
+  "controller": "CompOffController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Back",
+   "Reject",
+   "Approve",
+   "My Comp Off History",
+   "Search",
+   "Close"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "PendingReview",
+   "MyHistory",
+   "Details",
+   "Approve",
+   "Reject"
+  ],
+  "other_views": [
+   "Details.cshtml",
+   "MyHistory.cshtml",
+   "PendingReview.cshtml",
+   "_RejectModal.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Employee Code",
+   "Department",
+   "Worked Date",
+   "Hours Worked",
+   "Credited Days",
+   "Requested On",
+   "Trigger Reason",
+   "Reviewed By",
+   "Reviewed On",
+   "Rejection Reason",
+   "Reason"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "eSSL SQL Integration",
+  "url": "/EsslAttendance/Index",
+  "controller": "EsslAttendanceController",
+  "view": "Views/EsslAttendance/Index.cshtml",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Create Mapping"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [
+   "_SyncLogs.cshtml",
+   "_UnmappedEmployees.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Attendance Management",
+  "sub": "",
+  "screen": "eSSL Sync",
+  "url": "/EsslSync/Index",
+  "controller": "EsslSyncController",
+  "view": "Views/EsslSync/Index.cshtml",
+  "title": "eSSL Attendance Sync",
+  "columns": [
+   "Started",
+   "Duration",
+   "Status",
+   "Fetched",
+   "Inserted",
+   "Duplicates",
+   "Attendances",
+   "Unmapped",
+   "Failed",
+   "By",
+   "Biometric code",
+   "Punches",
+   "First seen",
+   "Last seen"
+  ],
+  "fields": [
+   "Automatic Sync",
+   "Sync interval (minutes)"
+  ],
+  "required": [],
+  "buttons": [
+   "Save",
+   "Sync Now",
+   "Run",
+   "Close"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.ESSL_SYNC, Actions.View",
+   "AppFeatureConstants.ESSL_SYNC, Actions.Sync",
+   "AppFeatureConstants.ESSL_SYNC, Actions.Configure"
+  ],
+  "actions": [
+   "Index",
+   "Status",
+   "SyncNow",
+   "Logs",
+   "Unmapped",
+   "SaveSettings",
+   "ResetStuck"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Leave Management",
+  "sub": "",
+  "screen": "Leave Type",
+  "url": "/LeaveType/Index",
+  "controller": "LeaveTypeController",
+  "view": "Views/LeaveType/Index.cshtml",
+  "title": "Leave Type List",
+  "columns": [
+   "#",
+   "Leave Type",
+   "Days/Year",
+   "Paid",
+   "Carry Forward",
+   "Half Day",
+   "Accrual",
+   "Restricted Holiday",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add Leave Type",
+   "Back",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Details",
+   "Create",
+   "Create",
+   "Edit",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Paid Leave",
+   "Allow Carry Forward",
+   "Allow Half Day",
+   "Is Encashable",
+   "Is Restricted Holiday Type",
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Leave Management",
+  "sub": "",
+  "screen": "Leave Application",
+  "url": "/LeaveApplication/Index",
+  "controller": "LeaveApplicationController",
+  "view": "Views/LeaveApplication/Index.cshtml",
+  "title": "",
+  "columns": [
+   "Employee",
+   "Leave Type",
+   "From Date",
+   "To Date",
+   "Total Days",
+   "Status",
+   "Awaiting",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Leave Calendar",
+   "Pending My Approval",
+   "Apply Leave",
+   "Back to List",
+   "Today",
+   "Back",
+   "(\"dd-MMM-yyyy\") (",
+   "Cancel",
+   "Submit Leave",
+   "Edit",
+   "Edit Resubmit",
+   "View Attachment",
+   "Resubmit for Approval",
+   "Approve",
+   "Cancel Leave",
+   "Filter",
+   "Reset",
+   "Reject",
+   "Send Back"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete",
+   "Approve",
+   "Reject",
+   "SendBack",
+   "Resubmit",
+   "MyApprovals",
+   "Cancel",
+   "Pending",
+   "Approved",
+   "Rejected",
+   "Cancelled",
+   "EmployeeLeaves",
+   "Filter",
+   "Calendar"
+  ],
+  "other_views": [
+   "Calendar.cshtml",
+   "Create.cshtml",
+   "Details.cshtml",
+   "Resubmit.cshtml",
+   "_ApproveModal.cshtml",
+   "_CancelModal.cshtml",
+   "_Filter.cshtml",
+   "_FormPartial.cshtml",
+   "_RejectModal.cshtml",
+   "_SendBackModal.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Total Days",
+   "Half Day Leave",
+   "Leave Type",
+   "From Date",
+   "To Date",
+   "Half Day",
+   "Half Day Type",
+   "Applied On",
+   "Approved By",
+   "Approved Date",
+   "Remarks",
+   "Reason"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Leave Management",
+  "sub": "",
+  "screen": "Leave Approval",
+  "url": "/LeaveApprovalHistory/Index",
+  "controller": "LeaveApprovalHistoryController",
+  "view": "Views/LeaveApprovalHistory/Index.cshtml",
+  "title": "",
+  "columns": [
+   "Application No",
+   "Employee",
+   "Leave Type",
+   "Period",
+   "Days",
+   "Action",
+   "Action By",
+   "Action Date",
+   "Remarks",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Back"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Details"
+  ],
+  "other_views": [
+   "ApprovalHistory.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Application No",
+   "Employee",
+   "Leave Type",
+   "From Date",
+   "To Date",
+   "Total Days",
+   "Action Date",
+   "Action By",
+   "Action",
+   "Remarks"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Leave Management",
+  "sub": "",
+  "screen": "Leave Balance",
+  "url": "/LeaveBalance/Index",
+  "controller": "LeaveBalanceController",
+  "view": "Views/LeaveBalance/Index.cshtml",
+  "title": "Leave Balance",
+  "columns": [
+   "Employee",
+   "Leave Type",
+   "Year",
+   "Opening",
+   "Allocated",
+   "Credited",
+   "Used",
+   "Carry Forward",
+   "Balance",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Balance",
+   "Allocate Leave",
+   "Filter",
+   "Save",
+   "Back",
+   "Edit",
+   "Carry Forward",
+   "Credit",
+   "Deduct"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete",
+   "EmployeeBalance",
+   "AllocateLeave",
+   "CreditLeave",
+   "DeductLeave",
+   "CarryForward",
+   "Transactions",
+   "EmployeeTransactions",
+   "TransactionsByDateRange",
+   "GetEmployees",
+   "GetLeaveTypes"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Ledger.cshtml",
+   "Transactions.cshtml",
+   "_AllocateLeaveModal.cshtml",
+   "_CarryForwardModal.cshtml",
+   "_CreditLeaveModal.cshtml",
+   "_DeductLeaveModal.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Leave Type",
+   "Year",
+   "Opening",
+   "Allocated",
+   "Credited",
+   "Used",
+   "Carry Forward",
+   "Balance",
+   "Days"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Leave Management",
+  "sub": "",
+  "screen": "Leave Calendar",
+  "url": "/LeaveApplication/Calendar",
+  "controller": "LeaveApplicationController",
+  "view": "Views/LeaveApplication/Calendar.cshtml",
+  "title": "Leave Calendar",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Back to List",
+   "Today",
+   "Back",
+   "(\"dd-MMM-yyyy\") (",
+   "Cancel",
+   "Submit Leave",
+   "Edit",
+   "Edit Resubmit",
+   "View Attachment",
+   "Resubmit for Approval",
+   "Approve",
+   "Cancel Leave",
+   "Filter",
+   "Reset",
+   "Reject",
+   "Send Back"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete",
+   "Approve",
+   "Reject",
+   "SendBack",
+   "Resubmit",
+   "MyApprovals",
+   "Cancel",
+   "Pending",
+   "Approved",
+   "Rejected",
+   "Cancelled",
+   "EmployeeLeaves",
+   "Filter",
+   "Calendar"
+  ],
+  "other_views": [
+   "Calendar.cshtml",
+   "Create.cshtml",
+   "Details.cshtml",
+   "Resubmit.cshtml",
+   "_ApproveModal.cshtml",
+   "_CancelModal.cshtml",
+   "_Filter.cshtml",
+   "_FormPartial.cshtml",
+   "_RejectModal.cshtml",
+   "_SendBackModal.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Total Days",
+   "Half Day Leave",
+   "Leave Type",
+   "From Date",
+   "To Date",
+   "Half Day",
+   "Half Day Type",
+   "Applied On",
+   "Approved By",
+   "Approved Date",
+   "Remarks",
+   "Reason"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Leave Management",
+  "sub": "",
+  "screen": "Approval Delegation",
+  "url": "/ApprovalDelegation/Index",
+  "controller": "ApprovalDelegationController",
+  "view": "Views/ApprovalDelegation/Index.cshtml",
+  "title": "My Approval Delegations",
+  "columns": [
+   "Delegate",
+   "Start Date",
+   "End Date",
+   "Reason",
+   "Status",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Assign Delegate",
+   "Revoke",
+   "Back",
+   "Cancel"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Revoke"
+  ],
+  "other_views": [
+   "Create.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Overtime (OT)",
+  "sub": "",
+  "screen": "OT Apply Request",
+  "url": "/OvertimeRequest/Index",
+  "controller": "OvertimeRequestController",
+  "view": "Views/OvertimeRequest/Index.cshtml",
+  "title": "Overtime (OT) Apply Request",
+  "columns": [
+   "#",
+   "Request No.",
+   "OT Date",
+   "Employee",
+   "Department",
+   "Requested Hours",
+   "Approved Hours",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search OT Request",
+   "Department",
+   "Status",
+   "From",
+   "To"
+  ],
+  "required": [],
+  "buttons": [
+   "Apply for OT",
+   "Search",
+   "Reset",
+   "My requests",
+   "? \"All employees\" : \"My team\")",
+   "Pending my approval",
+   "View Details",
+   "Back",
+   "Cancel",
+   "Submit for Approval",
+   "Approve",
+   "Reject",
+   "Verify with attendance",
+   "Cancel request",
+   "Authorise",
+   "OT Requests"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Context",
+   "Details",
+   "PendingApprovals",
+   "Approve",
+   "Reject",
+   "Cancel",
+   "Verify",
+   "AdditionalApproval",
+   "FinalizeWeek"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "PendingApprovals.cshtml"
+  ],
+  "form_fields": [
+   "Employee ID",
+   "Employee Name",
+   "Department",
+   "Designation",
+   "OT Date",
+   "Shift",
+   "Scheduled Start",
+   "Scheduled End",
+   "Day Type",
+   "Planned OT Start",
+   "Planned OT End",
+   "Requested OT Hours",
+   "Supporting Document (optional)",
+   "Reason for Overtime",
+   "Remarks"
+  ],
+  "form_required": [
+   "OT Date",
+   "Planned OT Start",
+   "Planned OT End",
+   "Reason for Overtime"
+  ]
+ },
+ {
+  "module": "Overtime (OT)",
+  "sub": "",
+  "screen": "OT Approval",
+  "url": "/OvertimeRequest/PendingApprovals",
+  "controller": "OvertimeRequestController",
+  "view": "Views/OvertimeRequest/PendingApprovals.cshtml",
+  "title": "OT Approval",
+  "columns": [
+   "Request No.",
+   "OT Date",
+   "Employee",
+   "Department",
+   "Planned OT",
+   "Hours",
+   "Reason",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "OT Requests",
+   "Approve",
+   "Reject",
+   "Back",
+   "Cancel",
+   "Submit for Approval",
+   "Verify with attendance",
+   "Cancel request",
+   "Authorise"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Context",
+   "Details",
+   "PendingApprovals",
+   "Approve",
+   "Reject",
+   "Cancel",
+   "Verify",
+   "AdditionalApproval",
+   "FinalizeWeek"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "PendingApprovals.cshtml"
+  ],
+  "form_fields": [
+   "Employee ID",
+   "Employee Name",
+   "Department",
+   "Designation",
+   "OT Date",
+   "Shift",
+   "Scheduled Start",
+   "Scheduled End",
+   "Day Type",
+   "Planned OT Start",
+   "Planned OT End",
+   "Requested OT Hours",
+   "Supporting Document (optional)",
+   "Reason for Overtime",
+   "Remarks"
+  ],
+  "form_required": [
+   "OT Date",
+   "Planned OT Start",
+   "Planned OT End",
+   "Reason for Overtime"
+  ]
+ },
+ {
+  "module": "Overtime (OT)",
+  "sub": "",
+  "screen": "Weekly Working Hours",
+  "url": "/WeeklyWorkingHours/Index",
+  "controller": "WeeklyWorkingHoursController",
+  "view": "Views/WeeklyWorkingHours/Index.cshtml",
+  "title": "Weekly Working Hours",
+  "columns": [
+   "Employee",
+   "Department",
+   "Scheduled",
+   "Worked",
+   "Std",
+   "Weekly excess",
+   "Daily OT cand.",
+   "Requested",
+   "Approved",
+   "Actual OT",
+   "Payable",
+   "Pending",
+   "Date",
+   "Day",
+   "In",
+   "Out",
+   "Sched.",
+   "Break",
+   "Worked",
+   "OT cand."
+  ],
+  "fields": [
+   "Any date in week",
+   "Department",
+   "Employee"
+  ],
+  "required": [],
+  "buttons": [
+   "Previous week",
+   "Next week",
+   "Show",
+   "Recalculate save",
+   "Finalise week for payroll"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Overtime (OT)",
+  "sub": "",
+  "screen": "OT Reports",
+  "url": "/OvertimeReport/Index",
+  "controller": "OvertimeReportController",
+  "view": "Views/OvertimeReport/Index.cshtml",
+  "title": "OT Reports",
+  "columns": [
+   "Date",
+   "Employee",
+   "Department",
+   "Day",
+   "In",
+   "Out",
+   "Sched.",
+   "Break",
+   "Worked",
+   "OT cand.",
+   "Requested",
+   "Approved",
+   "Pending",
+   "Payable",
+   "Unapproved",
+   "Employee",
+   "Department",
+   "Week",
+   "Sched.",
+   "Worked"
+  ],
+  "fields": [
+   "== \"weekly\" ? \"Any date in week\" : \"From\")",
+   "To",
+   "Department",
+   "Employee"
+  ],
+  "required": [],
+  "buttons": [
+   "Export CSV",
+   "Search"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Export"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Overtime (OT)",
+  "sub": "",
+  "screen": "OT Policy",
+  "url": "/OvertimePolicy/Index",
+  "controller": "OvertimePolicyController",
+  "view": "Views/OvertimePolicy/Index.cshtml",
+  "title": "OT Policy",
+  "columns": [],
+  "fields": [
+   "Policy name",
+   "Effective from",
+   "Weekly standard hours",
+   "Week starts",
+   "OT approval mandatory before working OT",
+   "Exclude unpaid breaks from worked hours",
+   "Count time before shift start as OT",
+   "Allow HR/Admin to approve their own request",
+   "Weekly eligibility",
+   "Working day",
+   "Weekly off",
+   "Holiday",
+   "Remarks"
+  ],
+  "required": [],
+  "buttons": [
+   "Save policy"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Taxation",
+  "sub": "",
+  "screen": "Tax Declaration",
+  "url": "/TaxDeclaration/Index",
+  "controller": "TaxDeclarationController",
+  "view": "Views/TaxDeclaration/Index.cshtml",
+  "title": "Tax Declarations",
+  "columns": [
+   "Employee",
+   "Department",
+   "Financial Year",
+   "Regime",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "My Declaration",
+   "Filter",
+   "Back",
+   "Save Draft",
+   "Verify",
+   "Reject",
+   "Submit for Verification"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyDeclaration",
+   "CreateOrEdit",
+   "Submit",
+   "Details",
+   "Verify",
+   "Reject"
+  ],
+  "other_views": [
+   "CreateOrEdit.cshtml",
+   "Details.cshtml",
+   "MyDeclaration.cshtml"
+  ],
+  "form_fields": [
+   "Financial Year",
+   "Residing in a Metro City",
+   "Verifier Remarks (optional)",
+   "Rejection Remarks (required)"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Taxation",
+  "sub": "",
+  "screen": "Tax Slabs",
+  "url": "/TaxSlab/Index",
+  "controller": "TaxSlabController",
+  "view": "Views/TaxSlab/Index.cshtml",
+  "title": "Tax Slabs",
+  "columns": [
+   "Financial Year",
+   "Regime",
+   "Order",
+   "Min Income",
+   "Max Income",
+   "Rate",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "New Slab",
+   "Filter",
+   "Back",
+   "Save",
+   "Update"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Edit.cshtml"
+  ],
+  "form_fields": [
+   "Financial Year",
+   "Regime",
+   "Slab Order",
+   "Minimum Income",
+   "Maximum Income (blank = no upper limit)",
+   "Rate (%)"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Taxation",
+  "sub": "",
+  "screen": "Tax Computation",
+  "url": "/TaxComputation/Index",
+  "controller": "TaxComputationController",
+  "view": "Views/TaxComputation/Index.cshtml",
+  "title": "Tax Computations",
+  "columns": [
+   "Employee",
+   "Regime",
+   "Annual Gross",
+   "Taxable Income",
+   "Annual Tax",
+   "TDS Deducted",
+   "Monthly TDS",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Filter",
+   "Compute for all employees",
+   "Delete all"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Compute",
+   "ComputeAll",
+   "Delete",
+   "DeleteAll"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Configuration & Masters",
+  "screen": "Salary Component",
+  "url": "/SalaryComponent/Index",
+  "controller": "SalaryComponentController",
+  "view": "Views/SalaryComponent/Index.cshtml",
+  "title": "Salary Components",
+  "columns": [
+   "#",
+   "Component",
+   "Code",
+   "Type",
+   "Taxable",
+   "PF",
+   "ESIC",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add Component",
+   "Back",
+   "Reset",
+   "? \"Update\" : \"Save\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Taxable",
+   "PF Applicable",
+   "ESIC Applicable",
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Configuration & Masters",
+  "screen": "Salary Structure",
+  "url": "/SalaryTemplate/Index",
+  "controller": "SalaryTemplateController",
+  "view": "Views/SalaryTemplate/Index.cshtml",
+  "title": "Salary Structures",
+  "columns": [
+   "#",
+   "Code",
+   "Structure Name",
+   "Type",
+   "Department",
+   "Gross Salary",
+   "Components",
+   "Employees",
+   "Ver.",
+   "Effective",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Assignment History",
+   "Assign Employees",
+   "Add Structure",
+   "Back",
+   "Cancel",
+   "Apply Salary Structure",
+   "Search",
+   "Clear",
+   "Add Component",
+   "? \"Update\" : \"Save\")",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Create",
+   "Feature, Actions.Edit",
+   "Feature, Actions.Duplicate",
+   "Feature, Actions.Approve",
+   "Feature, Actions.Deactivate",
+   "Feature, Actions.Delete",
+   "Feature, Actions.Assign"
+  ],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Duplicate",
+   "Activate",
+   "Deactivate",
+   "Archive",
+   "DeleteCheck",
+   "Delete",
+   "Assignments",
+   "Assign",
+   "Components"
+  ],
+  "other_views": [
+   "Assign.cshtml",
+   "Assignments.cshtml",
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Salary Structure",
+   "Effective From",
+   "Effective To (optional)",
+   "Remarks (optional)",
+   "Department",
+   "Allow employee-specific amounts",
+   "Description (optional)"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Configuration & Masters",
+  "screen": "CTC Statutory Configuration",
+  "url": "/CtcStatutory/Index",
+  "controller": "CtcStatutoryController",
+  "view": "Views/CtcStatutory/Index.cshtml",
+  "title": "Statutory Configuration",
+  "columns": [
+   "Name",
+   "State",
+   "Effective From",
+   "Effective To",
+   "PF Ceiling",
+   "ESI Ceiling",
+   "Status",
+   "Approved By",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "CTC Salary Policies",
+   "Add Configuration",
+   "== 1 && canEdit ? \"Edit\" : \"View\")",
+   "Duplicate",
+   "Approve",
+   "Deactivate",
+   "Delete",
+   "Back",
+   "Calculation Preview",
+   "Save as Draft"
+  ],
+  "tabs": [],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Create",
+   "Feature, Actions.Edit",
+   "Feature, Actions.Approve",
+   "Feature, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Save",
+   "Preview",
+   "Approve",
+   "Deactivate",
+   "Delete",
+   "Duplicate"
+  ],
+  "other_views": [
+   "Edit.cshtml"
+  ],
+  "form_fields": [
+   "Name",
+   "Work state (blank = default for all states)",
+   "Effective From",
+   "Wage base for PF / ESI / gratuity",
+   "Source / notification note",
+   "Monthly CTC",
+   "Skill",
+   "PF above ceiling",
+   "LOP days",
+   "OT hrs",
+   "EPS member",
+   "ESI covered",
+   "Disability"
+  ],
+  "form_required": [
+   "Name",
+   "Effective From"
+  ]
+ },
+ {
+  "module": "Payroll",
+  "sub": "Employee Salary Setup",
+  "screen": "Salary Assignments",
+  "url": "/SalaryStructure/Index",
+  "controller": "SalaryStructureController",
+  "view": "Views/SalaryStructure/Index.cshtml",
+  "title": "Salary Structures",
+  "columns": [
+   "#",
+   "Employee",
+   "Effective From",
+   "Components",
+   "Earnings",
+   "Deductions",
+   "Net",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "CTC Based Structure",
+   "Add Structure",
+   "Back",
+   "Add Component",
+   "? \"Update\" : \"Save\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Employee Salary Setup",
+  "screen": "CTC Builder",
+  "url": "/CtcBuilder/Index",
+  "controller": "CtcBuilderController",
+  "view": "Views/CtcBuilder/Index.cshtml",
+  "title": "Salary Structure Builder",
+  "columns": [
+   "Component",
+   "Rule",
+   "Monthly (₹)",
+   "Annual (₹)",
+   "Component",
+   "Rule",
+   "Monthly (₹)",
+   "Annual (₹)",
+   "Component",
+   "Rule",
+   "Monthly (₹)",
+   "Annual (₹)",
+   "Effective from",
+   "To",
+   "Status",
+   "Source structure",
+   "Gross",
+   "Deductions",
+   "Payroll"
+  ],
+  "fields": [
+   "Employee(s) (optional; many = bulk apply)",
+   "Work state",
+   "Effective date",
+   "Monthly CTC (₹)",
+   "Annual CTC (auto, server)",
+   "Skill category",
+   "PF above ceiling",
+   "EPS member",
+   "Already ESI covered",
+   "Person with disability",
+   "Payroll month (divisor = its calendar days)",
+   "LOP days",
+   "Overtime hours"
+  ],
+  "required": [],
+  "buttons": [
+   "Import / Export Excel",
+   "Download breakdown",
+   "Create standard components",
+   "Reset",
+   "Calculation Preview",
+   "Save as Template",
+   "Save Apply"
+  ],
+  "tabs": [],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Create",
+   "Feature, Actions.Assign"
+  ],
+  "actions": [
+   "Index",
+   "Calculate",
+   "SaveTemplate",
+   "SaveApply",
+   "History",
+   "EmployeeTds",
+   "EnsureComponents"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Payroll Operations",
+  "screen": "Reset Salary Configurations",
+  "url": "/SalaryConfigReset/Index",
+  "controller": "SalaryConfigResetController",
+  "view": "Views/SalaryConfigReset/Index.cshtml",
+  "title": "Reset Salary Configurations",
+  "columns": [],
+  "fields": [
+   "Type RESET SALARY to confirm"
+  ],
+  "required": [],
+  "buttons": [
+   "Delete All Salary Structures",
+   "Delete All CTC Configurations",
+   "Reset All Salary Configurations",
+   "Cancel",
+   "Reset"
+  ],
+  "tabs": [],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Preview",
+   "Reset"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Payroll Operations",
+  "screen": "Payroll Processing",
+  "url": "/Payroll/Index",
+  "controller": "PayrollController",
+  "view": "Views/Payroll/Index.cshtml",
+  "title": "Payroll Payslips",
+  "columns": [
+   "#",
+   "Employee",
+   "Employee Code",
+   "Period",
+   "Present / Total Days",
+   "Payable Days",
+   "Gross Salary",
+   "Net Salary",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search Employee / Code",
+   "Payroll Period",
+   "Status",
+   "Department"
+  ],
+  "required": [],
+  "buttons": [
+   "Clear Filters",
+   "Apply Period",
+   "Generate Payslips",
+   "Search",
+   "Process Payroll",
+   "View All",
+   "Back",
+   "Payslip",
+   "Recalculate",
+   "Mark as Processed",
+   "Mark as Paid",
+   "Cancel",
+   "Load Attendance",
+   "Select All",
+   "Process Salary",
+   "Close",
+   "' + ' ' + '",
+   "Print",
+   "Download PDF",
+   "Email Payslip",
+   "Send",
+   "Apply"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyPayslips",
+   "Generate",
+   "LoadPreview",
+   "ProcessSalary",
+   "Recalculate",
+   "Details",
+   "Process",
+   "MarkPaid",
+   "Delete",
+   "Dashboard",
+   "Report",
+   "ExportRegister",
+   "Payslip",
+   "EmailPayslip"
+  ],
+  "other_views": [
+   "Dashboard.cshtml",
+   "Details.cshtml",
+   "Generate.cshtml",
+   "MyPayslips.cshtml",
+   "Payslip.cshtml",
+   "Report.cshtml"
+  ],
+  "form_fields": [
+   "Payroll Period",
+   "Month Year",
+   "Remarks (optional)",
+   "Year",
+   "Month",
+   "Company",
+   "Action",
+   "Department",
+   "Designation",
+   "Employee Status",
+   "Payment Status",
+   "Search"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Reports & Dashboard",
+  "screen": "Payroll Dashboard",
+  "url": "/Payroll/Dashboard",
+  "controller": "PayrollController",
+  "view": "Views/Payroll/Dashboard.cshtml",
+  "title": "Payroll Dashboard",
+  "columns": [
+   "#",
+   "Employee Code",
+   "Employee Name",
+   "Department",
+   "Month",
+   "Gross Salary (₹)",
+   "Deductions (₹)",
+   "Net Pay (₹)",
+   "Status",
+   "Action"
+  ],
+  "fields": [
+   "Payroll Period"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Process Payroll",
+   "View All",
+   "Back",
+   "Payslip",
+   "Recalculate",
+   "Mark as Processed",
+   "Mark as Paid",
+   "Cancel",
+   "Load Attendance",
+   "Select All",
+   "Process Salary",
+   "Close",
+   "' + ' ' + '",
+   "Print",
+   "Download PDF",
+   "Email Payslip",
+   "Send",
+   "Apply",
+   "Reset",
+   "Export to Excel",
+   "Export to PDF"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyPayslips",
+   "Generate",
+   "LoadPreview",
+   "ProcessSalary",
+   "Recalculate",
+   "Details",
+   "Process",
+   "MarkPaid",
+   "Delete",
+   "Dashboard",
+   "Report",
+   "ExportRegister",
+   "Payslip",
+   "EmailPayslip"
+  ],
+  "other_views": [
+   "Dashboard.cshtml",
+   "Details.cshtml",
+   "Generate.cshtml",
+   "MyPayslips.cshtml",
+   "Payslip.cshtml",
+   "Report.cshtml"
+  ],
+  "form_fields": [
+   "Payroll Period",
+   "Month Year",
+   "Remarks (optional)",
+   "Year",
+   "Month",
+   "Company",
+   "Action",
+   "Department",
+   "Designation",
+   "Employee Status",
+   "Payment Status",
+   "Search"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Reports & Dashboard",
+  "screen": "Employee Salary Component Matrix",
+  "url": "/PayrollMatrixReport/Index",
+  "controller": "PayrollMatrixReportController",
+  "view": "Views/PayrollMatrixReport/Index.cshtml",
+  "title": "Employee-wise CTC & Salary Component Matrix",
+  "columns": [],
+  "fields": [
+   "Salary Period",
+   "Designation",
+   "View",
+   "Monthly",
+   "Annual",
+   "Both"
+  ],
+  "required": [
+   "Salary Period"
+  ],
+  "buttons": [
+   "Export Excel",
+   "Export PDF",
+   "Print",
+   "Columns",
+   "Apply Filters",
+   "Reset"
+  ],
+  "tabs": [],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Print",
+   "Feature, Actions.Export"
+  ],
+  "actions": [
+   "Index",
+   "Data",
+   "PrintData",
+   "ExportExcel",
+   "ExportPdf"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Payroll",
+  "sub": "Reports & Dashboard",
+  "screen": "Payroll Register",
+  "url": "/Payroll/Report",
+  "controller": "PayrollController",
+  "view": "Views/Payroll/Report.cshtml",
+  "title": "Payroll Register",
+  "columns": [
+   "#",
+   "Employee Code",
+   "Employee Name",
+   "Department",
+   "Designation",
+   "Basic Salary (₹)",
+   "Allowances (₹)",
+   "Gross Salary (₹)",
+   "Deductions (₹)",
+   "Net Pay (₹)",
+   "Payment Status",
+   "Action",
+   "Total",
+   "₹ (\"N2\")",
+   "₹ (\"N2\")"
+  ],
+  "fields": [
+   "Month Year",
+   "Department",
+   "Designation",
+   "Employee Status",
+   "Payment Status",
+   "Search"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Apply",
+   "Reset",
+   "Process Payroll",
+   "Export to Excel",
+   "Export to PDF",
+   "Print Register",
+   "View All",
+   "Back",
+   "Payslip",
+   "Recalculate",
+   "Mark as Processed",
+   "Mark as Paid",
+   "Cancel",
+   "Load Attendance",
+   "Select All",
+   "Process Salary",
+   "Close",
+   "' + ' ' + '",
+   "Print",
+   "Download PDF",
+   "Email Payslip"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyPayslips",
+   "Generate",
+   "LoadPreview",
+   "ProcessSalary",
+   "Recalculate",
+   "Details",
+   "Process",
+   "MarkPaid",
+   "Delete",
+   "Dashboard",
+   "Report",
+   "ExportRegister",
+   "Payslip",
+   "EmailPayslip"
+  ],
+  "other_views": [
+   "Dashboard.cshtml",
+   "Details.cshtml",
+   "Generate.cshtml",
+   "MyPayslips.cshtml",
+   "Payslip.cshtml",
+   "Report.cshtml"
+  ],
+  "form_fields": [
+   "Payroll Period",
+   "Month Year",
+   "Remarks (optional)",
+   "Year",
+   "Month",
+   "Company",
+   "Action",
+   "Department",
+   "Designation",
+   "Employee Status",
+   "Payment Status",
+   "Search"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Loan & Advance",
+  "sub": "",
+  "screen": "Loan Types",
+  "url": "/LoanType/Index",
+  "controller": "LoanTypeController",
+  "view": "Views/LoanType/Index.cshtml",
+  "title": "Loan Types",
+  "columns": [
+   "Code",
+   "Name",
+   "Interest Method",
+   "Default Rate",
+   "Max Tenure",
+   "Active Loans",
+   "Status",
+   "Action"
+  ],
+  "fields": [
+   "Include Inactive"
+  ],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Import",
+   "New Loan Type",
+   "Filter",
+   "Back",
+   "Save",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Create",
+   "Edit",
+   "Delete",
+   "Export",
+   "Import",
+   "DownloadImportTemplate",
+   "Import"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Requires Guarantor",
+   "Requires Collateral",
+   "Active",
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Loan & Advance",
+  "sub": "",
+  "screen": "Advance Types",
+  "url": "/AdvanceType/Index",
+  "controller": "AdvanceTypeController",
+  "view": "Views/AdvanceType/Index.cshtml",
+  "title": "Advance Types",
+  "columns": [
+   "Code",
+   "Name",
+   "Max Amount",
+   "Max Installments",
+   "Interest Free",
+   "Active Advances",
+   "Status",
+   "Action"
+  ],
+  "fields": [
+   "Include Inactive"
+  ],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Import",
+   "New Advance Type",
+   "Filter",
+   "Back",
+   "Save",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Create",
+   "Edit",
+   "Delete",
+   "Export",
+   "Import",
+   "DownloadImportTemplate",
+   "Import"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Interest Free",
+   "Active",
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Loan & Advance",
+  "sub": "",
+  "screen": "Loan Policies",
+  "url": "/LoanPolicy/Index",
+  "controller": "LoanPolicyController",
+  "view": "Views/LoanPolicy/Index.cshtml",
+  "title": "Loan Policies",
+  "columns": [
+   "Loan Type",
+   "Company / Branch",
+   "Amount Range",
+   "Tenure Range",
+   "Max Deduction %",
+   "Levels",
+   "Version",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "New Policy",
+   "Filter",
+   "Back",
+   "Add Level",
+   "Save"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "GetBranches",
+   "Deactivate"
+  ],
+  "other_views": [
+   "Create.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Loan & Advance",
+  "sub": "",
+  "screen": "Employee Loans",
+  "url": "/EmployeeLoan/Index",
+  "controller": "EmployeeLoanController",
+  "view": "Views/EmployeeLoan/Index.cshtml",
+  "title": "Employee Loans",
+  "columns": [
+   "Employee",
+   "Loan Type",
+   "Requested",
+   "Approved",
+   "Outstanding",
+   "Level",
+   "Status",
+   "Submitted"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Pending On Me",
+   "New Loan Request",
+   "Filter",
+   "Back",
+   "Check Eligibility EMI",
+   "Submit Request",
+   "Sanction Letter",
+   "Statement",
+   "Audit Trail",
+   "Reject",
+   "Approve",
+   "Disburse",
+   "Request Pre-Closure",
+   "Settle / Close",
+   "Close",
+   "Settle",
+   "Back to All Loans",
+   "Review"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "PendingOnMe",
+   "Create",
+   "CheckEligibility",
+   "PreviewEmi",
+   "Details",
+   "Approve",
+   "Reject",
+   "Disburse",
+   "RequestPreClosure",
+   "Settle",
+   "Export",
+   "SanctionLetter",
+   "Statement"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "PendingOnMe.cshtml",
+   "SanctionLetter.cshtml",
+   "Statement.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Department",
+   "Designation",
+   "Loan Type",
+   "Requested Amount",
+   "Approved Amount",
+   "Tenure",
+   "Interest Rate",
+   "Purpose",
+   "Disbursed Amount",
+   "Disbursed On",
+   "Outstanding Principal",
+   "Next Due",
+   "Accrued Interest",
+   "Pre-Closure Penalty",
+   "Total Payable",
+   "Remarks (required)",
+   "Remarks",
+   "Disbursement Mode",
+   "Reference",
+   "First EMI Due Date",
+   "Amount Paid",
+   "Payment Date",
+   "Closure Reason",
+   "Receipt Reference"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Loan & Advance",
+  "sub": "",
+  "screen": "Employee Advances",
+  "url": "/EmployeeAdvance/Index",
+  "controller": "EmployeeAdvanceController",
+  "view": "Views/EmployeeAdvance/Index.cshtml",
+  "title": "Employee Advances",
+  "columns": [
+   "Employee",
+   "Advance Type",
+   "Requested",
+   "Approved",
+   "Outstanding",
+   "Level",
+   "Status",
+   "Submitted"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Pending On Me",
+   "New Advance Request",
+   "Filter",
+   "Back",
+   "Submit Request",
+   "Audit Trail",
+   "Reject",
+   "Approve",
+   "Disburse",
+   "Settle",
+   "Close",
+   "Back to All Advances",
+   "Review"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "PendingOnMe",
+   "Create",
+   "Details",
+   "Approve",
+   "Reject",
+   "Disburse",
+   "Settle",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "PendingOnMe.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Department",
+   "Designation",
+   "Advance Type",
+   "Requested Amount",
+   "Approved Amount",
+   "Installments",
+   "Outstanding",
+   "Purpose",
+   "Disbursed Amount",
+   "Disbursed On",
+   "Total Paid",
+   "Next Due",
+   "Remarks (required)",
+   "Remarks",
+   "Disbursement Mode",
+   "Reference",
+   "First Installment Due Date",
+   "Amount Paid",
+   "Payment Date",
+   "Receipt Reference"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Loan & Advance",
+  "sub": "",
+  "screen": "Loan & Advance Dashboard",
+  "url": "/LoanAdvanceDashboard/Index",
+  "controller": "LoanAdvanceDashboardController",
+  "view": "Views/LoanAdvanceDashboard/Index.cshtml",
+  "title": "Loan & Advance Dashboard",
+  "columns": [
+   "Employee",
+   "Amount",
+   "Status",
+   "Employee",
+   "Amount",
+   "Status"
+  ],
+  "fields": [
+   "Total Loan Disbursed",
+   "Total Loan Outstanding",
+   "Total Advance Disbursed",
+   "Total Advance Outstanding"
+  ],
+  "required": [],
+  "buttons": [
+   "Reports",
+   "New Loan",
+   "New Advance",
+   "View All Loans",
+   "View All Advances"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Loan & Advance",
+  "sub": "",
+  "screen": "Loan & Advance Reports",
+  "url": "/LoanAdvanceReport/Index",
+  "controller": "LoanAdvanceReportController",
+  "view": "Views/LoanAdvanceReport/Index.cshtml",
+  "title": "Loan & Advance Reports",
+  "columns": [
+   "Employee",
+   "Department",
+   "Active Loans",
+   "Loan Outstanding",
+   "Active Advances",
+   "Advance Outstanding",
+   "Next Due Date",
+   "Next Due Amount",
+   "Max Days Past Due",
+   "Type",
+   "Employee",
+   "Loan/Advance Type",
+   "Source",
+   "Amount Paid",
+   "Payment Date",
+   "Payroll Id",
+   "Receipt Reference"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Back to Dashboard",
+   "Filter"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "ExportOutstandingBalance",
+   "ExportPaymentHistory"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Loan & Advance",
+  "sub": "",
+  "screen": "Loan & Advance Audit Log",
+  "url": "/LoanAdvanceAuditLog/Index",
+  "controller": "LoanAdvanceAuditLogController",
+  "view": "Views/LoanAdvanceAuditLog/Index.cshtml",
+  "title": "Loan & Advance Audit Log",
+  "columns": [
+   "When",
+   "Entity Type",
+   "Entity Id",
+   "Action",
+   "Performed By",
+   "Details"
+  ],
+  "fields": [
+   "Old Values",
+   "New Values"
+  ],
+  "required": [],
+  "buttons": [
+   "Back to Dashboard",
+   "Filter",
+   "View",
+   "All Activity"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "ForEntity"
+  ],
+  "other_views": [
+   "ForEntity.cshtml"
+  ],
+  "form_fields": [
+   "Old Values",
+   "New Values"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Training & Development",
+  "sub": "",
+  "screen": "Training Dashboard",
+  "url": "/TrainingDashboard/Index",
+  "controller": "TrainingDashboardController",
+  "view": "Views/TrainingDashboard/Index.cshtml",
+  "title": "Training Dashboard",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [],
+  "tabs": [],
+  "permissions": [],
+  "actions": [],
+  "other_views": [
+   "_DashTable.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Masters",
+  "screen": "Training Category",
+  "url": "/TrainingMasters/Categories",
+  "controller": "TrainingMastersController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export Excel",
+   "Add",
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Cancel",
+   "Save"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.TRAINING_CATEGORY, Actions.View",
+   "AppFeatureConstants.TRAINING_TYPE, Actions.View",
+   "AppFeatureConstants.TRAINING_SKILL, Actions.View",
+   "AppFeatureConstants.TRAINING_TRAINER, Actions.View",
+   "AppFeatureConstants.TRAINING_LOCATION, Actions.View"
+  ],
+  "actions": [
+   "Categories",
+   "Types",
+   "Skills",
+   "Trainers",
+   "Locations",
+   "Data",
+   "Item",
+   "Save",
+   "Delete",
+   "Export"
+  ],
+  "other_views": [
+   "Master.cshtml"
+  ],
+  "form_fields": [
+   "Search",
+   "Status",
+   "Code",
+   "Name",
+   "Skill Group",
+   "Location Type",
+   "Branch",
+   "Capacity",
+   "Address",
+   "Facilities",
+   "Trainer Type",
+   "Employee (internal trainer)",
+   "Organization (external trainer)",
+   "Email",
+   "Phone",
+   "Expertise",
+   "Qualification",
+   "Experience (years)",
+   "Hourly Rate",
+   "Description",
+   "Sort Order"
+  ],
+  "form_required": [
+   "Name",
+   "Trainer Type"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Masters",
+  "screen": "Training Type",
+  "url": "/TrainingMasters/Types",
+  "controller": "TrainingMastersController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export Excel",
+   "Add",
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Cancel",
+   "Save"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.TRAINING_CATEGORY, Actions.View",
+   "AppFeatureConstants.TRAINING_TYPE, Actions.View",
+   "AppFeatureConstants.TRAINING_SKILL, Actions.View",
+   "AppFeatureConstants.TRAINING_TRAINER, Actions.View",
+   "AppFeatureConstants.TRAINING_LOCATION, Actions.View"
+  ],
+  "actions": [
+   "Categories",
+   "Types",
+   "Skills",
+   "Trainers",
+   "Locations",
+   "Data",
+   "Item",
+   "Save",
+   "Delete",
+   "Export"
+  ],
+  "other_views": [
+   "Master.cshtml"
+  ],
+  "form_fields": [
+   "Search",
+   "Status",
+   "Code",
+   "Name",
+   "Skill Group",
+   "Location Type",
+   "Branch",
+   "Capacity",
+   "Address",
+   "Facilities",
+   "Trainer Type",
+   "Employee (internal trainer)",
+   "Organization (external trainer)",
+   "Email",
+   "Phone",
+   "Expertise",
+   "Qualification",
+   "Experience (years)",
+   "Hourly Rate",
+   "Description",
+   "Sort Order"
+  ],
+  "form_required": [
+   "Name",
+   "Trainer Type"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Masters",
+  "screen": "Training Skills Master",
+  "url": "/TrainingMasters/Skills",
+  "controller": "TrainingMastersController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export Excel",
+   "Add",
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Cancel",
+   "Save"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.TRAINING_CATEGORY, Actions.View",
+   "AppFeatureConstants.TRAINING_TYPE, Actions.View",
+   "AppFeatureConstants.TRAINING_SKILL, Actions.View",
+   "AppFeatureConstants.TRAINING_TRAINER, Actions.View",
+   "AppFeatureConstants.TRAINING_LOCATION, Actions.View"
+  ],
+  "actions": [
+   "Categories",
+   "Types",
+   "Skills",
+   "Trainers",
+   "Locations",
+   "Data",
+   "Item",
+   "Save",
+   "Delete",
+   "Export"
+  ],
+  "other_views": [
+   "Master.cshtml"
+  ],
+  "form_fields": [
+   "Search",
+   "Status",
+   "Code",
+   "Name",
+   "Skill Group",
+   "Location Type",
+   "Branch",
+   "Capacity",
+   "Address",
+   "Facilities",
+   "Trainer Type",
+   "Employee (internal trainer)",
+   "Organization (external trainer)",
+   "Email",
+   "Phone",
+   "Expertise",
+   "Qualification",
+   "Experience (years)",
+   "Hourly Rate",
+   "Description",
+   "Sort Order"
+  ],
+  "form_required": [
+   "Name",
+   "Trainer Type"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Masters",
+  "screen": "Trainer Master",
+  "url": "/TrainingMasters/Trainers",
+  "controller": "TrainingMastersController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export Excel",
+   "Add",
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Cancel",
+   "Save"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.TRAINING_CATEGORY, Actions.View",
+   "AppFeatureConstants.TRAINING_TYPE, Actions.View",
+   "AppFeatureConstants.TRAINING_SKILL, Actions.View",
+   "AppFeatureConstants.TRAINING_TRAINER, Actions.View",
+   "AppFeatureConstants.TRAINING_LOCATION, Actions.View"
+  ],
+  "actions": [
+   "Categories",
+   "Types",
+   "Skills",
+   "Trainers",
+   "Locations",
+   "Data",
+   "Item",
+   "Save",
+   "Delete",
+   "Export"
+  ],
+  "other_views": [
+   "Master.cshtml"
+  ],
+  "form_fields": [
+   "Search",
+   "Status",
+   "Code",
+   "Name",
+   "Skill Group",
+   "Location Type",
+   "Branch",
+   "Capacity",
+   "Address",
+   "Facilities",
+   "Trainer Type",
+   "Employee (internal trainer)",
+   "Organization (external trainer)",
+   "Email",
+   "Phone",
+   "Expertise",
+   "Qualification",
+   "Experience (years)",
+   "Hourly Rate",
+   "Description",
+   "Sort Order"
+  ],
+  "form_required": [
+   "Name",
+   "Trainer Type"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Masters",
+  "screen": "Training Location",
+  "url": "/TrainingMasters/Locations",
+  "controller": "TrainingMastersController",
+  "view": "(not found)",
+  "title": "",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export Excel",
+   "Add",
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Cancel",
+   "Save"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.TRAINING_CATEGORY, Actions.View",
+   "AppFeatureConstants.TRAINING_TYPE, Actions.View",
+   "AppFeatureConstants.TRAINING_SKILL, Actions.View",
+   "AppFeatureConstants.TRAINING_TRAINER, Actions.View",
+   "AppFeatureConstants.TRAINING_LOCATION, Actions.View"
+  ],
+  "actions": [
+   "Categories",
+   "Types",
+   "Skills",
+   "Trainers",
+   "Locations",
+   "Data",
+   "Item",
+   "Save",
+   "Delete",
+   "Export"
+  ],
+  "other_views": [
+   "Master.cshtml"
+  ],
+  "form_fields": [
+   "Search",
+   "Status",
+   "Code",
+   "Name",
+   "Skill Group",
+   "Location Type",
+   "Branch",
+   "Capacity",
+   "Address",
+   "Facilities",
+   "Trainer Type",
+   "Employee (internal trainer)",
+   "Organization (external trainer)",
+   "Email",
+   "Phone",
+   "Expertise",
+   "Qualification",
+   "Experience (years)",
+   "Hourly Rate",
+   "Description",
+   "Sort Order"
+  ],
+  "form_required": [
+   "Name",
+   "Trainer Type"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Trainee Management",
+  "screen": "Trainee Registration",
+  "url": "/Trainee/Create",
+  "controller": "TraineeController",
+  "view": "Views/Trainee/Create.cshtml",
+  "title": "",
+  "columns": [
+   "Sr. No.",
+   "Trainee Code",
+   "Name",
+   "Category",
+   "Branch / Department",
+   "Trainer",
+   "Joining",
+   "Expected End",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Category",
+   "Branch",
+   "Department",
+   "Status",
+   "Legal classification",
+   "Joining from",
+   "Joining to"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "Change Status",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Add qualification",
+   "Add another document",
+   "Clear",
+   "Cancel",
+   "Back",
+   "Edit",
+   "Delete",
+   "Upload"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.TRAINEE_LIST, Actions.View",
+   "AppFeatureConstants.TRAINEE_STATUS, Actions.View",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Export",
+   "AppFeatureConstants.TRAINEE_REGISTRATION, Actions.Create",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Edit",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Delete",
+   "AppFeatureConstants.TRAINEE_STATUS, Actions.Edit",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.Create",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.View",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Status",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "Profile",
+   "Delete",
+   "ChangeStatus",
+   "UploadDocument",
+   "DownloadDocument",
+   "DeleteDocument"
+  ],
+  "other_views": [
+   "Form.cshtml",
+   "Profile.cshtml",
+   "_StatusModal.cshtml",
+   "_TraineeBadge.cshtml"
+  ],
+  "form_fields": [
+   "Full name",
+   "Gender",
+   "Date of birth",
+   "Mobile",
+   "Email",
+   "Address",
+   "Emergency contact name",
+   "Emergency contact phone",
+   "Relation",
+   "Training category",
+   "Training type",
+   "Legal classification",
+   "Branch",
+   "Department",
+   "Designation",
+   "Reporting manager",
+   "Assigned trainer",
+   "Joining date",
+   "Training start date",
+   "Expected end date",
+   "Duration (days)",
+   "Remarks",
+   "New status",
+   "Effective date"
+  ],
+  "form_required": [
+   "Full name",
+   "Gender",
+   "Date of birth",
+   "Mobile",
+   "Training category",
+   "Branch",
+   "Joining date",
+   "New status"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Trainee Management",
+  "screen": "Trainee List",
+  "url": "/Trainee/Index",
+  "controller": "TraineeController",
+  "view": "Views/Trainee/Index.cshtml",
+  "title": "",
+  "columns": [
+   "Sr. No.",
+   "Trainee Code",
+   "Name",
+   "Category",
+   "Branch / Department",
+   "Trainer",
+   "Joining",
+   "Expected End",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Category",
+   "Branch",
+   "Department",
+   "Status",
+   "Legal classification",
+   "Joining from",
+   "Joining to"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "Change Status",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Add qualification",
+   "Add another document",
+   "Clear",
+   "Cancel",
+   "Back",
+   "Edit",
+   "Delete",
+   "Upload"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.TRAINEE_LIST, Actions.View",
+   "AppFeatureConstants.TRAINEE_STATUS, Actions.View",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Export",
+   "AppFeatureConstants.TRAINEE_REGISTRATION, Actions.Create",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Edit",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Delete",
+   "AppFeatureConstants.TRAINEE_STATUS, Actions.Edit",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.Create",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.View",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Status",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "Profile",
+   "Delete",
+   "ChangeStatus",
+   "UploadDocument",
+   "DownloadDocument",
+   "DeleteDocument"
+  ],
+  "other_views": [
+   "Form.cshtml",
+   "Profile.cshtml",
+   "_StatusModal.cshtml",
+   "_TraineeBadge.cshtml"
+  ],
+  "form_fields": [
+   "Full name",
+   "Gender",
+   "Date of birth",
+   "Mobile",
+   "Email",
+   "Address",
+   "Emergency contact name",
+   "Emergency contact phone",
+   "Relation",
+   "Training category",
+   "Training type",
+   "Legal classification",
+   "Branch",
+   "Department",
+   "Designation",
+   "Reporting manager",
+   "Assigned trainer",
+   "Joining date",
+   "Training start date",
+   "Expected end date",
+   "Duration (days)",
+   "Remarks",
+   "New status",
+   "Effective date"
+  ],
+  "form_required": [
+   "Full name",
+   "Gender",
+   "Date of birth",
+   "Mobile",
+   "Training category",
+   "Branch",
+   "Joining date",
+   "New status"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Trainee Management",
+  "screen": "Trainee Status Management",
+  "url": "/Trainee/Status",
+  "controller": "TraineeController",
+  "view": "Views/Trainee/Status.cshtml",
+  "title": "",
+  "columns": [
+   "Sr. No.",
+   "Trainee Code",
+   "Name",
+   "Category",
+   "Branch / Department",
+   "Trainer",
+   "Joining",
+   "Expected End",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Category",
+   "Branch",
+   "Department",
+   "Status",
+   "Legal classification",
+   "Joining from",
+   "Joining to"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "Change Status",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Add qualification",
+   "Add another document",
+   "Clear",
+   "Cancel",
+   "Back",
+   "Edit",
+   "Delete",
+   "Upload"
+  ],
+  "tabs": [],
+  "permissions": [
+   "AppFeatureConstants.TRAINEE_LIST, Actions.View",
+   "AppFeatureConstants.TRAINEE_STATUS, Actions.View",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Export",
+   "AppFeatureConstants.TRAINEE_REGISTRATION, Actions.Create",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Edit",
+   "AppFeatureConstants.TRAINEE_LIST, Actions.Delete",
+   "AppFeatureConstants.TRAINEE_STATUS, Actions.Edit",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.Create",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.View",
+   "AppFeatureConstants.TRAINEE_DOCUMENTS, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Status",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "Profile",
+   "Delete",
+   "ChangeStatus",
+   "UploadDocument",
+   "DownloadDocument",
+   "DeleteDocument"
+  ],
+  "other_views": [
+   "Form.cshtml",
+   "Profile.cshtml",
+   "_StatusModal.cshtml",
+   "_TraineeBadge.cshtml"
+  ],
+  "form_fields": [
+   "Full name",
+   "Gender",
+   "Date of birth",
+   "Mobile",
+   "Email",
+   "Address",
+   "Emergency contact name",
+   "Emergency contact phone",
+   "Relation",
+   "Training category",
+   "Training type",
+   "Legal classification",
+   "Branch",
+   "Department",
+   "Designation",
+   "Reporting manager",
+   "Assigned trainer",
+   "Joining date",
+   "Training start date",
+   "Expected end date",
+   "Duration (days)",
+   "Remarks",
+   "New status",
+   "Effective date"
+  ],
+  "form_required": [
+   "Full name",
+   "Gender",
+   "Date of birth",
+   "Mobile",
+   "Training category",
+   "Branch",
+   "Joining date",
+   "New status"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Training Planning",
+  "screen": "Training Programs",
+  "url": "/TrainingProgram/Index",
+  "controller": "TrainingProgramController",
+  "view": "Views/TrainingProgram/Index.cshtml",
+  "title": "Training Programs",
+  "columns": [
+   "Sr. No.",
+   "Code",
+   "Program",
+   "Category",
+   "Type",
+   "Days",
+   "Hours",
+   "Pass %",
+   "Batches",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Category",
+   "Status"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Back",
+   "Edit",
+   "Create Batch",
+   "Delete",
+   "Clear",
+   "Cancel"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Export",
+   "F, Actions.Create",
+   "F, Actions.Edit",
+   "F, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "Details",
+   "Delete"
+  ],
+  "other_views": [
+   "Details.cshtml",
+   "Form.cshtml"
+  ],
+  "form_fields": [
+   "Program name",
+   "Status",
+   "Training category",
+   "Training type",
+   "Pass percentage",
+   "Minimum attendance % (completion)",
+   "Practical assessment required",
+   "Duration (days)",
+   "Total hours",
+   "Skills developed (Ctrl+click for several)",
+   "Description",
+   "Objectives"
+  ],
+  "form_required": [
+   "Program name",
+   "Training category"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Training Planning",
+  "screen": "Training Batches",
+  "url": "/TrainingBatch/Index",
+  "controller": "TrainingBatchController",
+  "view": "Views/TrainingBatch/Index.cshtml",
+  "title": "Training Batches",
+  "columns": [
+   "Sr. No.",
+   "Batch",
+   "Program",
+   "Branch",
+   "Trainer / Location",
+   "Duration",
+   "Enrolled",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Program",
+   "Branch",
+   "Trainer",
+   "Status",
+   "Runs from",
+   "Runs to"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Back",
+   "Edit",
+   "Start Batch",
+   "Complete Batch",
+   "Cancel Batch",
+   "Delete",
+   "Enrol Trainees",
+   "Schedule Session",
+   "Cancel",
+   "Enrol Selected",
+   "Remove",
+   "Close",
+   "Confirm",
+   "Clear",
+   "? \"Update Batch\" : \"Create Batch\")"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Export",
+   "F, Actions.Create",
+   "F, Actions.Edit",
+   "F, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "Details",
+   "Delete",
+   "ChangeStatus",
+   "Enroll",
+   "RemoveTrainee",
+   "Eligible"
+  ],
+  "other_views": [
+   "Details.cshtml",
+   "Form.cshtml"
+  ],
+  "form_fields": [
+   "Remarks (optional)",
+   "Batch name",
+   "Capacity",
+   "Training program",
+   "Branch",
+   "Start date",
+   "End date",
+   "Trainer",
+   "Location",
+   "Remarks"
+  ],
+  "form_required": [
+   "Batch name",
+   "Capacity",
+   "Training program",
+   "Branch",
+   "Start date",
+   "End date"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Training Planning",
+  "screen": "Training Schedule",
+  "url": "/TrainingSchedule/Index",
+  "controller": "TrainingScheduleController",
+  "view": "Views/TrainingSchedule/Index.cshtml",
+  "title": "Training Schedule",
+  "columns": [
+   "Sr. No.",
+   "Session",
+   "Batch",
+   "Date",
+   "Time",
+   "Trainer",
+   "Location",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Batch",
+   "Branch",
+   "Trainer",
+   "Location",
+   "Status",
+   "From",
+   "To"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Back",
+   "Edit",
+   "Mark Completed",
+   "Cancel Session",
+   "Delete",
+   "Close",
+   "Confirm",
+   "Clear",
+   "Cancel"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Export",
+   "F, Actions.Create",
+   "F, Actions.Edit",
+   "F, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "Details",
+   "Delete",
+   "ChangeStatus"
+  ],
+  "other_views": [
+   "Details.cshtml",
+   "Form.cshtml"
+  ],
+  "form_fields": [
+   "Remarks (optional)",
+   "Batch",
+   "Session title",
+   "Date",
+   "Start time",
+   "End time",
+   "Trainer",
+   "Location",
+   "Topic / agenda",
+   "Remarks"
+  ],
+  "form_required": [
+   "Batch",
+   "Session title",
+   "Date",
+   "Start time",
+   "End time"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Training Operations",
+  "screen": "Attendance",
+  "url": "/TrainingAttendance/Index",
+  "controller": "TrainingAttendanceController",
+  "view": "Views/TrainingAttendance/Index.cshtml",
+  "title": "Training Attendance",
+  "columns": [
+   "Sr. No.",
+   "Session",
+   "Date",
+   "Time",
+   "Status",
+   "Marked",
+   "Present",
+   "Actions",
+   "Sr. No.",
+   "Trainee Code",
+   "Name",
+   "Held",
+   "Present",
+   "Late",
+   "Absent",
+   "Excused",
+   "Attendance %"
+  ],
+  "fields": [
+   "Batch"
+  ],
+  "required": [],
+  "buttons": [
+   "Show",
+   "Clear Filter",
+   "Back",
+   "Present",
+   "Absent",
+   "Cancel",
+   "Save Attendance"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Export",
+   "F, Actions.Edit"
+  ],
+  "actions": [
+   "Index",
+   "Export",
+   "Mark",
+   "Save"
+  ],
+  "other_views": [
+   "Mark.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Training Operations",
+  "screen": "Training Materials",
+  "url": "/TrainingMaterial/Index",
+  "controller": "TrainingMaterialController",
+  "view": "Views/TrainingMaterial/Index.cshtml",
+  "title": "Training Materials",
+  "columns": [
+   "Sr. No.",
+   "Title",
+   "Type",
+   "Program",
+   "Batch",
+   "File / Link",
+   "Uploaded",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Program",
+   "Batch",
+   "Type"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Cancel"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Create",
+   "F, Actions.Edit",
+   "F, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Save",
+   "Download",
+   "Delete"
+  ],
+  "other_views": [
+   "Form.cshtml"
+  ],
+  "form_fields": [
+   "Title",
+   "Type",
+   "Training program",
+   "Batch (optional)",
+   "File",
+   "Link (http/https)",
+   "Description"
+  ],
+  "form_required": [
+   "Title",
+   "Type",
+   "Training program"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Training Operations",
+  "screen": "Training Feedback",
+  "url": "/TrainingFeedback/Index",
+  "controller": "TrainingFeedbackController",
+  "view": "Views/TrainingFeedback/Index.cshtml",
+  "title": "Training Feedback",
+  "columns": [
+   "Sr. No.",
+   "Trainee",
+   "Batch",
+   "Content",
+   "Trainer",
+   "Facility",
+   "Overall",
+   "Recommend",
+   "Comments",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Batch"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Load Trainees",
+   "Cancel"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Export",
+   "F, Actions.Create",
+   "F, Actions.Edit",
+   "F, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "Delete"
+  ],
+  "other_views": [
+   "Form.cshtml"
+  ],
+  "form_fields": [
+   "",
+   "Batch",
+   "Trainee",
+   "Would recommend",
+   "Comments"
+  ],
+  "form_required": [
+   "",
+   "Trainee"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Assessment & Evaluation",
+  "screen": "Assessments",
+  "url": "/TrainingAssessment/Index",
+  "controller": "TrainingAssessmentController",
+  "view": "Views/TrainingAssessment/Index.cshtml",
+  "title": "Assessments",
+  "columns": [
+   "Sr. No.",
+   "Assessment",
+   "Batch",
+   "Type",
+   "Date",
+   "Max / Pass",
+   "Evaluated",
+   "Pass",
+   "Fail",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Batch",
+   "Type",
+   "Status",
+   "Date from",
+   "Date to"
+  ],
+  "required": [],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Back",
+   "Edit",
+   "Complete",
+   "Cancel",
+   "Delete",
+   "Save Results",
+   "Close",
+   "Confirm"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Export",
+   "F, Actions.Create",
+   "F, Actions.Edit",
+   "F, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "Details",
+   "SaveResults",
+   "ChangeStatus",
+   "Delete"
+  ],
+  "other_views": [
+   "Details.cshtml",
+   "Form.cshtml"
+  ],
+  "form_fields": [
+   "Remarks (optional)",
+   "Title",
+   "Type",
+   "Batch",
+   "Date",
+   "Max marks",
+   "Pass marks",
+   "Remarks"
+  ],
+  "form_required": [
+   "Title",
+   "Type",
+   "Batch",
+   "Date",
+   "Max marks",
+   "Pass marks"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Stipend Management",
+  "screen": "Trainee Stipend Assignment",
+  "url": "/TrainingStipendAssignment/Index",
+  "controller": "TrainingStipendAssignmentController",
+  "view": "Views/TrainingStipendAssignment/Index.cshtml",
+  "title": "Trainee Stipend Assignment",
+  "columns": [
+   "Sr. No.",
+   "Trainee",
+   "Structure",
+   "Rate",
+   "Effective",
+   "Payment",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Status",
+   "End date",
+   "Remarks",
+   "Reason"
+  ],
+  "required": [
+   "End date",
+   "Reason"
+  ],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Close",
+   "End Assignment",
+   "Cancel Assignment",
+   "Cancel",
+   "? \"Update\" : \"Assign Stipend\")"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Export",
+   "F, Actions.Create",
+   "F, Actions.Edit",
+   "F, Actions.Delete"
+  ],
+  "actions": [
+   "Index",
+   "Export",
+   "Create",
+   "Edit",
+   "Save",
+   "End",
+   "Cancel"
+  ],
+  "other_views": [
+   "Form.cshtml"
+  ],
+  "form_fields": [
+   "Trainee",
+   "Stipend structure",
+   "Effective from",
+   "Effective to",
+   "Payment method",
+   "Remarks"
+  ],
+  "form_required": [
+   "Trainee",
+   "Stipend structure",
+   "Effective from",
+   "Payment method"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Stipend Management",
+  "screen": "Trainee Stipend Processing",
+  "url": "/TrainingStipendRun/Index",
+  "controller": "TrainingStipendRunController",
+  "view": "Views/TrainingStipendRun/Index.cshtml",
+  "title": "Trainee Stipend Processing",
+  "columns": [
+   "Sr. No.",
+   "Run",
+   "Period",
+   "Trainees",
+   "Gross",
+   "Deductions",
+   "Net",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Month",
+   "Year",
+   "Remarks",
+   "Status"
+  ],
+  "required": [],
+  "buttons": [
+   "Create Run",
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Back",
+   "Export",
+   "Recalculate",
+   "Approve",
+   "Mark Paid",
+   "Cancel Run",
+   "Close",
+   "Save"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Create",
+   "F, Actions.Edit",
+   "F, Actions.Approve"
+  ],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Recalculate",
+   "UpdateLine",
+   "Approve",
+   "Pay",
+   "CancelRun",
+   "Export"
+  ],
+  "other_views": [
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Deduction amount",
+   "Deduction remarks",
+   "Exclude from this run",
+   "Exclude reason",
+   "Remarks",
+   "Payment date",
+   "Payment reference",
+   "Reason"
+  ],
+  "form_required": [
+   "Payment date",
+   "Reason"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Completion & Certification",
+  "screen": "Training Completion",
+  "url": "/TrainingCompletion/Index",
+  "controller": "TrainingCompletionController",
+  "view": "Views/TrainingCompletion/Index.cshtml",
+  "title": "Training Completion",
+  "columns": [
+   "Sr. No.",
+   "Trainee",
+   "Attendance",
+   "Sessions",
+   "Assessments",
+   "Criteria",
+   "Trainer",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Batch",
+   "Evaluation",
+   "Remarks",
+   "Decision",
+   "Completion date (for Completed)",
+   "Grade (optional)",
+   "Remarks (required unless Completed)",
+   "Authorized signatory"
+  ],
+  "required": [
+   "Decision"
+  ],
+  "buttons": [
+   "Show",
+   "Clear Filter",
+   "Evaluate Criteria",
+   "Close",
+   "Save",
+   "Record Decision",
+   "Issue"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Edit",
+   "F, Actions.Approve"
+  ],
+  "actions": [
+   "Index",
+   "Evaluate",
+   "Trainer",
+   "Decide"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Completion & Certification",
+  "screen": "Certificate Generation",
+  "url": "/TrainingCertificate/Index",
+  "controller": "TrainingCertificateController",
+  "view": "Views/TrainingCertificate/Index.cshtml",
+  "title": "Certificate Generation",
+  "columns": [
+   "Sr. No.",
+   "Certificate",
+   "Trainee",
+   "Program",
+   "Completion",
+   "Grade",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Status",
+   "Reason",
+   "Authorized signatory"
+  ],
+  "required": [
+   "Reason",
+   "Reason"
+  ],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Close",
+   "Cancel Certificate",
+   "Reissue",
+   "Back",
+   "Print / Save as PDF"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Create",
+   "F, Actions.Approve",
+   "F, Actions.Export"
+  ],
+  "actions": [
+   "Index",
+   "Issue",
+   "Print",
+   "CancelCert",
+   "Reissue",
+   "Export",
+   "Initiate",
+   "Link",
+   "CancelConversion"
+  ],
+  "other_views": [
+   "Print.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Completion & Certification",
+  "screen": "Certificate Verification",
+  "url": "/TrainingCertificateVerify/Index",
+  "controller": "TrainingCertificateVerifyController",
+  "view": "Views/TrainingCertificateVerify/Index.cshtml",
+  "title": "Certificate Verification",
+  "columns": [],
+  "fields": [
+   "Certificate number or verification code"
+  ],
+  "required": [],
+  "buttons": [
+   "Verify",
+   "Clear Filter"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Completion & Certification",
+  "screen": "Employee Conversion",
+  "url": "/TrainingConversion/Index",
+  "controller": "TrainingConversionController",
+  "view": "Views/TrainingConversion/Index.cshtml",
+  "title": "Employee Conversion",
+  "columns": [
+   "Sr. No.",
+   "Trainee",
+   "Target",
+   "Joining",
+   "Employee",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Status",
+   "Employee",
+   "Remarks",
+   "Reason"
+  ],
+  "required": [
+   "Employee",
+   "Reason"
+  ],
+  "buttons": [
+   "Search",
+   "Clear Filter",
+   "&laquo; Prev",
+   "Next &raquo;",
+   "Close",
+   "Link Convert",
+   "Cancel Conversion",
+   "Cancel",
+   "Initiate"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [],
+  "other_views": [
+   "Initiate.cshtml"
+  ],
+  "form_fields": [
+   "Completed trainee",
+   "Branch",
+   "Department",
+   "Designation",
+   "Joining date",
+   "Start probation after joining",
+   "Remarks"
+  ],
+  "form_required": [
+   "Branch",
+   "Department",
+   "Designation",
+   "Joining date"
+  ]
+ },
+ {
+  "module": "Training & Development",
+  "sub": "Reports",
+  "screen": "Training Reports",
+  "url": "/TrainingReports/Index",
+  "controller": "TrainingReportsController",
+  "view": "Views/TrainingReports/Index.cshtml",
+  "title": "Training Reports",
+  "columns": [
+   "Sr. No."
+  ],
+  "fields": [
+   "Report",
+   "From",
+   "To",
+   "Branch",
+   "Department",
+   "Program",
+   "Batch",
+   "Trainee status"
+  ],
+  "required": [
+   "Report"
+  ],
+  "buttons": [
+   "Run Report",
+   "Clear Filter"
+  ],
+  "tabs": [],
+  "permissions": [
+   "F, Actions.View",
+   "F, Actions.Export"
+  ],
+  "actions": [
+   "Index",
+   "Export"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "System Management",
+  "sub": "",
+  "screen": "Sync Biometric Attendance",
+  "url": "/MonthWiseBiometricSync/Index",
+  "controller": "MonthWiseBiometricSyncController",
+  "view": "Views/MonthWiseBiometricSync/Index.cshtml",
+  "title": "Sync Biometric Attendance (Month Wise)",
+  "columns": [],
+  "fields": [
+   "Year",
+   "Month",
+   "Tenant",
+   "Company",
+   "Shift",
+   "Select Branch (Optional)",
+   "Created By",
+   "Status"
+  ],
+  "required": [
+   "Year",
+   "Month",
+   "Tenant",
+   "Company",
+   "Shift"
+  ],
+  "buttons": [
+   "Cancel",
+   "Execute"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Master",
+  "sub": "",
+  "screen": "Country",
+  "url": "/Country/Index",
+  "controller": "CountryController",
+  "view": "Views/Country/Index.cshtml",
+  "title": "Country List",
+  "columns": [
+   "#",
+   "Country",
+   "Country Code",
+   "Phone Code",
+   "Status",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add Country",
+   "Search",
+   "Back",
+   "Edit Country",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Master",
+  "sub": "",
+  "screen": "State",
+  "url": "/State/Index",
+  "controller": "StateController",
+  "view": "Views/State/Index.cshtml",
+  "title": "State Management",
+  "columns": [
+   "#",
+   "State",
+   "Code",
+   "Country",
+   "GST Code",
+   "Modified On",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add State",
+   "Filter",
+   "Back",
+   "Reset",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Master",
+  "sub": "",
+  "screen": "City",
+  "url": "/City/Index",
+  "controller": "CityController",
+  "view": "Views/City/Index.cshtml",
+  "title": "City List",
+  "columns": [
+   "#",
+   "City",
+   "State",
+   "Country",
+   "Modified On",
+   "Status",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import",
+   "Add City",
+   "Search",
+   "Back",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Master",
+  "sub": "",
+  "screen": "Holiday Group",
+  "url": "/HolidayGroup/Index",
+  "controller": "HolidayGroupController",
+  "view": "Views/HolidayGroup/Index.cshtml",
+  "title": "Holiday Group Management",
+  "columns": [
+   "#",
+   "Holiday Group",
+   "Description",
+   "Status",
+   "Actions"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Export",
+   "Download Template",
+   "Import Holidays",
+   "Add Holiday Group",
+   "Search",
+   "Back",
+   "Reset",
+   "Edit",
+   "Manage Holidays",
+   "Add Holiday",
+   "Download Excel Template",
+   "Upload Import"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete",
+   "HolidayList",
+   "CreateHoliday",
+   "EditHoliday",
+   "DeleteHoliday",
+   "Import",
+   "DownloadImportTemplate",
+   "Import",
+   "Export"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "CreateHoliday.cshtml",
+   "Details.cshtml",
+   "HolidayList.cshtml",
+   "Import.cshtml"
+  ],
+  "form_fields": [
+   "Optional Holiday",
+   "Select Excel File"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Master",
+  "sub": "",
+  "screen": "Week Off",
+  "url": "/WeekOff/Index",
+  "controller": "WeekOffController",
+  "view": "Views/WeekOff/Index.cshtml",
+  "title": "Week Off Management",
+  "columns": [
+   "#",
+   "Week Off Day",
+   "Pattern",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Week Off",
+   "Search",
+   "Back",
+   "Reset",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "[i - 1]"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Master",
+  "sub": "",
+  "screen": "Financial Year",
+  "url": "/FinancialYear/Index",
+  "controller": "FinancialYearController",
+  "view": "Views/FinancialYear/Index.cshtml",
+  "title": "Financial Year Management",
+  "columns": [
+   "#",
+   "Financial Year",
+   "Code",
+   "Company",
+   "Period",
+   "Status",
+   "Current",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Financial Year",
+   "Filter",
+   "Back",
+   "Reset",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Set as Current Financial Year"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Security",
+  "sub": "Roles & Permissions",
+  "screen": "Role List",
+  "url": "/Role/Index",
+  "controller": "RoleController",
+  "view": "Views/Role/Index.cshtml",
+  "title": "Roles & Permissions",
+  "columns": [],
+  "fields": [
+   "Role Name",
+   "Code",
+   "Description",
+   "Active"
+  ],
+  "required": [
+   "Role Name"
+  ],
+  "buttons": [
+   "Expand All",
+   "Collapse All",
+   "Add Role",
+   "Deactivate",
+   "Edit Role",
+   "Delete Role",
+   "Enable All",
+   "Disable All",
+   "Save Changes",
+   "Select all",
+   "Clear all",
+   "Select common",
+   "Cancel",
+   "Save"
+  ],
+  "tabs": [
+   "Menu Access",
+   "Action Permissions"
+  ],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "List",
+   "Save",
+   "ToggleActive",
+   "Delete"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Security",
+  "sub": "",
+  "screen": "User",
+  "url": "/User/Index",
+  "controller": "UserController",
+  "view": "Views/User/Index.cshtml",
+  "title": "User Management",
+  "columns": [
+   "#",
+   "Username",
+   "Email / Phone",
+   "Role",
+   "Employee",
+   "Status",
+   "Last Login",
+   "Password Changed",
+   "Action"
+  ],
+  "fields": [
+   "New Password",
+   "Password"
+  ],
+  "required": [],
+  "buttons": [
+   "Add User",
+   "Generate",
+   "Cancel",
+   "Reset Password",
+   "Set Password",
+   "Back",
+   "? \"Update\" : \"Save\")",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "ResetPassword",
+   "SetPassword",
+   "ToggleActive",
+   "ToggleLock",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Active",
+   "Locked"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Security",
+  "sub": "",
+  "screen": "Permission Management",
+  "url": "/Permission/Index",
+  "controller": "PermissionController",
+  "view": "Views/Permission/Index.cshtml",
+  "title": "Permission Management",
+  "columns": [
+   "Feature",
+   "Action",
+   "Permission Name",
+   "Description",
+   "Status",
+   "Created Date",
+   "Last Modified",
+   "Actions"
+  ],
+  "fields": [
+   "Name Format",
+   "Status",
+   "Generate Description",
+   "Feature",
+   "Action",
+   "Permission Name",
+   "Description"
+  ],
+  "required": [
+   "Feature",
+   "Action",
+   "Permission Name"
+  ],
+  "buttons": [
+   "Create Permission",
+   "Expand",
+   "Collapse",
+   "Clear",
+   "Select Common",
+   "Select All",
+   "Clear All",
+   "Cancel",
+   "Create 0 Permissions",
+   "Retry"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "List",
+   "Features",
+   "Actions",
+   "Save",
+   "SaveBulk",
+   "SaveMatrix",
+   "SetActive",
+   "Delete"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Security",
+  "sub": "",
+  "screen": "Login History",
+  "url": "/LoginHistory/Index",
+  "controller": "LoginHistoryController",
+  "view": "Views/LoginHistory/Index.cshtml",
+  "title": "Login History",
+  "columns": [
+   "#",
+   "Username",
+   "Employee",
+   "Login Time",
+   "Logout Time",
+   "Status",
+   "Failure Reason",
+   "IP Address",
+   "Device",
+   "Browser / OS",
+   "Suspicious"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Security",
+  "sub": "",
+  "screen": "RBAC Console",
+  "url": "/Rbac/Index",
+  "controller": "RbacController",
+  "view": "Views/Rbac/Index.cshtml",
+  "title": "Role Based Access Control (RBAC)",
+  "columns": [
+   "Feature",
+   "Action",
+   "Code",
+   "Description",
+   "Allowed",
+   "User Name",
+   "Email",
+   "Roles",
+   "Status",
+   "Role",
+   "Assigned",
+   "When",
+   "By",
+   "Entity",
+   "Action",
+   "Old",
+   "New",
+   "IP"
+  ],
+  "fields": [
+   "Role",
+   "Search permissions",
+   "Search users"
+  ],
+  "required": [],
+  "buttons": [
+   "Save Permissions",
+   "Save Roles",
+   "Refresh"
+  ],
+  "tabs": [
+   "Overview",
+   "Role Permissions",
+   "User Roles",
+   "Audit Log"
+  ],
+  "permissions": [
+   "AppFeatureConstants.RBAC, Actions.View",
+   "AppFeatureConstants.RBAC, Actions.Edit"
+  ],
+  "actions": [
+   "Index",
+   "Summary",
+   "Features",
+   "Roles",
+   "RolePermissions",
+   "SaveRolePermissions",
+   "Users",
+   "UserRoles",
+   "SaveUserRoles",
+   "Audit"
+  ],
+  "other_views": [],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Security",
+  "sub": "",
+  "screen": "Feature Maintenance",
+  "url": "/AppFeatures/Index",
+  "controller": "AppFeaturesController",
+  "view": "Views/AppFeatures/Index.cshtml",
+  "title": "App Features",
+  "columns": [
+   "#",
+   "Feature",
+   "Module",
+   "Route",
+   "Parent",
+   "Type",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Search",
+   "Module",
+   "Type",
+   "Status"
+  ],
+  "required": [],
+  "buttons": [
+   "Add Feature",
+   "Back to List",
+   "Cancel",
+   "Back",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Edit",
+   "Details",
+   "Delete",
+   "GetMyFavorites",
+   "ToggleFavorite"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Parent Feature"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Error Log",
+  "sub": "",
+  "screen": "Error Log",
+  "url": "/ErrorLog/Index",
+  "controller": "ErrorLogController",
+  "view": "Views/ErrorLog/Index.cshtml",
+  "title": "Error Log",
+  "columns": [
+   "Date / Time",
+   "Module / Feature",
+   "Error Message",
+   "Controller / Action",
+   "User",
+   "Status",
+   "Actions"
+  ],
+  "fields": [
+   "Date From",
+   "Date To",
+   "Module",
+   "Controller / Feature",
+   "User",
+   "Status",
+   "Error Message contains",
+   "Resolution Remark"
+  ],
+  "required": [],
+  "buttons": [
+   "Filter",
+   "Clear",
+   "Previous",
+   "Next",
+   "Close",
+   "Cancel",
+   "Mark Resolved"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Details"
+  ],
+  "other_views": [
+   "_Details.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Database Management",
+  "sub": "",
+  "screen": "Database Management",
+  "url": "/DatabaseManagement/Index",
+  "controller": "DatabaseManagementController",
+  "view": "Views/DatabaseManagement/Index.cshtml",
+  "title": "Database Management",
+  "columns": [
+   "#",
+   "Script File",
+   "Action",
+   "Executed On",
+   "Executed By",
+   "Status",
+   "Message",
+   "View"
+  ],
+  "fields": [
+   "Auto-Backup Before Update",
+   "Require Confirmation Before Execution",
+   "Max Script File Size (MB)",
+   "SQL Command Timeout (seconds)",
+   "Allowed Environments (comma-separated)",
+   "Risky Statement Validation Policy",
+   "Backup Directory Path",
+   "Backup Retention (days)",
+   "Execution Log Retention (days)",
+   "Server Name",
+   "Database Name"
+  ],
+  "required": [],
+  "buttons": [
+   "View Guide",
+   "Select File",
+   "Backup Now",
+   "Preview",
+   "Execute",
+   "View Logs",
+   "Refresh",
+   "Open SSMS",
+   "Filter",
+   "Previous",
+   "Next",
+   "Save Settings",
+   "Copy",
+   "Close"
+  ],
+  "tabs": [
+   "Database Management Manage database changes safely on Local IIS Server Access Restricted This module is only available for System Configurator. Database Update",
+   "Backup",
+   "Restore",
+   "Database Swap",
+   "Settings"
+  ],
+  "permissions": [],
+  "actions": [
+   "Index"
+  ],
+  "other_views": [
+   "_DatabaseInfo.cshtml",
+   "_PlannedFeature.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Statutory & Taxation Reports",
+  "sub": "",
+  "screen": "Report Center",
+  "url": "/StatutoryReport/Index",
+  "controller": "StatutoryReportController",
+  "view": "Views/StatutoryReport/Index.cshtml",
+  "title": "Employee Statutory & Taxation Reports",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Statutory Dashboard",
+   "Report Center",
+   "Refresh",
+   "&larr; Report Center",
+   "Show Report",
+   "Excel",
+   "PDF",
+   "Print"
+  ],
+  "tabs": [],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Print",
+   "Feature, Actions.Export",
+   "AppFeatureConstants.STATUTORY_DASHBOARD, Actions.View"
+  ],
+  "actions": [
+   "Index",
+   "Run",
+   "Print",
+   "ExportExcel",
+   "ExportPdf",
+   "Dashboard"
+  ],
+  "other_views": [
+   "Dashboard.cshtml",
+   "Print.cshtml",
+   "Run.cshtml",
+   "_ReportTable.cshtml"
+  ],
+  "form_fields": [
+   "Financial Year",
+   "Payroll Year",
+   "Payroll Month",
+   "Department",
+   "Company",
+   "Designation",
+   "Employee Category",
+   "Employment Status",
+   "Financial / Tax Year",
+   "From Date",
+   "To Date",
+   "As on Date",
+   "Separation Reason",
+   "Statutory Category",
+   "Retirement Age",
+   "View",
+   "Rows per page"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Statutory & Taxation Reports",
+  "sub": "",
+  "screen": "Statutory Dashboard",
+  "url": "/StatutoryReport/Dashboard",
+  "controller": "StatutoryReportController",
+  "view": "Views/StatutoryReport/Dashboard.cshtml",
+  "title": "Statutory Dashboard",
+  "columns": [],
+  "fields": [
+   "Financial Year",
+   "Payroll Year",
+   "Payroll Month",
+   "Department"
+  ],
+  "required": [],
+  "buttons": [
+   "Report Center",
+   "Refresh",
+   "&larr; Report Center",
+   "Show Report",
+   "Excel",
+   "PDF",
+   "Print"
+  ],
+  "tabs": [],
+  "permissions": [
+   "Feature, Actions.View",
+   "Feature, Actions.Print",
+   "Feature, Actions.Export",
+   "AppFeatureConstants.STATUTORY_DASHBOARD, Actions.View"
+  ],
+  "actions": [
+   "Index",
+   "Run",
+   "Print",
+   "ExportExcel",
+   "ExportPdf",
+   "Dashboard"
+  ],
+  "other_views": [
+   "Dashboard.cshtml",
+   "Print.cshtml",
+   "Run.cshtml",
+   "_ReportTable.cshtml"
+  ],
+  "form_fields": [
+   "Financial Year",
+   "Payroll Year",
+   "Payroll Month",
+   "Department",
+   "Company",
+   "Designation",
+   "Employee Category",
+   "Employment Status",
+   "Financial / Tax Year",
+   "From Date",
+   "To Date",
+   "As on Date",
+   "Separation Reason",
+   "Statutory Category",
+   "Retirement Age",
+   "View",
+   "Rows per page"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Asset Management",
+  "sub": "",
+  "screen": "Asset Category",
+  "url": "/AssetCategory/Index",
+  "controller": "AssetCategoryController",
+  "view": "Views/AssetCategory/Index.cshtml",
+  "title": "Asset Category Management",
+  "columns": [
+   "#",
+   "Category",
+   "Assets",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Category",
+   "Back",
+   "Reset",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Asset Management",
+  "sub": "",
+  "screen": "Asset",
+  "url": "/Asset/Index",
+  "controller": "AssetController",
+  "view": "Views/Asset/Index.cshtml",
+  "title": "Asset Management",
+  "columns": [
+   "#",
+   "Asset",
+   "Code",
+   "Category",
+   "Allocated To",
+   "Cost",
+   "Warranty",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Add Asset",
+   "Back",
+   "Reset",
+   "(Model?.Id) ? \"Save\" : \"Update\")",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Asset Management",
+  "sub": "",
+  "screen": "Asset Allocation",
+  "url": "/AssetAllocation/Index",
+  "controller": "AssetAllocationController",
+  "view": "Views/AssetAllocation/Index.cshtml",
+  "title": "Asset Allocation",
+  "columns": [
+   "#",
+   "Asset",
+   "Code",
+   "Employee",
+   "Allocated On",
+   "Returned On",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Allocate Asset",
+   "Back",
+   "Reset",
+   "? \"Update\" : \"Allocate\")",
+   "Edit",
+   "Mark as Returned"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Return",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Communication",
+  "sub": "",
+  "screen": "Announcements",
+  "url": "/Announcement/Index",
+  "controller": "AnnouncementController",
+  "view": "Views/Announcement/Index.cshtml",
+  "title": "Announcements",
+  "columns": [
+   "#",
+   "Title",
+   "Type",
+   "Priority",
+   "Audience",
+   "Published",
+   "Expires",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "New Announcement",
+   "Back",
+   "? \"Update\" : \"Publish\")",
+   "Edit",
+   "View Attachment"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Publish to everyone"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Communication",
+  "sub": "",
+  "screen": "Events",
+  "url": "/Event/Index",
+  "controller": "EventController",
+  "view": "Views/Event/Index.cshtml",
+  "title": "Events",
+  "columns": [
+   "#",
+   "Title",
+   "Type",
+   "Start",
+   "End",
+   "Location",
+   "Organizer",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "New Event",
+   "Back",
+   "? \"Update\" : \"Save\")",
+   "Edit"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Edit",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "For everyone",
+   "Send reminder"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Communication",
+  "sub": "",
+  "screen": "Notifications",
+  "url": "/Notification/Index",
+  "controller": "NotificationController",
+  "view": "Views/Notification/Index.cshtml",
+  "title": "My Notifications",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Mark all read",
+   "Manage",
+   "Mark read",
+   "Back",
+   "Send to All",
+   "Send Notification",
+   "My Inbox"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Manage",
+   "Create",
+   "Create",
+   "MarkRead",
+   "MarkAllRead",
+   "Delete"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Manage.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Help & Support",
+  "sub": "",
+  "screen": "Help Center",
+  "url": "/Help/Index",
+  "controller": "HelpController",
+  "view": "Views/Help/Index.cshtml",
+  "title": "Help Center",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Help Center",
+   "Yes",
+   "No",
+   "Search"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Manuals",
+   "Workflows",
+   "Guides",
+   "Article",
+   "Search",
+   "ForPage",
+   "Feedback"
+  ],
+  "other_views": [
+   "Article.cshtml",
+   "List.cshtml",
+   "Search.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Help & Support",
+  "sub": "",
+  "screen": "User Manuals",
+  "url": "/Help/Manuals",
+  "controller": "HelpController",
+  "view": "Views/Help/Manuals.cshtml",
+  "title": "Help Center",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Help Center",
+   "Yes",
+   "No",
+   "Search"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Manuals",
+   "Workflows",
+   "Guides",
+   "Article",
+   "Search",
+   "ForPage",
+   "Feedback"
+  ],
+  "other_views": [
+   "Article.cshtml",
+   "List.cshtml",
+   "Search.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Help & Support",
+  "sub": "",
+  "screen": "Workflow Guides",
+  "url": "/Help/Workflows",
+  "controller": "HelpController",
+  "view": "Views/Help/Workflows.cshtml",
+  "title": "Help Center",
+  "columns": [],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Help Center",
+   "Yes",
+   "No",
+   "Search"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Manuals",
+   "Workflows",
+   "Guides",
+   "Article",
+   "Search",
+   "ForPage",
+   "Feedback"
+  ],
+  "other_views": [
+   "Article.cshtml",
+   "List.cshtml",
+   "Search.cshtml"
+  ],
+  "form_fields": [],
+  "form_required": []
+ },
+ {
+  "module": "Help & Support",
+  "sub": "",
+  "screen": "Support Tickets",
+  "url": "/SupportTicket/Index",
+  "controller": "SupportTicketController",
+  "view": "Views/SupportTicket/Index.cshtml",
+  "title": "Support Tickets",
+  "columns": [
+   "#",
+   "Employee",
+   "Subject",
+   "Category",
+   "Priority",
+   "Status",
+   "Replies",
+   "Raised On",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "All Tickets",
+   "My Tickets",
+   "Raise Ticket",
+   "Back",
+   "Submit Ticket",
+   "Update Status",
+   "Send Reply"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "MyTickets",
+   "Create",
+   "Create",
+   "Details",
+   "Reply",
+   "UpdateStatus"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Change Status"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Help & Support",
+  "sub": "",
+  "screen": "FAQ / Knowledge Base",
+  "url": "/Faq/Index",
+  "controller": "FaqController",
+  "view": "Views/Faq/Index.cshtml",
+  "title": "Manage FAQ",
+  "columns": [
+   "#",
+   "Category",
+   "Question",
+   "Order",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "View Public Page",
+   "Add FAQ",
+   "Manage FAQ",
+   "Raise a Ticket",
+   "Back",
+   "? \"Update\" : \"Save\")"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Browse",
+   "Create",
+   "Create",
+   "Edit",
+   "Delete",
+   "ToggleActive"
+  ],
+  "other_views": [
+   "Browse.cshtml",
+   "Create.cshtml"
+  ],
+  "form_fields": [
+   "Published"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Help & Support",
+  "sub": "",
+  "screen": "Manage Documentation",
+  "url": "/HelpAdmin/Index",
+  "controller": "HelpAdminController",
+  "view": "Views/HelpAdmin/Index.cshtml",
+  "title": "Manage Documentation",
+  "columns": [
+   "Title",
+   "Type",
+   "Modules",
+   "Status",
+   "Live",
+   "Updated"
+  ],
+  "fields": [
+   "Needs review only"
+  ],
+  "required": [],
+  "buttons": [
+   "Module Changes",
+   "New Article",
+   "Filter",
+   "Open",
+   "Back to articles",
+   "Register",
+   "Back",
+   "B",
+   "I",
+   "H3",
+   "P",
+   "&bull; List",
+   "1. List",
+   "Link",
+   "Clear",
+   "Save draft",
+   "Submit for review",
+   "Approve",
+   "Return to draft",
+   "Publish",
+   "Mark reviewed",
+   "Restore"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Edit",
+   "Save",
+   "Transition",
+   "Rollback",
+   "Preview",
+   "Changes",
+   "RegisterChange"
+  ],
+  "other_views": [
+   "Changes.cshtml",
+   "Edit.cshtml"
+  ],
+  "form_fields": [
+   "Title",
+   "Slug (URL)",
+   "Short description",
+   "Type",
+   "Audience",
+   "Category",
+   "Order",
+   "Content",
+   "Change summary"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Probation & Confirmation",
+  "sub": "",
+  "screen": "Probation Confirmation",
+  "url": "/ProbationConfirmation/Index",
+  "controller": "ProbationConfirmationController",
+  "view": "Views/ProbationConfirmation/Index.cshtml",
+  "title": "Probation Confirmations",
+  "columns": [
+   "Employee",
+   "Department",
+   "Recommendation",
+   "Status",
+   "Maker",
+   "Checker",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Due For Review",
+   "New Proposal",
+   "Filter",
+   "Back",
+   "Cancel",
+   "Submit Proposal",
+   "Create PIP Record",
+   "Reject",
+   "Approve",
+   "Close",
+   "All Confirmations",
+   "Propose Recommendation"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "DueForReview",
+   "Create",
+   "Details",
+   "Approve",
+   "Reject"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "DueForReview.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Employee Code",
+   "Department",
+   "Designation",
+   "Probation Start Date",
+   "Original Probation End Date",
+   "Extended Probation End Date",
+   "Final Confirmation Date",
+   "Recommendation",
+   "Maker Remarks",
+   "Proposed By",
+   "Proposed On",
+   "Checker Action On",
+   "Checker Remarks",
+   "Checker Remarks (required)"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Probation & Confirmation",
+  "sub": "",
+  "screen": "PIP",
+  "url": "/Pip/Index",
+  "controller": "PipController",
+  "view": "Views/Pip/Index.cshtml",
+  "title": "PIP Records",
+  "columns": [
+   "Employee",
+   "Department",
+   "Start Date",
+   "End Date",
+   "Final Outcome",
+   "Maker-Checker Status",
+   "Maker",
+   "Checker",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Active PIPs",
+   "Filter",
+   "All PIP Records",
+   "Back to Probation Confirmation",
+   "Cancel",
+   "Create PIP Record",
+   "Back",
+   "Propose Outcome",
+   "Reject",
+   "Approve",
+   "Close",
+   "Submit Proposal"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Active",
+   "Create",
+   "Details",
+   "ProposeOutcome",
+   "ApproveOutcome",
+   "RejectOutcome"
+  ],
+  "other_views": [
+   "Active.cshtml",
+   "Create.cshtml",
+   "Details.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Employee Code",
+   "Department",
+   "Status",
+   "Designation",
+   "Start Date",
+   "End Date",
+   "Triggering Probation Confirmation",
+   "Goals",
+   "Mid Review Date",
+   "Mid Review Notes",
+   "Proposed By",
+   "Proposed On",
+   "Checker Action On",
+   "Maker Remarks",
+   "Checker Remarks",
+   "Final Outcome",
+   "Successful",
+   "Unsuccessful",
+   "Checker Remarks (required)"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Probation & Confirmation",
+  "sub": "",
+  "screen": "Employee Transfer",
+  "url": "/EmployeeTransfer/Index",
+  "controller": "EmployeeTransferController",
+  "view": "Views/EmployeeTransfer/Index.cshtml",
+  "title": "Employee Transfers",
+  "columns": [
+   "Employee",
+   "Effective Date",
+   "Changes Proposed",
+   "Maker",
+   "Status",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "New Transfer",
+   "Search",
+   "Back",
+   "Cancel",
+   "Submit Transfer Proposal",
+   "Reject",
+   "Approve",
+   "Close",
+   "Back to Employee"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Create",
+   "Details",
+   "Approve",
+   "Reject",
+   "History"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "History.cshtml"
+  ],
+  "form_fields": [
+   "Employee",
+   "Employee Code",
+   "Effective Date",
+   "Proposed On",
+   "Proposed By (Maker)",
+   "Checker",
+   "Actioned On",
+   "Maker Remarks",
+   "Checker Remarks",
+   "Remarks"
+  ],
+  "form_required": [
+   "Employee",
+   "Remarks"
+  ]
+ },
+ {
+  "module": "Probation & Confirmation",
+  "sub": "",
+  "screen": "Employee Feedback",
+  "url": "/EmployeeFeedback/Index",
+  "controller": "EmployeeFeedbackController",
+  "view": "Views/EmployeeFeedback/Index.cshtml",
+  "title": "",
+  "columns": [
+   "Date",
+   "Category",
+   "Rating",
+   "Given By",
+   "Visible To Employee",
+   "Action"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Feedback Given By Me",
+   "Give Feedback",
+   "Back",
+   "Cancel",
+   "Submit Feedback",
+   "Delete",
+   "Edit",
+   "Save Changes"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "GivenByMe",
+   "Create",
+   "Edit",
+   "Delete",
+   "Details"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Details.cshtml",
+   "Edit.cshtml",
+   "GivenByMe.cshtml"
+  ],
+  "form_fields": [
+   "Visible to the employee",
+   "Employee",
+   "Feedback Date",
+   "Category",
+   "Rating",
+   "Given By",
+   "Visible To Employee",
+   "Recorded On"
+  ],
+  "form_required": []
+ },
+ {
+  "module": "Probation & Confirmation",
+  "sub": "",
+  "screen": "Rejoining",
+  "url": "/Rejoining/Index",
+  "controller": "RejoiningController",
+  "view": "Views/Rejoining/Index.cshtml",
+  "title": "Rejoining History",
+  "columns": [
+   "Employee",
+   "Previous Relieving Date",
+   "Previous Joining Date",
+   "New Joining Date",
+   "Reason",
+   "Processed By",
+   "Processed On"
+  ],
+  "fields": [],
+  "required": [],
+  "buttons": [
+   "Rejoin an Employee",
+   "Search",
+   "Back",
+   "Cancel",
+   "Rejoin Employee",
+   "Rejoining History",
+   "Rejoin",
+   "Back to Employee"
+  ],
+  "tabs": [],
+  "permissions": [],
+  "actions": [
+   "Index",
+   "Eligible",
+   "Create",
+   "History"
+  ],
+  "other_views": [
+   "Create.cshtml",
+   "Eligible.cshtml",
+   "History.cshtml"
+  ],
+  "form_fields": [
+   "Name",
+   "Employee Code",
+   "Joining Date (Previous)",
+   "Relieving Date"
+  ],
+  "form_required": []
+ }
+]

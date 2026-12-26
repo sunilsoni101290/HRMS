@@ -122,8 +122,10 @@ namespace Application.Services.Training
         public async Task<CertificateDto> CertificateAsync(string traineeId, string tenantId, string certificateId, CancellationToken ct = default)
         {
             var c = await _db.TrainingCertificates.AsNoTracking().FirstOrDefaultAsync(x => x.Id == certificateId && x.TenantId == tenantId && x.TraineeId == traineeId, ct) ?? throw Err("Certificate not found.");
+            var co = await _db.Companies.AsNoTracking().Where(x => x.TenantId == tenantId).OrderBy(x => x.CreatedOn).Select(x => new { x.Name, x.Logo }).FirstOrDefaultAsync(ct);
             return new CertificateDto
             {
+                CompanyName = co?.Name, CompanyLogoUrl = co?.Logo,
                 Id = c.Id, CertificateNumber = c.CertificateNumber, VerificationCode = c.VerificationCode, TraineeId = c.TraineeId, TraineeCode = c.TraineeCode, TraineeName = c.TraineeName, ProgramName = c.ProgramName,
                 BatchName = c.BatchName, TrainingFrom = c.TrainingFrom, TrainingTo = c.TrainingTo, CompletionDate = c.CompletionDate, Grade = c.Grade, TrainerName = c.TrainerName, AuthorizedSignatory = c.AuthorizedSignatory,
                 Status = c.Status, IssuedOn = c.IssuedOn, CancelReason = c.CancelReason

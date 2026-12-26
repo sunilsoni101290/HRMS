@@ -68,6 +68,22 @@ namespace Application.DTOs.Training
         public bool IsPaid { get; set; }
         public DateTime? PaidOn { get; set; }
         public string? PaymentReference { get; set; }
+        // ---- payslip letterhead and trainee details (same layout as the employee payslip)
+        public string? CompanyName { get; set; }
+        public string? CompanyLogoUrl { get; set; }
+        public string? CompanyAddress { get; set; }
+        public string? CompanyPhone { get; set; }
+        public string? CompanyEmail { get; set; }
+        public string? CompanyWebsite { get; set; }
+        public string? Designation { get; set; }
+        public string? Department { get; set; }
+        public string? Location { get; set; }
+        public string? ProgramName { get; set; }
+        public string? BatchName { get; set; }
+        public DateTime? JoiningDate { get; set; }
+        public string? Mobile { get; set; }
+        public string? Email { get; set; }
+        public string NetInWords { get; set; } = "";
     }
 
     public class TraineeNotificationItem

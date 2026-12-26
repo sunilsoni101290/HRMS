@@ -1,4 +1,4 @@
-using APP.Attributes;
+﻿using APP.Attributes;
 using APP.Models;
 using APP.Services.Interfaces;
 using Application.DTOs.Training;
@@ -37,7 +37,9 @@ namespace APP.Controllers
         public async Task<IActionResult> Print(string id)
         {
             var c = await TryGet<CertificateDto>($"{Cmp}/certificates/{E(id)}");
-            return c == null ? NotFound() : View(c);
+            if (c == null) return NotFound();
+            APP.Helpers.CertificateVerifyHelper.Prepare(this, c);
+            return View(c);
         }
 
         [HttpPost, ValidateAntiForgeryToken, PermissionAuthorize(F, Actions.Approve)]

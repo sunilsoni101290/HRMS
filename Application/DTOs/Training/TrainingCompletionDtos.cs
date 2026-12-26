@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace Application.DTOs.Training
@@ -77,6 +77,13 @@ namespace Application.DTOs.Training
         public string? IssuedBy { get; set; }
         public string? CancelReason { get; set; }
         public bool IsReissue { get; set; }
+        // ---- certificate branding / signatures (display only; filled by the service, never stored on the certificate)
+        public string? CompanyName { get; set; }
+        public string? CompanyLogoUrl { get; set; }
+        public string? TrainerDesignation { get; set; }
+        public string? TrainerSignatureUrl { get; set; }
+        public string? AuthorizedSignatoryDesignation { get; set; }
+        public string? AuthorizedSignatureUrl { get; set; }
     }
 
     public class CertificateSummary { public int Total { get; set; } public int Issued { get; set; } public int Cancelled { get; set; } public int Pending { get; set; } }

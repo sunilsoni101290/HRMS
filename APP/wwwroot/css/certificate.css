@@ -1,0 +1,81 @@
+﻿/* Training completion certificate - A4 landscape (297 x 210 mm = 1123 x 794 px at 96 dpi). Shared by the HR print page and the trainee portal. */
+@page { size: A4 landscape; margin: 0; }
+.cert-workspace { background: #e9edf3; padding: 18px 12px 36px; min-height: 60vh; }
+.cert-toolbar { max-width: 1123px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.cert-stage { margin: 0 auto; position: relative; }
+.cert-doc { --logo-h: 76px; --navy: #0b2a6b; --navy-d: #081f55; --red: #d71f3b; --ink: #1f2a44; --gold-1: #f6dc8a; --gold-2: #c9962b; --gold-3: #8f6410;
+    width: 1123px; height: 794px; position: relative; overflow: hidden; background: #fff; color: var(--ink); transform-origin: top left;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: 0 6px 24px rgba(15,23,42,.18); }
+.cert-doc * { box-sizing: border-box; }
+.cert-doc .serif { font-family: Cambria, "Palatino Linotype", "Book Antiqua", Georgia, "Times New Roman", serif; }
+.cert-frame { position: absolute; inset: 8px; border: 3px solid var(--navy); border-radius: 14px; pointer-events: none; z-index: 5; }
+.cert-frame::after { content: ""; position: absolute; inset: 5px; border: 1px solid #aeb9d4; border-radius: 10px; }
+.cert-deco { position: absolute; z-index: 1; pointer-events: none; }
+.cert-deco.tl { left: 9px; top: 9px; width: 360px; height: 235px; }
+.cert-deco.br { right: 9px; bottom: 9px; width: 360px; height: 235px; transform: rotate(180deg); }
+.cert-deco.wave-tr { right: 9px; top: 9px; width: 330px; height: 200px; opacity: .55; }
+.cert-deco.wave-bl { left: 9px; bottom: 9px; width: 330px; height: 200px; opacity: .55; transform: rotate(180deg); }
+.cert-watermark { position: absolute; right: 36px; top: 262px; width: 330px; height: 330px; z-index: 1; opacity: .07; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.cert-watermark img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.cert-watermark span { font-size: 220px; font-weight: 800; color: var(--navy); }
+.cert-content { position: absolute; inset: 0; z-index: 3; padding: 20px 64px 116px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.cert-brand { display: flex; align-items: center; justify-content: center; gap: 18px; height: calc(var(--logo-h) + 6px); }
+.cert-brand .logo { height: var(--logo-h); display: flex; align-items: center; }
+.cert-brand .logo img { height: 100%; width: auto; max-width: 260px; object-fit: contain; display: block; }
+.cert-brand .sep { width: 2px; height: calc(var(--logo-h) - 6px); background: #b8c2da; }
+.cert-brand .txt { text-align: left; }
+.cert-brand .nm { font-size: 40px; line-height: 1; font-weight: 800; color: var(--navy-d); letter-spacing: .5px; white-space: nowrap; }
+.cert-brand .sub { margin-top: 6px; font-size: 19px; letter-spacing: 2.5px; color: #5f6b85; font-weight: 600; }
+.cert-brand .ul { margin-top: 7px; height: 2px; background: linear-gradient(90deg, var(--red), var(--navy)); }
+.cert-titlebar { position: relative; width: 100%; margin-top: 8px; display: flex; align-items: center; justify-content: center; height: 56px; }
+.cert-titlebar h1 { margin: 0; font-size: 50px; line-height: 1; letter-spacing: 1px; color: var(--navy-d); font-weight: 800; white-space: nowrap; }
+.cert-laurel { position: absolute; top: -14px; width: 84px; height: 102px; }
+.cert-laurel.l { left: 56px; } .cert-laurel.r { right: 56px; transform: scaleX(-1); }
+.cert-divider { width: 70%; display: flex; align-items: center; gap: 12px; margin-top: 2px; height: 24px; }
+.cert-divider i { flex: 1; height: 1.5px; background: linear-gradient(90deg, rgba(215,31,59,0), var(--red) 40%, var(--navy)); }
+.cert-divider i:last-child { background: linear-gradient(270deg, rgba(215,31,59,0), var(--red) 40%, var(--navy)); }
+.cert-certify { margin-top: 2px; font-size: 20px; color: #3a4560; }
+.cert-name { margin-top: 0; font-size: 52px; line-height: 1.12; font-weight: 800; color: var(--navy-d); max-width: 900px; white-space: nowrap; }
+.cert-idrow { width: 100%; display: flex; align-items: center; justify-content: center; margin-top: 6px; }
+.cert-idrow i { width: 96px; height: 1.5px; background: var(--red); }
+.cert-id { position: relative; margin: 0 6px; padding: 6px 40px; background: #e8edf7; font-size: 19px; font-weight: 700; color: var(--navy-d); clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); }
+.cert-idwrap { position: relative; display: inline-block; }
+.cert-idwrap::before, .cert-idwrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 11px; background: var(--red); clip-path: polygon(100% 0, 100% 100%, 0 50%, 40% 50%, 0 50%); }
+.cert-idwrap::before { left: 0; clip-path: polygon(100% 0, 62% 0, 0 50%, 62% 100%, 100% 100%, 38% 50%); }
+.cert-idwrap::after { right: 0; clip-path: polygon(0 0, 38% 0, 100% 50%, 38% 100%, 0 100%, 62% 50%); }
+.cert-has { margin-top: 6px; font-size: 20px; color: #3a4560; }
+.cert-banner { position: relative; margin-top: 8px; min-width: 600px; max-width: 800px; padding: 0 44px; height: 54px; display: flex; align-items: center; justify-content: center; background: linear-gradient(90deg, #0b2a6b 0%, #1c2f7c 45%, #d71f3b 100%); color: #fff; font-size: 36px; font-weight: 800; white-space: nowrap; }
+.cert-banner::before, .cert-banner::after { content: ""; position: absolute; top: 12px; width: 62px; height: 46px; background: #d71f3b; z-index: -1; }
+.cert-banner::before { left: -46px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 26% 50%); background: linear-gradient(90deg, #e3283f, #b5142d); }
+.cert-banner::after { right: -46px; clip-path: polygon(0 0, 100% 0, 74% 50%, 100% 100%, 0 100%); background: linear-gradient(90deg, #b5142d, #e3283f); }
+.cert-batch { margin-top: 8px; font-size: 20px; color: #2f3a55; }
+.cert-done { margin-top: 2px; font-size: 22px; color: #2f3a55; }
+.cert-done b, .cert-batch b { color: var(--navy-d); }
+.cert-sigrow { width: 100%; margin-top: 4px; display: flex; align-items: flex-end; justify-content: space-between; flex: 1; min-height: 0; }
+.cert-sig { width: 300px; text-align: center; }
+.cert-sig .img { height: 52px; display: flex; align-items: flex-end; justify-content: center; }
+.cert-sig .img img { max-height: 52px; max-width: 240px; object-fit: contain; }
+.cert-sig .line { height: 1.5px; background: var(--red); margin: 2px 0 6px; }
+.cert-sig .who { font-size: 21px; font-weight: 800; color: var(--navy-d); line-height: 1.15; }
+.cert-sig .role { font-size: 16px; color: #3a4560; margin-top: 1px; }
+.cert-medal { width: 172px; height: 168px; margin-bottom: -22px; }
+.cert-foot { position: absolute; z-index: 3; left: 64px; right: 64px; bottom: 22px; border-top: 1.5px solid var(--red); padding-top: 8px; display: flex; align-items: center; gap: 22px; text-align: left; font-size: 16px; color: #2f3a55; }
+.cert-foot .a { min-width: 230px; line-height: 1.55; } .cert-foot b { color: var(--navy-d); }
+.cert-foot .vr { width: 1.5px; align-self: stretch; background: var(--red); }
+.cert-foot .b { flex: 1; min-width: 0; line-height: 1.55; }
+.cert-foot .url { font-size: 13px; word-break: break-all; line-height: 1.3; }
+.cert-foot .qr { width: 84px; height: 84px; flex: none; display: flex; align-items: center; justify-content: center; }
+.cert-foot .qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.cert-stamp { position: absolute; z-index: 4; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-18deg); border: 8px solid rgba(215,31,59,.45); color: rgba(215,31,59,.45); font-size: 96px; font-weight: 800; padding: 6px 36px; letter-spacing: 6px; border-radius: 10px; }
+.cert-fallback-name { font-size: 40px; font-weight: 800; color: var(--navy-d); letter-spacing: 1px; }
+
+@media print {
+    html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body * { visibility: hidden; }
+    .cert-doc, .cert-doc * { visibility: visible; }
+    .no-print, .cert-toolbar { display: none !important; }
+    .cert-workspace { background: #fff !important; padding: 0 !important; min-height: 0 !important; }
+    .cert-stage { width: auto !important; height: auto !important; }
+    .cert-doc { position: absolute !important; left: 0; top: 0; margin: 0 !important; transform: none !important; width: 297mm; height: 210mm; box-shadow: none !important; page-break-after: avoid; break-inside: avoid; }
+}
+.cert-doc.cert-exporting { transform: none !important; }

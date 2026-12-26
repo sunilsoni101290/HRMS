@@ -1,0 +1,99 @@
+﻿@model Application.DTOs.Training.CertificateDto
+@{
+    var verifyUrl = ViewData["CertVerifyUrl"] as string;
+    var qr = ViewData["CertQrDataUri"] as string;
+    var logo = string.IsNullOrWhiteSpace(Model.CompanyLogoUrl) ? null : Url.Content(Model.CompanyLogoUrl!.StartsWith("http", StringComparison.OrdinalIgnoreCase) || Model.CompanyLogoUrl.StartsWith("data:") ? Model.CompanyLogoUrl : (Model.CompanyLogoUrl.StartsWith("~") || Model.CompanyLogoUrl.StartsWith("/") ? Model.CompanyLogoUrl : "~/" + Model.CompanyLogoUrl));
+    var company = string.IsNullOrWhiteSpace(Model.CompanyName) ? "PROSAEC TOTAL" : Model.CompanyName!.Trim();
+    var initials = string.Concat(company.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+    var trainerName = string.IsNullOrWhiteSpace(Model.TrainerName) ? null : Model.TrainerName;
+    var signatory = string.IsNullOrWhiteSpace(Model.AuthorizedSignatory) ? null : Model.AuthorizedSignatory;
+    var cancelled = Model.Status == "Cancelled";
+}
+<div class="cert-doc" id="certDoc" data-file-name="Certificate_@(Model.CertificateNumber)">
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <defs>
+            <linearGradient id="cgGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8a" /><stop offset=".5" stop-color="#c9962b" /><stop offset="1" stop-color="#8f6410" /></linearGradient>
+            <linearGradient id="cgNavy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b2a6b" /><stop offset="1" stop-color="#1c46a8" /></linearGradient>
+            <linearGradient id="cgRed" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e3283f" /><stop offset="1" stop-color="#a8102a" /></linearGradient>
+            <g id="cgLaurel" fill="url(#cgGold)">
+                <path d="M62 108 C28 92 12 58 24 8" fill="none" stroke="url(#cgGold)" stroke-width="3" stroke-linecap="round" />
+                <ellipse cx="22" cy="20" rx="6" ry="13" transform="rotate(8 22 20)" /><ellipse cx="14" cy="38" rx="6" ry="13" transform="rotate(-12 14 38)" /><ellipse cx="18" cy="58" rx="6" ry="13" transform="rotate(-26 18 58)" />
+                <ellipse cx="28" cy="76" rx="6" ry="13" transform="rotate(-42 28 76)" /><ellipse cx="44" cy="92" rx="6" ry="12" transform="rotate(-58 44 92)" />
+                <ellipse cx="36" cy="24" rx="6" ry="13" transform="rotate(30 36 24)" /><ellipse cx="32" cy="44" rx="6" ry="13" transform="rotate(20 32 44)" /><ellipse cx="38" cy="64" rx="6" ry="12" transform="rotate(8 38 64)" /><ellipse cx="50" cy="82" rx="6" ry="12" transform="rotate(-8 50 82)" />
+            </g>
+            <path id="cgWave" d="M0 40 C90 10 180 70 330 20 M0 62 C90 32 180 92 330 42 M0 84 C90 54 180 114 330 64 M0 106 C90 76 180 136 330 86 M0 128 C90 98 180 158 330 108" fill="none" stroke="#c3cde2" stroke-width="1" />
+            <g id="cgCorner">
+                <path d="M0 0 H300 C190 22 80 96 0 226 Z" fill="url(#cgNavy)" />
+                <path d="M300 0 H318 C204 26 92 104 6 238 L0 226 C80 96 190 22 300 0 Z" fill="url(#cgRed)" />
+                <path d="M318 0 H340 C220 32 108 112 14 252 L6 238 C92 104 204 26 318 0 Z" fill="#dfe5f2" />
+            </g>
+        </defs>
+    </svg>
+
+    <svg class="cert-deco tl" viewBox="0 0 360 235" aria-hidden="true"><use href="#cgCorner" /></svg>
+    <svg class="cert-deco br" viewBox="0 0 360 235" aria-hidden="true"><use href="#cgCorner" /></svg>
+    <svg class="cert-deco wave-tr" viewBox="0 0 330 150" aria-hidden="true"><use href="#cgWave" /></svg>
+    <svg class="cert-deco wave-bl" viewBox="0 0 330 150" aria-hidden="true"><use href="#cgWave" /></svg>
+    <div class="cert-frame"></div>
+    <div class="cert-watermark" aria-hidden="true">@if (logo != null) { <img src="@logo" alt="" crossorigin="anonymous" /> } else { <span class="serif">@initials</span> }</div>
+    @if (cancelled) { <div class="cert-stamp">CANCELLED</div> }
+
+    <div class="cert-content">
+        <div class="cert-brand">
+            @if (logo != null) { <div class="logo"><img src="@logo" alt="@company" crossorigin="anonymous" /></div><div class="sep"></div> }
+            <div class="txt">
+                <div class="nm serif" id="certInst">@company.ToUpperInvariant()</div>
+                <div class="sub">LEARNING &amp; DEVELOPMENT</div>
+                <div class="ul"></div>
+            </div>
+        </div>
+
+        <div class="cert-titlebar">
+            <svg class="cert-laurel l" viewBox="0 0 92 112" aria-hidden="true"><use href="#cgLaurel" /></svg>
+            <h1 class="serif">CERTIFICATE OF COMPLETION</h1>
+            <svg class="cert-laurel r" viewBox="0 0 92 112" aria-hidden="true"><use href="#cgLaurel" /></svg>
+        </div>
+        <div class="cert-divider"><i></i>
+            <svg width="52" height="26" viewBox="0 0 52 26" aria-hidden="true"><polygon points="26,2 50,11 26,20 2,11" fill="#0b2a6b" /><path d="M13 15 V21 C20 26 32 26 39 21 V15 L26 20 Z" fill="#0b2a6b" /><path d="M47 12 V22" stroke="#d71f3b" stroke-width="2" /><circle cx="47" cy="23" r="2" fill="#d71f3b" /></svg>
+        <i></i></div>
+
+        <div class="cert-certify serif">This is to certify that</div>
+        <div class="cert-name serif" id="certName">@Model.TraineeName</div>
+        <div class="cert-idrow"><i></i><span class="cert-idwrap"><span class="cert-id">Trainee ID: @Model.TraineeCode</span></span><i></i></div>
+        <div class="cert-has serif">has successfully completed the training program</div>
+        <div class="cert-banner serif" id="certProgram">@Model.ProgramName</div>
+        <div class="cert-batch serif">Batch: @Model.BatchName &middot; @Model.TrainingFrom.ToString("dd MMM yyyy") to @Model.TrainingTo.ToString("dd MMM yyyy")@if (!string.IsNullOrEmpty(Model.Grade)) { <span> &middot; Grade: <b>@Model.Grade</b></span> }</div>
+        <div class="cert-done serif">Date of completion: <b>@Model.CompletionDate.ToString("dd MMM yyyy")</b></div>
+
+        <div class="cert-sigrow">
+            <div class="cert-sig">
+                <div class="img">@if (!string.IsNullOrWhiteSpace(Model.TrainerSignatureUrl)) { <img src="@Url.Content(Model.TrainerSignatureUrl)" alt="" crossorigin="anonymous" /> }</div>
+                <div class="line"></div>
+                <div class="who serif">@(trainerName ?? "\u00A0")</div>
+                <div class="role">Trainer@(string.IsNullOrWhiteSpace(Model.TrainerDesignation) ? "" : " - " + Model.TrainerDesignation)</div>
+            </div>
+            <svg class="cert-medal" viewBox="0 0 190 186" aria-hidden="true">
+                <polygon points="58,120 98,120 92,184 76,170 58,184" fill="url(#cgRed)" /><polygon points="92,120 132,120 132,184 114,170 98,184" fill="#b5142d" />
+                <circle cx="95" cy="80" r="76" fill="url(#cgGold)" />
+                <circle cx="95" cy="80" r="76" fill="none" stroke="#8f6410" stroke-width="2" stroke-dasharray="4 4" opacity=".55" />
+                <circle cx="95" cy="80" r="62" fill="#fff8e1" stroke="#c9962b" stroke-width="3" />
+                <circle cx="95" cy="80" r="56" fill="#fff" />
+                @if (logo != null) { <image href="@logo" x="55" y="40" width="80" height="62" preserveAspectRatio="xMidYMid meet" crossorigin="anonymous" /> } else { @Html.Raw("<text x=\"95\" y=\"90\" text-anchor=\"middle\" font-size=\"36\" font-weight=\"800\" fill=\"#0b2a6b\" font-family=\"Cambria,Georgia,serif\">" + System.Net.WebUtility.HtmlEncode(initials) + "</text>") }
+                <text x="95" y="124" text-anchor="middle" font-size="16" fill="#c9962b">&#9733; &#9733; &#9733;</text>
+            </svg>
+            <div class="cert-sig">
+                <div class="img">@if (!string.IsNullOrWhiteSpace(Model.AuthorizedSignatureUrl)) { <img src="@Url.Content(Model.AuthorizedSignatureUrl)" alt="" crossorigin="anonymous" /> }</div>
+                <div class="line"></div>
+                <div class="who serif">@(signatory ?? "\u00A0")</div>
+                <div class="role">Authorized Signatory@(string.IsNullOrWhiteSpace(Model.AuthorizedSignatoryDesignation) ? "" : " - " + Model.AuthorizedSignatoryDesignation)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="cert-foot">
+        <div class="a">Certificate No: <b>@Model.CertificateNumber</b><br />Issued: @Model.IssuedOn.ToLocalTime().ToString("dd MMM yyyy")</div>
+        <div class="vr"></div>
+        <div class="b">Verification code: <b>@Model.VerificationCode</b><div class="url">Verify at: @(verifyUrl ?? "-")</div></div>
+        <div class="qr">@if (!string.IsNullOrEmpty(qr)) { <img src="@qr" alt="Scan to verify this certificate" /> }</div>
+    </div>
+</div>
